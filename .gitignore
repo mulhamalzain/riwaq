@@ -1,0 +1,29 @@
+# local agent loop files (never commit)
+.agent/
+# env and secrets
+.env
+.env.*
+!.env.example
+# deps and builds
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+# test artifacts
+playwright-report/
+test-results/
+*.png
+!apps/web/public/**/*.png
+!packages/brand/**/*.png
+# databases and keys
+*.db
+*.sqlite
+*.pem
+*.key
