@@ -27,3 +27,4 @@ test-results/
 *.sqlite
 *.pem
 *.key
+*.tsbuildinfo

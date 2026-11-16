@@ -1,0 +1,130 @@
+"""Cross-platform task runner. `make <task>` delegates here; on machines without make run
+`python scripts/tasks.py <task>`.
+
+Each task stops at the first failing step and exits non-zero.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+API = ROOT / "services" / "api"
+COMPOSE = ["docker", "compose", "-f", str(ROOT / "infra" / "docker-compose.yml")]
+PNPM_VERSION = "9.15.9"
+
+
+def pnpm() -> list[str]:
+    if shutil.which("pnpm"):
+        return ["pnpm"]
+    npx = shutil.which("npx") or "npx"
+    return [npx, "--yes", f"pnpm@{PNPM_VERSION}"]
+
+
+def run(cmd: list[str], cwd: Path = ROOT) -> None:
+    print(f"\n$ {' '.join(cmd)}  (in {cwd.relative_to(ROOT).as_posix() or '.'})", flush=True)
+    code = subprocess.call(cmd, cwd=cwd)  # noqa: S603 - fixed argv, no shell
+    if code != 0:
+        print(f"FAILED ({code}): {' '.join(cmd)}", flush=True)
+        sys.exit(code)
+
+
+def require_docker() -> None:
+    if not shutil.which("docker"):
+        print("BLOCKED: docker is not installed; install Docker Desktop first.")
+        sys.exit(2)
+
+
+def py(script: str) -> list[str]:
+    return [sys.executable, str(ROOT / "scripts" / script)]
+
+
+def setup() -> None:
+    run([*pnpm(), "install"])
+    run(["uv", "sync"], cwd=API)
+
+
+def dev() -> None:
+    require_docker()
+    if not (ROOT / ".env").exists():
+        print("BLOCKED: copy .env.example to .env and fill in the values first.")
+        sys.exit(2)
+    run([*COMPOSE, "up", "--build"])
+
+
+def audit() -> None:
+    run(py("audit_arabic.py"))
+    run(py("audit_server_messages.py"))
+    run(py("brand_sweep.py"))
+    run(py("check_contrast.py"))
+    if shutil.which("gitleaks"):
+        run(["gitleaks", "detect", "--no-banner", "--redact", "-s", str(ROOT)])
+    else:
+        print("BLOCKED: gitleaks is not installed; secret scan did not run.")
+        sys.exit(2)
+
+
+def lint() -> None:
+    run(["uv", "run", "ruff", "check", "."], cwd=API)
+    run(["uv", "run", "ruff", "format", "--check", "."], cwd=API)
+    run(["uv", "run", "mypy"], cwd=API)
+    run([*pnpm(), "-r", "lint"])
+    run([*pnpm(), "-r", "typecheck"])
+
+
+def test_api() -> None:
+    run(["uv", "run", "pytest", "-q"], cwd=API)
+
+
+def test_web() -> None:
+    run([*pnpm(), "-r", "test"])
+
+
+def build() -> None:
+    run([*pnpm(), "-r", "build"])
+
+
+def not_yet(milestone: str) -> Callable[[], None]:
+    def _task() -> None:
+        print(f"NOT IMPLEMENTED: arrives in {milestone}.")
+        sys.exit(3)
+
+    return _task
+
+
+def test_all() -> None:
+    # PRD 18.6 order. Steps that don't exist yet fail loudly instead of being skipped.
+    audit()
+    lint()
+    test_api()
+    test_web()
+    not_yet("M8 (evals)")()
+
+
+TASKS: dict[str, Callable[[], None]] = {
+    "setup": setup,
+    "dev": dev,
+    "audit": audit,
+    "lint": lint,
+    "test-api": test_api,
+    "test-web": test_web,
+    "build": build,
+    "test-e2e": not_yet("M1 (first Playwright suite)"),
+    "seed": not_yet("M9 (templates)"),
+    "test-all": test_all,
+}
+
+
+def main() -> None:
+    if len(sys.argv) != 2 or sys.argv[1] not in TASKS:
+        print("usage: python scripts/tasks.py {" + "|".join(TASKS) + "}")
+        sys.exit(64)
+    TASKS[sys.argv[1]]()
+
+
+if __name__ == "__main__":
+    main()
