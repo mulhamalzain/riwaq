@@ -170,7 +170,8 @@ export function DesignPage() {
       </Section>
 
       <Section title={t('design.dialogs')}>
-        <Dialog
+        <div>
+          <Dialog
           trigger={<Button variant="danger">{t('actions.delete')}</Button>}
           title={t('design.dialogTitle')}
           description={t('design.dialogBody')}
@@ -178,7 +179,8 @@ export function DesignPage() {
           cancelLabel={t('actions.cancel')}
           tone="danger"
           onConfirm={() => undefined}
-        />
+          />
+        </div>
       </Section>
     </main>
   );

@@ -1,0 +1,45 @@
+import { defineConfig, devices } from '@playwright/test';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
+
+export default defineConfig({
+  testDir: './tests',
+  // Artifacts go to the OS temp folder: parallel trace writes inside a user folder
+  // (e.g. Downloads, scanned by antivirus) failed with UNKNOWN open errors on Windows.
+  outputDir: join(tmpdir(), 'riwaq-e2e-results'),
+  fullyParallel: true,
+  forbidOnly: true,
+  retries: 0,
+  reporter: [['list'], ['html', { open: 'never' }]],
+  expect: {
+    toHaveScreenshot: { maxDiffPixelRatio: 0.001, animations: 'disabled' },
+  },
+  use: {
+    baseURL: BASE_URL,
+    locale: 'ar-SA',
+    timezoneId: 'Asia/Riyadh',
+    trace: 'retain-on-failure',
+  },
+  // Tags pick which devices run what (no skip() in tests, PRD 18.4):
+  // @visual baselines on two desktops + one phone, @keyboard once, @zoom desktop + phone.
+  projects: [
+    { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'webkit-desktop', grepInvert: /@keyboard|@zoom/, use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
+    { name: 'iphone-13', grepInvert: /@keyboard/, use: { ...devices['iPhone 13'] } },
+    { name: 'iphone-se', grepInvert: /@visual|@keyboard|@zoom/, use: { ...devices['iPhone SE'] } },
+    { name: 'ipad-landscape', grepInvert: /@visual|@keyboard|@zoom/, use: { ...devices['iPad (gen 7) landscape'] } },
+    { name: 'pixel-7', grepInvert: /@visual|@keyboard|@zoom/, use: { ...devices['Pixel 7'] } },
+  ],
+  // Local only (PRD 2.1/18.4): never point this at a live site.
+  webServer: process.env.E2E_BASE_URL
+    ? undefined
+    : {
+        command: 'npx vite --port 5173 --strictPort',
+        cwd: '../apps/web',
+        url: BASE_URL,
+        reuseExistingServer: true,
+        timeout: 120_000,
+      },
+});

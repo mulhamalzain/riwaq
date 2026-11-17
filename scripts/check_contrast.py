@@ -51,7 +51,12 @@ def check(mode: str, t: dict[str, str]) -> list[str]:
 
 def main() -> int:
     data = json.loads(TOKENS.read_text(encoding="utf-8"))
-    fails = check("light", data["light"]) + check("dark", data["dark"])
+    # A token missing in dark silently inherits its light value, so require parity.
+    missing = sorted(set(data["light"]) - set(data["dark"]))
+    for key in missing:
+        print(f"FAIL dark   missing token: {key}")
+    fails = [f"dark:missing:{k}" for k in missing]
+    fails += check("light", data["light"]) + check("dark", data["dark"])
     print(f"\n{len(fails)} failure(s)")
     return 1 if fails else 0
 

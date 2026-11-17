@@ -58,7 +58,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-button font-medium select-none',
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-button font-medium select-none',
         'disabled:cursor-not-allowed disabled:opacity-50',
         PRESS,
         VARIANTS[variant],

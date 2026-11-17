@@ -28,3 +28,4 @@ test-results/
 *.pem
 *.key
 *.tsbuildinfo
+!e2e/tests/*-snapshots/*.png

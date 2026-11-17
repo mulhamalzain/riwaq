@@ -101,7 +101,13 @@ def test_api() -> None:
 
 
 def test_web() -> None:
-    run([*pnpm(), "-r", "test"])
+    # Unit tests only. E2E is its own step (PRD 18.6); running it here in parallel with
+    # Vitest starved WebKit and caused axe timeouts.
+    run([*pnpm(), "-r", "--filter", "!@riwaq/e2e", "test"])
+
+
+def test_e2e() -> None:
+    run([*pnpm(), "--filter", "@riwaq/e2e", "exec", "playwright", "test"])
 
 
 def build() -> None:
@@ -122,6 +128,7 @@ def test_all() -> None:
     lint()
     test_api()
     test_web()
+    test_e2e()
     not_yet("M8 (evals)")()
 
 
@@ -133,7 +140,7 @@ TASKS: dict[str, Callable[[], None]] = {
     "test-api": test_api,
     "test-web": test_web,
     "build": build,
-    "test-e2e": not_yet("M1 (first Playwright suite)"),
+    "test-e2e": test_e2e,
     "seed": not_yet("M9 (templates)"),
     "test-all": test_all,
 }
