@@ -68,6 +68,7 @@ def audit() -> None:
     run([*py("gen_tokens.py"), "--check"])
     run(py("check_tokens_usage.py"))
     run(py("check_rls.py"))
+    run(py("check_permissions.py"))
     secret_scan()
 
 

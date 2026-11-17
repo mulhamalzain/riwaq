@@ -1,0 +1,74 @@
+"""Fixed permission list and default roles (PRD 8.4). Owners build custom roles from this
+list only. Labels are Arabic because they are shown in the roles screen."""
+
+from typing import Final
+
+PERMISSIONS: Final[dict[str, str]] = {
+    "pos.sell": "البيع من الكاشير",
+    "pos.discount": "تطبيق الخصومات",
+    "pos.refund": "الاسترجاع",
+    "pos.void": "إلغاء الطلبات",
+    "pos.open_drawer": "فتح الدرج بدون بيع",
+    "orders.manage": "إدارة الطلبات",
+    "kds.view": "شاشة المطبخ",
+    "catalog.edit": "تعديل المنتجات والأسعار",
+    "inventory.view": "عرض المخزون",
+    "inventory.edit": "تعديل المخزون",
+    "customers.view": "عرض العملاء",
+    "customers.edit": "تعديل العملاء",
+    "reports.view": "عرض التقارير",
+    "reports.financial": "التقارير المالية",
+    "invoices.issue": "إصدار الفواتير والإشعارات",
+    "expenses.manage": "إدارة المصروفات",
+    "settings.edit": "تعديل الإعدادات",
+    "builder.edit": "تعديل التصميم",
+    "builder.publish": "نشر التصميم",
+    "ai.use": "استخدام المساعد",
+    "staff.manage": "إدارة الموظفين",
+    "branches.manage": "إدارة الفروع",
+    "roles.manage": "إدارة الأدوار والصلاحيات",
+    "audit.view": "سجل النشاط",
+    "billing.manage": "الاشتراك والفوترة",
+}
+
+_ALL = frozenset(PERMISSIONS)
+
+DEFAULT_ROLES: Final[dict[str, tuple[str, frozenset[str]]]] = {
+    "owner": ("المالك", _ALL),
+    "manager": (
+        "المدير",
+        _ALL - {"billing.manage", "roles.manage", "builder.publish"},
+    ),
+    "cashier": (
+        "الكاشير",
+        frozenset(
+            {
+                "pos.sell",
+                "pos.discount",
+                "orders.manage",
+                "customers.view",
+                "customers.edit",
+                "inventory.view",
+            }
+        ),
+    ),
+    "kitchen": ("المطبخ", frozenset({"kds.view", "orders.manage"})),
+    "accountant": (
+        "المحاسب",
+        frozenset(
+            {
+                "reports.view",
+                "reports.financial",
+                "invoices.issue",
+                "expenses.manage",
+                "audit.view",
+                "customers.view",
+                "inventory.view",
+            }
+        ),
+    ),
+}
+
+
+def unknown_permissions(perms: list[str]) -> list[str]:
+    return [p for p in perms if p not in PERMISSIONS]

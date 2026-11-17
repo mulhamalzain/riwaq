@@ -44,6 +44,8 @@ def _translate(err: dict[str, Any]) -> str:
     ctx: dict[str, Any] = err.get("ctx") or {}
     if kind == "missing":
         return VALIDATION_MESSAGES["required"]
+    if kind in ("phone", "email"):
+        return VALIDATION_MESSAGES[kind]
     if kind == "string_too_long":
         return VALIDATION_MESSAGES["too_long"].format(max=ctx.get("max_length"))
     if kind == "string_too_short":

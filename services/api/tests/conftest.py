@@ -8,10 +8,15 @@ from collections.abc import AsyncIterator, Iterator
 
 import pytest
 import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from testcontainers.postgres import PostgresContainer
 
+from app.core.config import Settings
+from app.core.ratelimit import MemoryRateLimiter
 from app.db.bootstrap import bootstrap_database
+from app.main import create_app
+from tests.api_helpers import FakeSms
 
 APP_PASSWORD = "test-app-password"  # noqa: S105 - throwaway container credential
 
@@ -52,3 +57,23 @@ async def app_engine(app_url: str) -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(app_url)
     yield engine
     await engine.dispose()
+
+
+# ----------------------------------------------------------------- API client fixtures
+
+
+@pytest.fixture
+def sms() -> FakeSms:
+    return FakeSms()
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def client(app_engine: AsyncEngine, sms: FakeSms) -> AsyncIterator[AsyncClient]:
+    settings = Settings(jwt_secret="test-secret-" + "x" * 32, env="test")  # noqa: S106
+    app = create_app(settings=settings, engine=app_engine, sms=sms, limiter=MemoryRateLimiter())
+    # ASGITransport does not run lifespan events, so run them explicitly.
+    async with app.router.lifespan_context(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="https://testserver") as c:
+            c._riwaq_sms = sms  # type: ignore[attr-defined]
+            yield c
