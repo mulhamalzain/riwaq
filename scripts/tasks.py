@@ -14,7 +14,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "services" / "api"
-COMPOSE = ["docker", "compose", "-f", str(ROOT / "infra" / "docker-compose.yml")]
+COMPOSE = [
+    "docker", "compose",
+    "--env-file", str(ROOT / ".env"),
+    "-f", str(ROOT / "infra" / "docker-compose.yml"),
+]
 PNPM_VERSION = "9.15.9"
 
 
