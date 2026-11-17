@@ -65,11 +65,27 @@ def audit() -> None:
     run(py("audit_server_messages.py"))
     run(py("brand_sweep.py"))
     run(py("check_contrast.py"))
+    run([*py("gen_tokens.py"), "--check"])
+    run(py("check_tokens_usage.py"))
+    secret_scan()
+
+
+GITLEAKS_IMAGE = "zricethezav/gitleaks:v8.24.3"
+
+
+def secret_scan() -> None:
+    """Scan git history and the working tree. Uses a local gitleaks or the pinned image."""
     if shutil.which("gitleaks"):
-        run(["gitleaks", "detect", "--no-banner", "--redact", "-s", str(ROOT)])
-    else:
-        print("BLOCKED: gitleaks is not installed; secret scan did not run.")
+        run(["gitleaks", "git", "--no-banner", "--redact", str(ROOT)])
+        run(["gitleaks", "dir", "--no-banner", "--redact", str(ROOT)])
+        return
+    if not shutil.which("docker"):
+        print("BLOCKED: neither gitleaks nor docker is installed; secret scan did not run.")
         sys.exit(2)
+    mount = ["docker", "run", "--rm", "-v", f"{ROOT}:/repo", GITLEAKS_IMAGE]
+    run([*mount, "git", "--no-banner", "--redact", "/repo"])
+    # Working tree too, minus dependency/build folders and the git-ignored local .env.
+    run([*mount, "dir", "--no-banner", "--redact", "--config", "/repo/.gitleaks.toml", "/repo"])
 
 
 def lint() -> None:

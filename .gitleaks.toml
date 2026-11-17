@@ -1,0 +1,17 @@
+# gitleaks config: default rules, skipping dependency/build output and the local,
+# git-ignored .env (it holds generated dev-only secrets by design).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "dependency and build folders, local env"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.venv/''',
+  '''(^|/)dist/''',
+  '''(^|/)\.git/''',
+  '''(^|/)\.agent/''',
+  '''(^|/)\.(mypy|ruff|pytest)_cache/''',
+  '''^\.env$''',
+  '''(^|/)\.env$''',
+]

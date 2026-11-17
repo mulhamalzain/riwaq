@@ -17,7 +17,22 @@ export default tseslint.config(
     plugins: { i18next, 'react-hooks': reactHooks },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      'i18next/no-literal-string': ['error', { mode: 'jsx-only' }],
+      'i18next/no-literal-string': [
+        'error',
+        {
+          mode: 'jsx-only',
+          // Flag every Latin word, including single ones like "Save"; only digits and symbols pass.
+          words: { exclude: [String.raw`[0-9\s!-/:-@[-\x60{-~×·•…–—]+`] },
+          // Only attributes a user sees or hears; styling/variant props are not UI text.
+          'jsx-attributes': {
+            include: [
+              'aria-label', 'aria-description', 'placeholder', 'alt', 'title',
+              'label', 'text', 'hint', 'error', 'description', 'actionLabel',
+              'confirmLabel', 'cancelLabel',
+            ],
+          },
+        },
+      ],
       'no-console': 'error',
       'no-restricted-syntax': [
         'error',
