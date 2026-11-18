@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -97,6 +98,8 @@ class SaleIn(BaseModel):
     branch_id: uuid.UUID | None = None
     items: list[SaleItemIn] = Field(max_length=200)
     payments: list[PaymentIn] = Field(min_length=1, max_length=5)
+    # Offline sales (PRD 15.1) carry the time they happened on the device.
+    occurred_at: datetime | None = None
 
 
 class RefundItemIn(BaseModel):
@@ -804,6 +807,15 @@ async def create_sale(
     if existing:  # retried request (e.g. offline sync): same result, nothing created twice
         response.status_code = 200
         return await sale_payload(ctx.db, existing.id)
+    occurred = body.occurred_at
+    if occurred is not None:
+        now = datetime.now(UTC)
+        if (
+            occurred.tzinfo is None
+            or occurred > now + timedelta(minutes=2)
+            or occurred < now - timedelta(days=7)
+        ):
+            raise AppError("BAD_SALE_TIME", status_code=422)
     if not body.items:
         raise AppError("EMPTY_ORDER", status_code=422)
     branch = await resolve_branch(ctx, body.branch_id)
@@ -858,8 +870,8 @@ async def create_sale(
     await ctx.db.execute(
         text(
             "insert into orders (id, tenant_id, branch_id, session_id, order_type, net, vat, "
-            "gross, "
-            "idempotency_key, created_by) values (:id, :t, :b, :s, :ot, :net, :vat, :gross, :k, :u)"
+            "gross, idempotency_key, created_by, created_at) values (:id, :t, :b, :s, :ot, :net, "
+            ":vat, :gross, :k, :u, coalesce(cast(:at as timestamptz), now()))"
         ),
         {
             "id": order_id,
@@ -872,6 +884,7 @@ async def create_sale(
             "gross": gross,
             "k": body.idempotency_key,
             "u": ctx.principal.user_id,
+            "at": occurred,
         },
     )
     for line in lines:

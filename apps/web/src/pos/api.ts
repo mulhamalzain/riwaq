@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { useSession } from '../lib/session';
+import { isNetworkError, recall, remember } from '../offline/outbox';
 
 export interface Product {
   id: string;
@@ -79,12 +81,36 @@ export interface ShiftReport {
   closed_at: string | null;
 }
 
+/** Online: fetch and remember. Offline: the last copy saved on this device (PRD 15.1). */
+async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  try {
+    const value = await load();
+    await remember(key, value);
+    return value;
+  } catch (err) {
+    const saved = isNetworkError(err) ? await recall<T>(key) : undefined;
+    if (saved !== undefined) return saved;
+    throw err;
+  }
+}
+
 export function useCatalog() {
-  return useQuery({ queryKey: ['catalog'], queryFn: () => api<Catalog>('/catalog'), staleTime: 60_000 });
+  const tenant = useSession((s) => s.me?.tenant.id ?? '');
+  return useQuery({
+    queryKey: ['catalog'],
+    queryFn: () => cached(`catalog:${tenant}`, () => api<Catalog>('/catalog')),
+    staleTime: 60_000,
+    networkMode: 'always',
+  });
 }
 
 export function useCurrentShift() {
-  return useQuery({ queryKey: ['shift'], queryFn: () => api<{ shift: Shift | null }>('/shifts/current') });
+  const tenant = useSession((s) => s.me?.tenant.id ?? '');
+  return useQuery({
+    queryKey: ['shift'],
+    queryFn: () => cached(`shift:${tenant}`, () => api<{ shift: Shift | null }>('/shifts/current')),
+    networkMode: 'always',
+  });
 }
 
 export function useRefreshPos() {

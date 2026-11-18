@@ -5,6 +5,8 @@ import { ApiError, api } from '../lib/api';
 import { halalasToInput, parseRiyals } from '../renderer/format';
 import type { Sale } from './api';
 import { useCart } from './cart';
+import { useSession } from '../lib/session';
+import { enqueueSale, isNetworkError } from '../offline/outbox';
 
 const METHODS = ['cash', 'card', 'transfer'] as const;
 
@@ -12,7 +14,13 @@ type Method = 'cash' | 'card' | 'transfer';
 const QUICK = [1000, 5000, 10000, 50000]; // 10, 50, 100, 500 riyals
 
 /** Payment: cash defaults to the exact amount so a simple sale is three taps (PRD 1.4). */
-export function PaymentPanel({ total, onPaid, onCancel }: { total: number; onPaid: (sale: Sale) => void; onCancel: () => void }) {
+export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
+  total: number;
+  onPaid: (sale: Sale) => void;
+  onQueued: (lines: { name: string; qtyMilli: number; price: number }[]) => void;
+  onCancel: () => void;
+}) {
+  const tenantId = useSession((s) => s.me?.tenant.id ?? '');
   const { t } = useTranslation();
   const { lines, idempotencyKey, reset } = useCart();
   const [method, setMethod] = useState<Method>('cash');
@@ -29,21 +37,31 @@ export function PaymentPanel({ total, onPaid, onCancel }: { total: number; onPai
     }
     setBusy(true);
     setError(undefined);
+    const body = {
+      idempotency_key: idempotencyKey,
+      order_type: 'takeaway',
+      items: lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
+      payments: [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
+    };
+    const queue = async () => {
+      // Offline: keep the sale on this device with its key; it is sent when back online.
+      await enqueueSale(tenantId, body);
+      const summary = lines.map((l) => ({ name: l.product.name, qtyMilli: l.qtyMilli, price: l.product.price }));
+      reset();
+      onQueued(summary);
+    };
     try {
-      const sale = await api<Sale>('/sales', {
-        method: 'POST',
-        body: {
-          idempotency_key: idempotencyKey,
-          order_type: 'takeaway',
-          items: lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
-          payments: [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
-        },
-      });
+      if (!navigator.onLine) {
+        await queue();
+        return;
+      }
+      const sale = await api<Sale>('/sales', { method: 'POST', body });
       reset();
       onPaid(sale);
     } catch (err) {
       // Same key on retry: the server returns the original sale, never a second one.
-      setError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+      if (isNetworkError(err)) await queue();
+      else setError(err instanceof ApiError ? err.message : t('errors.unexpected'));
     } finally {
       setBusy(false);
     }

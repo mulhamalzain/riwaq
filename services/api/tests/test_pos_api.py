@@ -344,3 +344,29 @@ async def test_other_tenant_cannot_read_a_sale(client: AsyncClient) -> None:
         [{"method": "card", "amount": 200}],
     )
     assert res.status_code in (404, 409)  # another tenant's product is invisible
+
+
+async def test_offline_sale_keeps_its_time_and_is_bounded(client: AsyncClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    s = await signup_tenant(client, name="مقهى بلا إنترنت", business_type="cafe")
+    water = product(await catalog(client, s), "ماء")
+    await open_shift(client, s)
+    when = (datetime.now(UTC) - timedelta(minutes=42)).replace(microsecond=0)
+    body = {
+        "idempotency_key": key(),
+        "items": [{"product_id": water["id"], "qty_milli": 1000}],
+        "payments": [{"method": "card", "amount": 200}],
+        "occurred_at": when.isoformat(),
+    }
+    res = await client.post("/api/v1/sales", json=body, headers=s.auth)
+    assert res.status_code == 201, res.text
+    assert datetime.fromisoformat(res.json()["created_at"]) == when
+    for bad in (datetime.now(UTC) + timedelta(hours=1), datetime.now(UTC) - timedelta(days=8)):
+        res = await client.post(
+            "/api/v1/sales",
+            json={**body, "idempotency_key": key(), "occurred_at": bad.isoformat()},
+            headers=s.auth,
+        )
+        assert res.status_code == 422
+        assert res.json()["code"] == "BAD_SALE_TIME"

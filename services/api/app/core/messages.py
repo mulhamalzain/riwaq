@@ -40,6 +40,7 @@ MESSAGES: Final[dict[str, str]] = {
     "INVALID_VAT": "الرقم الضريبي غير صحيح. يتكوّن من 15 رقمًا ويبدأ وينتهي بالرقم 3.",
     "INVALID_CR": "رقم السجل التجاري غير صحيح. يتكوّن من 10 أرقام.",
     "MASTER_KEY_MISSING": "إعدادات التوقيع غير مكتملة. تواصل مع الدعم.",
+    "BAD_SALE_TIME": "وقت العملية غير صحيح. تحقق من ساعة الجهاز.",
 }
 
 VALIDATION_MESSAGES: Final[dict[str, str]] = {

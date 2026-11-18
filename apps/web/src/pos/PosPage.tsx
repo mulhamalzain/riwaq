@@ -11,6 +11,8 @@ import { computeTotals } from './money';
 import { PaymentPanel } from './PaymentPanel';
 import { Receipt } from './Receipt';
 import { matches } from './search';
+import { useSession } from '../lib/session';
+import { ConnectionStatus } from '../offline/ConnectionStatus';
 
 function OpenShift({ onOpened }: { onOpened: () => void }) {
   const { t } = useTranslation();
@@ -141,7 +143,9 @@ export function PosPage() {
   const shift = useCurrentShift();
   const refresh = useRefreshPos();
   const lines = useCart((s) => s.lines);
-  const [mode, setMode] = useState<'sell' | 'pay' | 'receipt'>('sell');
+  const [mode, setMode] = useState<'sell' | 'pay' | 'receipt' | 'queued'>('sell');
+  const [queued, setQueued] = useState<{ name: string; qtyMilli: number; price: number }[]>([]);
+  const tenantId = useSession((st) => st.me?.tenant.id ?? '');
   const [sale, setSale] = useState<Sale | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const inclusive = catalog.data?.prices_include_vat ?? true;
@@ -156,6 +160,25 @@ export function PosPage() {
   if (!shift.data?.shift) return <OpenShift onOpened={() => void refresh()} />;
   if (!catalog.data) return null;
 
+  if (mode === 'queued') {
+    const queuedTotal = queued.reduce((sum, l) => sum + Math.round((l.price * l.qtyMilli) / 1000), 0);
+    return (
+      <main className="mx-auto flex max-w-sm flex-col gap-4 p-4">
+        <h1 className="text-2xl text-text">{t('offline.saved')}</h1>
+        <Card className="receipt flex flex-col gap-2">
+          <p className="text-sm text-warning">{t('offline.provisional')}</p>
+          <ul className="flex flex-col gap-1">
+            {queued.map((l, i) => (
+              <li key={i} className="flex justify-between"><span>{`${l.name} × ${l.qtyMilli / 1000}`}</span><Money halalas={Math.round((l.price * l.qtyMilli) / 1000)} /></li>
+            ))}
+          </ul>
+          <p className="flex justify-between border-t border-border pt-2 font-semibold"><span>{t('pos.total')}</span><Money halalas={queuedTotal} /></p>
+        </Card>
+        <Button size="pos" onClick={() => setMode('sell')}>{t('pos.newSale')}</Button>
+      </main>
+    );
+  }
+
   if (mode === 'receipt' && sale) {
     return <Receipt sale={sale} onNewSale={() => { setSale(null); setMode('sell'); }} />;
   }
@@ -164,7 +187,10 @@ export function PosPage() {
     <main className="flex flex-col gap-4 p-4 pb-24 lg:pb-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl text-text">{t('pos.title')}</h1>
-        <Link to="/pos/close" className="text-sm text-primary underline">{t('pos.closeShift')}</Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {tenantId ? <ConnectionStatus tenantId={tenantId} /> : null}
+          <Link to="/pos/close" className="text-sm text-primary underline">{t('pos.closeShift')}</Link>
+        </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-[62fr_38fr]">
         <ProductGrid catalog={catalog.data} />
@@ -173,6 +199,11 @@ export function PosPage() {
             <PaymentPanel
               total={total}
               onCancel={() => setMode('sell')}
+              onQueued={(lines) => {
+                setQueued(lines);
+                setMode('queued');
+                setCartOpen(false);
+              }}
               onPaid={(s) => {
                 setSale(s);
                 setMode('receipt');

@@ -87,7 +87,8 @@ def main() -> int:
             if bad := violations(val):
                 problems.append(f"{html.relative_to(ROOT).as_posix()}: {bad} in {val[:60]!r}")
 
-    for manifest in ROOT.glob("apps/*/public/*.webmanifest"):
+    manifests = list(ROOT.glob("apps/*/public/*.webmanifest")) + list(ROOT.glob("apps/*/dist/*.webmanifest"))
+    for manifest in manifests:
         data = json.loads(manifest.read_text(encoding="utf-8"))
         for key in ("name", "short_name", "description"):
             if bad := violations(str(data.get(key, ""))):
