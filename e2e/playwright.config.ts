@@ -8,13 +8,15 @@ const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:4173';
 
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './global-setup.ts',
   // Artifacts go to the OS temp folder: parallel trace writes inside a user folder
   // (e.g. Downloads, scanned by antivirus) failed with UNKNOWN open errors on Windows.
   outputDir: join(tmpdir(), 'riwaq-e2e-results'),
   fullyParallel: true,
-  // The default (half the CPU threads, 8 here) starved Docker + Vite + browsers on this
-  // machine and caused timeouts and file errors; 4 was stable across full runs.
-  workers: Number(process.env.E2E_WORKERS ?? 4),
+  // Measured on the dev machine (16 threads, Docker + preview server alongside): 141 tests
+  // passed 141/141 at 2 workers; at 3-4 workers 2-17 tests timed out at varying steps while
+  // the API itself answered in <0.6s. Override with E2E_WORKERS on a bigger CI machine.
+  workers: Number(process.env.E2E_WORKERS ?? 2),
   forbidOnly: true,
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],

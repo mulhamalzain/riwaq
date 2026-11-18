@@ -1,0 +1,91 @@
+import { Button, Money, TextField } from '@riwaq/ui';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiError, api } from '../lib/api';
+import { halalasToInput, parseRiyals } from '../renderer/format';
+import type { Sale } from './api';
+import { useCart } from './cart';
+
+const METHODS = ['cash', 'card', 'transfer'] as const;
+
+type Method = 'cash' | 'card' | 'transfer';
+const QUICK = [1000, 5000, 10000, 50000]; // 10, 50, 100, 500 riyals
+
+/** Payment: cash defaults to the exact amount so a simple sale is three taps (PRD 1.4). */
+export function PaymentPanel({ total, onPaid, onCancel }: { total: number; onPaid: (sale: Sale) => void; onCancel: () => void }) {
+  const { t } = useTranslation();
+  const { lines, idempotencyKey, reset } = useCart();
+  const [method, setMethod] = useState<Method>('cash');
+  const [tenderedText, setTenderedText] = useState(halalasToInput(total));
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const tendered = parseRiyals(tenderedText);
+  const change = method === 'cash' && tendered !== null ? tendered - total : 0;
+
+  async function confirm() {
+    if (method === 'cash' && (tendered === null || tendered < total)) {
+      setError(t('pos.tenderedLow'));
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const sale = await api<Sale>('/sales', {
+        method: 'POST',
+        body: {
+          idempotency_key: idempotencyKey,
+          order_type: 'takeaway',
+          items: lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
+          payments: [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
+        },
+      });
+      reset();
+      onPaid(sale);
+    } catch (err) {
+      // Same key on retry: the server returns the original sale, never a second one.
+      setError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-label={t('pos.method')} className="flex h-full flex-col gap-4 rounded-card border border-border bg-surface p-4">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-lg font-semibold text-text">{t('pos.due')}</h2>
+        <span className="font-display text-4xl text-text"><Money halalas={total} /></span>
+      </div>
+      <div role="radiogroup" aria-label={t('pos.method')} className="grid grid-cols-3 gap-2">
+        {METHODS.map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}
+            className="min-h-14 rounded-button border border-border-input text-base text-text aria-checked:border-primary aria-checked:bg-primary-tint aria-checked:text-primary">
+            {t(`pos.${m}`)}
+          </button>
+        ))}
+      </div>
+      {method === 'cash' ? (
+        <div className="flex flex-col gap-3">
+          <TextField label={t('pos.tendered')} inputMode="decimal" dir="ltr" value={tenderedText}
+            onChange={(e) => setTenderedText(e.target.value)} />
+          <div className="grid grid-cols-5 gap-2">
+            <Button variant="secondary" onClick={() => setTenderedText(halalasToInput(total))}>{t('pos.exact')}</Button>
+            {QUICK.map((q) => (
+              <Button key={q} variant="secondary" onClick={() => setTenderedText(halalasToInput(q))}>
+                <span className="tabular">{q / 100}</span>
+              </Button>
+            ))}
+          </div>
+          <p className="flex items-baseline justify-between text-lg" aria-live="polite">
+            <span className="text-text-muted">{t('pos.change')}</span>
+            <Money halalas={Math.max(change, 0)} />
+          </p>
+        </div>
+      ) : null}
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      <div className="mt-auto flex flex-col gap-2">
+        <Button size="pos" loading={busy} onClick={confirm}>{busy ? t('pos.paying') : t('pos.confirmPay')}</Button>
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>{t('actions.cancel')}</Button>
+      </div>
+    </section>
+  );
+}

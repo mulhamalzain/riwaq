@@ -1,0 +1,209 @@
+import { MagnifyingGlass, Minus, Plus, Trash } from '@phosphor-icons/react';
+import { Button, Card, EmptyState, IconButton, Money, Skeleton, TextField } from '@riwaq/ui';
+import { useMemo, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { ApiError, api } from '../lib/api';
+import { parseRiyals } from '../renderer/format';
+import { useCatalog, useCurrentShift, useRefreshPos, type Catalog, type Sale } from './api';
+import { useCart } from './cart';
+import { computeTotals } from './money';
+import { PaymentPanel } from './PaymentPanel';
+import { Receipt } from './Receipt';
+import { matches } from './search';
+
+function OpenShift({ onOpened }: { onOpened: () => void }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const amount = parseRiyals(value || '0');
+    if (amount === null || amount < 0) {
+      setError(t('errors.required'));
+      return;
+    }
+    setBusy(true);
+    try {
+      await api('/shifts/open', { method: 'POST', body: { opening_float: amount } });
+      onOpened();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto flex max-w-sm flex-col gap-6 px-4 py-10">
+      <div>
+        <h1 className="text-2xl text-text">{t('pos.openShiftTitle')}</h1>
+        <p className="text-text-muted">{t('pos.openShiftIntro')}</p>
+      </div>
+      <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+        <TextField label={t('pos.openingFloat')} inputMode="decimal" dir="ltr" value={value}
+          onChange={(e) => setValue(e.target.value)} error={error} autoFocus />
+        <Button type="submit" size="pos" loading={busy}>{t('pos.openShift')}</Button>
+      </form>
+    </main>
+  );
+}
+
+function ProductGrid({ catalog }: { catalog: Catalog }) {
+  const { t } = useTranslation();
+  const add = useCart((s) => s.add);
+  const [category, setCategory] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const visible = catalog.products.filter(
+    (p) => p.available && (category === null || p.category_id === category) && (matches(p.name, query) || p.barcode === query.trim()),
+  );
+
+  return (
+    <section aria-label={t('pos.title')} className="flex min-w-0 flex-col gap-3">
+      <label className="relative block">
+        <span className="sr-only">{t('pos.search')}</span>
+        <MagnifyingGlass aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-text-muted" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('pos.search')}
+          className="min-h-11 w-full rounded-field border border-border-input bg-surface ps-10 pe-3 text-base text-text" />
+      </label>
+      <div role="group" aria-label={t('pos.search')} className="flex gap-2 overflow-x-auto pb-1">
+        {[{ id: null, name: t('pos.all') }, ...catalog.categories].map((c) => (
+          <button key={c.id ?? 'all'} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}
+            className="min-h-11 shrink-0 rounded-full border border-border px-4 text-sm text-text aria-pressed:border-primary aria-pressed:bg-primary-tint aria-pressed:text-primary">
+            {c.name}
+          </button>
+        ))}
+      </div>
+      {catalog.products.length === 0 ? (
+        <Card><EmptyState text={t('pos.noProducts')} /></Card>
+      ) : visible.length === 0 ? (
+        <p className="py-8 text-center text-text-muted">{t('pos.noResults')}</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          {visible.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => add(p)}
+                className="flex min-h-24 w-full flex-col items-start justify-between gap-2 rounded-card border border-border bg-surface p-3 text-start shadow-1 transition-transform duration-[var(--dur-press)] ease-riwaq hover:border-primary active:scale-[.98]">
+                <span className="text-base font-medium text-text">{p.name}</span>
+                <Money halalas={p.price} className="text-text-muted" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function CartPanel({ inclusive, onPay }: { inclusive: boolean; onPay: () => void }) {
+  const { t } = useTranslation();
+  const { lines, change, remove } = useCart();
+  const totals = computeTotals(lines.map((l) => ({ unitPrice: l.product.price, qtyMilli: l.qtyMilli, taxBp: l.product.tax_bp })), inclusive);
+  return (
+    <section aria-label={t('pos.cart')} className="flex h-full flex-col gap-3 rounded-card border border-border bg-surface p-4">
+      <h2 className="text-lg font-semibold text-text">{t('pos.cart')}</h2>
+      {lines.length === 0 ? (
+        <p className="flex-1 py-8 text-center text-text-muted">{t('pos.emptyCart')}</p>
+      ) : (
+        <ul className="flex flex-1 flex-col divide-y divide-border overflow-y-auto">
+          {lines.map(({ product, qtyMilli }) => (
+            <li key={product.id} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base text-text">{product.name}</p>
+                <Money halalas={Math.round((product.price * qtyMilli) / 1000)} className="text-sm text-text-muted" />
+              </div>
+              <IconButton label={t('pos.decrease', { name: product.name })} icon={<Minus aria-hidden className="size-4" />} onClick={() => change(product.id, -1000)} />
+              <span className="tabular w-8 text-center" aria-label={t('pos.qty', { qty: qtyMilli / 1000 })}>{qtyMilli / 1000}</span>
+              <IconButton label={t('pos.increase', { name: product.name })} icon={<Plus aria-hidden className="size-4" />} onClick={() => change(product.id, 1000)} />
+              <IconButton label={t('pos.remove', { name: product.name })} icon={<Trash aria-hidden className="size-4" />} onClick={() => remove(product.id)} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
+        <div className="flex justify-between"><dt className="text-text-muted">{t('pos.subtotal')}</dt><dd><Money halalas={totals.net} /></dd></div>
+        <div className="flex justify-between"><dt className="text-text-muted">{t('pos.vat')}</dt><dd><Money halalas={totals.vat} /></dd></div>
+        <div className="flex items-baseline justify-between pt-1">
+          <dt className="text-base font-semibold text-text">{t('pos.total')}</dt>
+          <dd className="font-display text-4xl text-text"><Money halalas={totals.gross} /></dd>
+        </div>
+      </dl>
+      <Button size="pos" disabled={lines.length === 0} onClick={onPay}>{t('pos.pay')}</Button>
+    </section>
+  );
+}
+
+export function PosPage() {
+  const { t } = useTranslation();
+  const catalog = useCatalog();
+  const shift = useCurrentShift();
+  const refresh = useRefreshPos();
+  const lines = useCart((s) => s.lines);
+  const [mode, setMode] = useState<'sell' | 'pay' | 'receipt'>('sell');
+  const [sale, setSale] = useState<Sale | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const inclusive = catalog.data?.prices_include_vat ?? true;
+  const total = useMemo(
+    () => computeTotals(lines.map((l) => ({ unitPrice: l.product.price, qtyMilli: l.qtyMilli, taxBp: l.product.tax_bp })), inclusive).gross,
+    [lines, inclusive],
+  );
+
+  if (catalog.isPending || shift.isPending) {
+    return <div className="p-6" aria-busy="true"><Skeleton className="h-10 w-1/3" /><Skeleton className="mt-4 h-60" /></div>;
+  }
+  if (!shift.data?.shift) return <OpenShift onOpened={() => void refresh()} />;
+  if (!catalog.data) return null;
+
+  if (mode === 'receipt' && sale) {
+    return <Receipt sale={sale} onNewSale={() => { setSale(null); setMode('sell'); }} />;
+  }
+
+  return (
+    <main className="flex flex-col gap-4 p-4 pb-24 lg:pb-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl text-text">{t('pos.title')}</h1>
+        <Link to="/pos/close" className="text-sm text-primary underline">{t('pos.closeShift')}</Link>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[62fr_38fr]">
+        <ProductGrid catalog={catalog.data} />
+        <div className={`${cartOpen ? 'fixed inset-0 z-20 bg-bg p-4' : 'hidden'} lg:static lg:block lg:p-0`}>
+          {mode === 'pay' ? (
+            <PaymentPanel
+              total={total}
+              onCancel={() => setMode('sell')}
+              onPaid={(s) => {
+                setSale(s);
+                setMode('receipt');
+                setCartOpen(false);
+                void refresh();
+              }}
+            />
+          ) : (
+            <CartPanel inclusive={inclusive} onPay={() => setMode('pay')} />
+          )}
+          {cartOpen ? (
+            <Button variant="ghost" className="mt-3 w-full lg:hidden" onClick={() => setCartOpen(false)}>{t('actions.close')}</Button>
+          ) : null}
+        </div>
+      </div>
+      {/* Phone: fixed cart bar (PRD 13.2). The summary opens the cart; «دفع» goes straight to
+          payment so a one-product sale stays at three taps on phones too (PRD 1.4). */}
+      {lines.length > 0 && !cartOpen ? (
+        <div className="fixed inset-x-4 bottom-4 z-10 flex min-h-14 items-stretch overflow-hidden rounded-button bg-primary text-on-primary shadow-2 lg:hidden">
+          <button type="button" onClick={() => setCartOpen(true)}
+            aria-label={t('pos.openCart', { items: t('pos.items', { count: lines.length }) })}
+            className="flex flex-1 items-center justify-between gap-3 px-4">
+            <span>{t('pos.items', { count: lines.length })}</span>
+            <Money halalas={total} className="text-on-primary" />
+          </button>
+          <button type="button" onClick={() => { setMode('pay'); setCartOpen(true); }}
+            className="border-s border-on-primary/30 px-6 text-lg font-semibold">
+            {t('pos.pay')}
+          </button>
+        </div>
+      ) : null}
+    </main>
+  );
+}

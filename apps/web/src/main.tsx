@@ -20,6 +20,18 @@ const ViewPage = lazy(() =>
   }),
 );
 
+const withShell = (load: () => Promise<{ default: () => React.ReactElement }>) => lazy(load);
+const PosPage = withShell(() =>
+  Promise.all([import('./pos/PosPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.PosPage /></s.AppShell>,
+  })),
+);
+const ShiftClosePage = withShell(() =>
+  Promise.all([import('./pos/ShiftClosePage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.ShiftClosePage /></s.AppShell>,
+  })),
+);
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
 // Component gallery: dev builds and the e2e test build only, until the platform admin
@@ -56,6 +68,8 @@ if (root) {
                 </RequireSession>
               }
             />
+            <Route path="/pos" element={<RequireSession need="tenant"><PosPage /></RequireSession>} />
+            <Route path="/pos/close" element={<RequireSession need="tenant"><ShiftClosePage /></RequireSession>} />
             <Route
               path="/app/:viewKey"
               element={

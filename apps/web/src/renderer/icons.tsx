@@ -1,5 +1,6 @@
 import {
   CalendarBlank,
+  CashRegister,
   Car,
   ChartBar,
   Circle,
@@ -16,6 +17,7 @@ import {
 /** Config icon keys -> Phosphor (Regular). Unknown keys fall back to a neutral dot. */
 const ICONS: Record<string, Icon> = {
   calendar: CalendarBlank,
+  cash: CashRegister,
   car: Car,
   chart: ChartBar,
   home: House,

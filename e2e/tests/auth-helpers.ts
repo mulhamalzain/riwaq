@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { settle } from './helpers';
 
 // Local Compose stack only: OTP codes come from the API's dev SMS inbox.
-const API = process.env.E2E_API_URL ?? 'http://localhost:8000';
+const API = process.env.E2E_API_URL ?? 'http://127.0.0.1:8000';
 
 export function randomPhone(): string {
   return `05${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;

@@ -4,6 +4,7 @@ import { Button } from '@riwaq/ui';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useNavigate } from 'react-router';
+import { useSession } from '../lib/session';
 import { logout } from '../lib/tenant';
 import { useConfig } from './data';
 import { NavIcon } from './icons';
@@ -17,6 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const config = useConfig();
   const [busy, setBusy] = useState(false);
+  const canSell = useSession((st) => st.me?.permissions.includes('pos.sell') ?? false);
   const views = new Map((config.data?.config.views ?? []).map((v) => [v.key, v]));
   const items = (config.data?.config.navigation ?? []).filter((n) => !n.hidden && views.get(n.view) && !views.get(n.view)?.hidden);
 
@@ -47,6 +49,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {t('nav.home')}
               </NavLink>
             </li>
+            {canSell ? (
+              <li className="shrink-0">
+                <NavLink to="/pos" className={LINK}>
+                  <NavIcon name="cash" className="size-5" />
+                  {t('nav.pos')}
+                </NavLink>
+              </li>
+            ) : null}
             {items.map((item) => (
               <li key={item.view} className="shrink-0">
                 <NavLink to={`/app/${item.view}`} className={LINK}>

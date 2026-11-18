@@ -9,3 +9,11 @@
 @import "../../../packages/ui/src/theme.css";
 
 @source "../../../packages/ui/src";
+
+/* Receipt printing: browser print at 80mm thermal width (PRD 15.2 fallback). */
+@media print {
+  @page { size: 80mm auto; margin: 4mm; }
+  header, nav, .no-print, [role="status"] { display: none !important; }
+  body { background: white; }
+  .receipt { border: 0; max-width: none; width: 72mm; padding: 0; font-size: 0.75rem; }
+}
