@@ -1,5 +1,6 @@
 import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './i18n';
 import './styles.css';
@@ -12,9 +13,18 @@ const OnboardingPage = lazy(() =>
   import('./pages/auth/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
 );
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
+const ViewPage = lazy(() =>
+  import('./renderer/ViewPage').then(async (m) => {
+    const { AppShell } = await import('./renderer/AppShell');
+    return { default: () => <AppShell><m.ViewPage /></AppShell> };
+  }),
+);
 
-// Component gallery: development builds only until the platform admin area (M16) guards it.
-const DesignPage = import.meta.env.DEV
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+
+// Component gallery: dev builds and the e2e test build only, until the platform admin
+// area (M16) guards it. The Compose production build never sets VITE_DESIGN_GALLERY.
+const DesignPage = import.meta.env.DEV || import.meta.env.VITE_DESIGN_GALLERY === '1'
   ? lazy(() => import('./pages/DesignPage').then((m) => ({ default: m.DesignPage })))
   : null;
 
@@ -24,6 +34,7 @@ const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
+      <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Suspense>
           <Routes>
@@ -45,10 +56,19 @@ if (root) {
                 </RequireSession>
               }
             />
+            <Route
+              path="/app/:viewKey"
+              element={
+                <RequireSession need="tenant">
+                  <ViewPage />
+                </RequireSession>
+              }
+            />
             {DesignPage ? <Route path="/_design" element={<DesignPage />} /> : null}
           </Routes>
         </Suspense>
       </BrowserRouter>
+      </QueryClientProvider>
     </StrictMode>,
   );
 }

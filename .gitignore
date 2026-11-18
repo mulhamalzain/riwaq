@@ -29,3 +29,5 @@ test-results/
 *.key
 *.tsbuildinfo
 !e2e/tests/*-snapshots/*.png
+# Non-secret build flag for the e2e test build
+!apps/web/.env.e2e

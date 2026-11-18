@@ -2,7 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
+// Production build served by vite preview (PRD 3.3). The dev server stalled under
+// parallel cold module loads (trace showed pages stuck loading source modules).
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:4173';
 
 export default defineConfig({
   testDir: './tests',
@@ -39,10 +41,10 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: 'npx vite --port 5173 --strictPort',
+        command: 'npx vite build --mode e2e && npx vite preview',
         cwd: '../apps/web',
         url: BASE_URL,
-        reuseExistingServer: true,
-        timeout: 120_000,
+        reuseExistingServer: false,
+        timeout: 240_000,
       },
 });

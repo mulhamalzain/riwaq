@@ -3,16 +3,16 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from app.auth.router import router as auth_router
-from app.auth.sms import DisabledSms, LogSms, SmsSender
+from app.auth.sms import DevInboxSms, DisabledSms, LogSms, SmsSender
 from app.config_engine.router import router as config_router
 from app.core.config import Settings
 from app.core.deps import public
-from app.core.errors import install_error_handlers
+from app.core.errors import AppError, install_error_handlers
 from app.core.messages import message
 from app.core.ratelimit import RateLimiter, RedisRateLimiter
 from app.tenancy.router import router as tenancy_router
@@ -23,6 +23,19 @@ health_router = APIRouter(prefix="/api/v1")
 @health_router.get("/health", dependencies=[Depends(public())])
 def health() -> dict[str, str]:
     return {"status": "ok", "message": message("OK")}
+
+
+@health_router.get("/dev/sms/{phone}", dependencies=[Depends(public())])
+async def dev_sms(phone: str, request: Request) -> dict[str, str]:
+    """Local development inbox for OTP messages. Not found in any other environment."""
+    settings: Settings = request.app.state.settings
+    redis: Redis | None = request.app.state.redis
+    if settings.env != "dev" or redis is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    value = await redis.get(f"dev:sms:{phone}")
+    if value is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    return {"message": value.decode() if isinstance(value, bytes) else str(value)}
 
 
 def create_app(
@@ -39,11 +52,19 @@ def create_app(
         conf = settings or Settings()  # type: ignore[call-arg]  # read from env
         own_engine = engine is None
         db = engine or create_async_engine(conf.database_url, pool_pre_ping=True)
-        redis = None if limiter else Redis.from_url(conf.redis_url)
+        redis = None if (limiter and sms) else Redis.from_url(conf.redis_url)
         app.state.settings = conf
         app.state.engine = db
         app.state.sessionmaker = async_sessionmaker(db, expire_on_commit=False)
-        app.state.sms = sms or (DisabledSms() if conf.env == "prod" else LogSms())
+        app.state.redis = redis
+        if sms is not None:
+            app.state.sms = sms
+        elif conf.env == "prod":
+            app.state.sms = DisabledSms()
+        elif conf.env == "dev" and redis is not None:
+            app.state.sms = DevInboxSms(redis)
+        else:
+            app.state.sms = LogSms()
         app.state.limiter = limiter or RedisRateLimiter(redis)  # type: ignore[arg-type]
         try:
             yield

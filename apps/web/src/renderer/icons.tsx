@@ -1,0 +1,33 @@
+import {
+  CalendarBlank,
+  Car,
+  ChartBar,
+  Circle,
+  House,
+  Kanban,
+  ListBullets,
+  Package,
+  Receipt,
+  Scissors,
+  Users,
+  type Icon,
+} from '@phosphor-icons/react';
+
+/** Config icon keys -> Phosphor (Regular). Unknown keys fall back to a neutral dot. */
+const ICONS: Record<string, Icon> = {
+  calendar: CalendarBlank,
+  car: Car,
+  chart: ChartBar,
+  home: House,
+  kanban: Kanban,
+  list: ListBullets,
+  package: Package,
+  receipt: Receipt,
+  scissors: Scissors,
+  users: Users,
+};
+
+export function NavIcon({ name, className }: { name: string; className?: string }) {
+  const Component = ICONS[name] ?? Circle;
+  return <Component aria-hidden className={className} />;
+}

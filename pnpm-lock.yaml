@@ -22,6 +22,9 @@ importers:
       '@riwaq/brand':
         specifier: workspace:^
         version: link:../../packages/brand
+      '@riwaq/config-schema':
+        specifier: workspace:^
+        version: link:../../packages/config-schema
       '@riwaq/ui':
         specifier: workspace:^
         version: link:../../packages/ui
