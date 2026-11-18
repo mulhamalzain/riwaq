@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.router import start_session
+from app.config_engine.router import initialize_config
 from app.core import audit
 from app.core.deps import (
     TenantContext,
@@ -114,6 +115,7 @@ async def create_tenant(
         text("insert into branches (id, tenant_id, name, created_by) values (:id, :t, :n, :u)"),
         {"id": branch_id, "t": tenant_id, "n": MAIN_BRANCH, "u": claims.user_id},
     )
+    await initialize_config(db, tenant_id, body.business_type, claims.user_id)
     await audit.record(
         db,
         tenant_id=tenant_id,

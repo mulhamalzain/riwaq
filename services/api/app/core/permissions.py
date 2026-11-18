@@ -16,6 +16,8 @@ PERMISSIONS: Final[dict[str, str]] = {
     "inventory.edit": "تعديل المخزون",
     "customers.view": "عرض العملاء",
     "customers.edit": "تعديل العملاء",
+    "records.view": "عرض السجلات المخصصة",
+    "records.edit": "تعديل السجلات المخصصة",
     "reports.view": "عرض التقارير",
     "reports.financial": "التقارير المالية",
     "invoices.issue": "إصدار الفواتير والإشعارات",
@@ -49,10 +51,12 @@ DEFAULT_ROLES: Final[dict[str, tuple[str, frozenset[str]]]] = {
                 "customers.view",
                 "customers.edit",
                 "inventory.view",
+                "records.view",
+                "records.edit",
             }
         ),
     ),
-    "kitchen": ("المطبخ", frozenset({"kds.view", "orders.manage"})),
+    "kitchen": ("المطبخ", frozenset({"kds.view", "orders.manage", "records.view"})),
     "accountant": (
         "المحاسب",
         frozenset(
@@ -64,6 +68,7 @@ DEFAULT_ROLES: Final[dict[str, tuple[str, frozenset[str]]]] = {
                 "audit.view",
                 "customers.view",
                 "inventory.view",
+                "records.view",
             }
         ),
     ),

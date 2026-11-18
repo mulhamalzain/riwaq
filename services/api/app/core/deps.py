@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.permissions import DEFAULT_ROLES
 from app.core.ratelimit import RateLimiter
 from app.core.security import AccessClaims, decode_access
 from app.db.tenancy import bind_tenant
@@ -116,7 +117,7 @@ async def _tenant_context(request: Request) -> AsyncIterator[TenantContext]:
             await session.execute(
                 text(
                     """
-                    select t.status, r.key, r.permissions, m.branch_ids
+                    select t.status, r.key, r.permissions, r.is_system, m.branch_ids
                     from memberships m
                     join roles r on r.id = m.role_id
                     join tenants t on t.id = m.tenant_id
@@ -131,11 +132,17 @@ async def _tenant_context(request: Request) -> AsyncIterator[TenantContext]:
             raise AppError("PERMISSION_DENIED", status_code=403)
         if row.status == "suspended":
             raise AppError("TENANT_SUSPENDED", status_code=403)
+        # System roles take permissions from code so new permissions reach existing
+        # tenants on upgrade; custom roles use exactly what the owner stored.
+        if row.is_system and row.key in DEFAULT_ROLES:
+            permissions = DEFAULT_ROLES[row.key][1]
+        else:
+            permissions = frozenset(row.permissions)
         principal = Principal(
             user_id=claims.user_id,
             tenant_id=claims.tenant_id,
             role_key=row.key,
-            permissions=frozenset(row.permissions),
+            permissions=permissions,
             branch_ids=tuple(row.branch_ids),
         )
         yield TenantContext(principal=principal, db=session)

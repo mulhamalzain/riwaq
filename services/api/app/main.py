@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async
 
 from app.auth.router import router as auth_router
 from app.auth.sms import DisabledSms, LogSms, SmsSender
+from app.config_engine.router import router as config_router
 from app.core.config import Settings
 from app.core.deps import public
 from app.core.errors import install_error_handlers
@@ -62,6 +63,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(tenancy_router)
+    app.include_router(config_router)
     return app
 
 

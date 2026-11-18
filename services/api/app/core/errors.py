@@ -26,13 +26,20 @@ _STATUS_CODES: dict[int, str] = {
 class AppError(Exception):
     """Raise with a catalog code; never with free text."""
 
-    def __init__(self, code: str, status_code: int = 400, **params: object) -> None:
+    def __init__(
+        self,
+        code: str,
+        status_code: int = 400,
+        extra: dict[str, Any] | None = None,
+        **params: object,
+    ) -> None:
         if code not in MESSAGES:
             raise ValueError(f"unknown message code: {code}")
         super().__init__(code)
         self.code = code
         self.status_code = status_code
         self.params = params
+        self.extra = extra or {}
 
 
 def _body(code: str, **params: object) -> dict[str, Any]:
@@ -70,7 +77,9 @@ def _field_name(loc: tuple[Any, ...] | list[Any]) -> str:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(_body(exc.code, **exc.params), status_code=exc.status_code)
+        return JSONResponse(
+            {**_body(exc.code, **exc.params), **exc.extra}, status_code=exc.status_code
+        )
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:

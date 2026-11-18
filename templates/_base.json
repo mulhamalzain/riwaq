@@ -1,0 +1,291 @@
+{
+  "config": {
+    "schema_version": 1,
+    "business_type": "other",
+    "modules": [
+      "pos",
+      "catalog",
+      "inventory"
+    ],
+    "entities": [
+      {
+        "key": "product",
+        "label": "منتج",
+        "label_plural": "المنتجات",
+        "storage": "core",
+        "title_field": "name",
+        "fields": [
+          {
+            "key": "name",
+            "label": "اسم المنتج",
+            "type": "short_text",
+            "required": true,
+            "locked": true,
+            "searchable": true,
+            "max_length": 120,
+            "show_in": [
+              "pos",
+              "list",
+              "detail",
+              "receipt",
+              "storefront"
+            ]
+          },
+          {
+            "key": "price",
+            "label": "السعر",
+            "type": "money",
+            "required": true,
+            "locked": true,
+            "min": 0,
+            "show_in": [
+              "pos",
+              "list",
+              "detail",
+              "receipt",
+              "storefront"
+            ]
+          },
+          {
+            "key": "tax_rate",
+            "label": "نسبة الضريبة",
+            "type": "percent",
+            "locked": true,
+            "min": 0,
+            "max": 100,
+            "default": 15,
+            "show_in": [
+              "detail"
+            ]
+          },
+          {
+            "key": "sku",
+            "label": "رمز المنتج",
+            "type": "short_text",
+            "searchable": true,
+            "max_length": 60,
+            "show_in": [
+              "list",
+              "detail"
+            ]
+          },
+          {
+            "key": "barcode",
+            "label": "الباركود",
+            "type": "short_text",
+            "searchable": true,
+            "max_length": 60,
+            "show_in": [
+              "detail"
+            ]
+          },
+          {
+            "key": "image",
+            "label": "الصورة",
+            "type": "image",
+            "show_in": [
+              "pos",
+              "detail",
+              "storefront"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "customer",
+        "label": "عميل",
+        "label_plural": "العملاء",
+        "storage": "core",
+        "title_field": "name",
+        "fields": [
+          {
+            "key": "name",
+            "label": "اسم العميل",
+            "type": "short_text",
+            "required": true,
+            "searchable": true,
+            "max_length": 120,
+            "show_in": [
+              "list",
+              "detail",
+              "pos"
+            ]
+          },
+          {
+            "key": "phone",
+            "label": "رقم الجوال",
+            "type": "phone",
+            "searchable": true,
+            "show_in": [
+              "list",
+              "detail",
+              "pos"
+            ]
+          },
+          {
+            "key": "birthday",
+            "label": "تاريخ الميلاد",
+            "type": "date",
+            "show_in": [
+              "detail"
+            ]
+          },
+          {
+            "key": "notes",
+            "label": "ملاحظات",
+            "type": "long_text",
+            "max_length": 2000,
+            "show_in": [
+              "detail"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "invoice",
+        "label": "فاتورة",
+        "label_plural": "الفواتير",
+        "storage": "core",
+        "title_field": "number",
+        "fields": [
+          {
+            "key": "number",
+            "label": "رقم الفاتورة",
+            "type": "short_text",
+            "locked": true,
+            "required": true,
+            "show_in": [
+              "list",
+              "detail",
+              "receipt"
+            ]
+          },
+          {
+            "key": "issued_at",
+            "label": "تاريخ الإصدار",
+            "type": "datetime",
+            "locked": true,
+            "required": true,
+            "show_in": [
+              "list",
+              "detail",
+              "receipt"
+            ]
+          },
+          {
+            "key": "vat_number",
+            "label": "الرقم الضريبي",
+            "type": "short_text",
+            "locked": true,
+            "show_in": [
+              "detail",
+              "receipt"
+            ]
+          },
+          {
+            "key": "cr_number",
+            "label": "السجل التجاري",
+            "type": "short_text",
+            "locked": true,
+            "show_in": [
+              "detail",
+              "receipt"
+            ]
+          },
+          {
+            "key": "payment_method",
+            "label": "طريقة الدفع",
+            "type": "short_text",
+            "locked": true,
+            "show_in": [
+              "list",
+              "detail",
+              "receipt"
+            ]
+          },
+          {
+            "key": "subtotal",
+            "label": "المجموع قبل الضريبة",
+            "type": "money",
+            "locked": true,
+            "show_in": [
+              "detail",
+              "receipt"
+            ]
+          },
+          {
+            "key": "vat_total",
+            "label": "الضريبة",
+            "type": "money",
+            "locked": true,
+            "show_in": [
+              "detail",
+              "receipt"
+            ]
+          },
+          {
+            "key": "total",
+            "label": "الإجمالي",
+            "type": "money",
+            "locked": true,
+            "show_in": [
+              "list",
+              "detail",
+              "receipt"
+            ]
+          }
+        ]
+      }
+    ],
+    "views": [
+      {
+        "key": "products",
+        "label": "المنتجات",
+        "type": "list",
+        "entity": "product",
+        "columns": [
+          "name",
+          "price",
+          "sku"
+        ]
+      },
+      {
+        "key": "customers",
+        "label": "العملاء",
+        "type": "list",
+        "entity": "customer",
+        "columns": [
+          "name",
+          "phone"
+        ]
+      },
+      {
+        "key": "invoices",
+        "label": "الفواتير",
+        "type": "list",
+        "entity": "invoice",
+        "columns": [
+          "number",
+          "issued_at",
+          "payment_method",
+          "total"
+        ]
+      }
+    ],
+    "navigation": [
+      {
+        "view": "products",
+        "icon": "package"
+      },
+      {
+        "view": "customers",
+        "icon": "users"
+      },
+      {
+        "view": "invoices",
+        "icon": "receipt"
+      }
+    ]
+  },
+  "catalog": []
+}

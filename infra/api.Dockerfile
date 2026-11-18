@@ -5,6 +5,7 @@ COPY services/api/pyproject.toml services/api/uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY services/api/app ./app
 COPY services/api/migrations ./migrations
+COPY templates ./templates
 RUN useradd --system app && chown -R app /srv
 USER app
 EXPOSE 8000

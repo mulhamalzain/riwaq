@@ -236,3 +236,14 @@ def test_safe_type_change_allowed_with_data() -> None:
     old_raw["entities"][1]["fields"][4]["type"] = "short_text"
     new_raw = base()  # short_text -> long_text
     check_change(validate_config(old_raw), validate_config(new_raw), has_data=lambda e, f: True)
+
+
+def test_templates_found_from_shallow_container_layout(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from app.config_engine.templates import find_templates
+
+    # Container layout: /srv/templates next to /srv/app/config_engine (only 3 levels deep).
+    (tmp_path / "templates").mkdir()
+    (tmp_path / "templates" / "_base.json").write_text("{}", encoding="utf-8")
+    module_dir = tmp_path / "app" / "config_engine"
+    module_dir.mkdir(parents=True)
+    assert find_templates(module_dir) == tmp_path / "templates"
