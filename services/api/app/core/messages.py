@@ -26,6 +26,17 @@ MESSAGES: Final[dict[str, str]] = {
     "LAST_OWNER": "لا يمكن تغيير دور آخر مالك للنشاط.",
     "DRAFT_CONFLICT": "عدّل شخص آخر هذه المسودة قبل قليل. حدّث الصفحة لترى آخر نسخة.",
     "CONFIG_INVALID": "لم نحفظ التغييرات. راجع الملاحظات وصحّحها.",
+    "SHIFT_REQUIRED": "افتح الصندوق أولًا لتبدأ البيع.",
+    "SHIFT_ALREADY_OPEN": "الصندوق مفتوح بالفعل.",
+    "SHIFT_CLOSED": "هذا الصندوق مغلق.",
+    "EMPTY_ORDER": "أضف منتجًا واحدًا على الأقل.",
+    "PRODUCT_UNAVAILABLE": "هذا المنتج غير متاح للبيع.",
+    "PAYMENT_MISMATCH": "مجموع الدفع لا يساوي الإجمالي.",
+    "CASH_TENDERED_LOW": "المبلغ المدفوع نقدًا أقل من المطلوب.",
+    "DISCOUNT_TOO_LARGE": "الخصم أكبر من قيمة الصنف.",
+    "REFUND_TOO_MUCH": "الكمية المسترجعة أكبر من المتبقي.",
+    "NO_BRANCH": "لا يوجد فرع متاح لهذا الحساب.",
+    "BARCODE_TAKEN": "هذا الباركود مستخدم لمنتج آخر.",
 }
 
 VALIDATION_MESSAGES: Final[dict[str, str]] = {

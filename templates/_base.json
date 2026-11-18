@@ -287,5 +287,8 @@
       }
     ]
   },
-  "catalog": []
+  "catalog": {
+    "categories": [],
+    "products": []
+  }
 }

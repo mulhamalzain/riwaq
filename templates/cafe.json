@@ -493,5 +493,110 @@
       }
     ]
   },
-  "catalog": []
+  "catalog": {
+    "categories": [
+      {
+        "key": "hot",
+        "name": "المشروبات الحارة"
+      },
+      {
+        "key": "cold",
+        "name": "المشروبات الباردة"
+      },
+      {
+        "key": "sweets",
+        "name": "الحلا"
+      },
+      {
+        "key": "bakery",
+        "name": "المخبوزات"
+      }
+    ],
+    "products": [
+      {
+        "category": "hot",
+        "name": "قهوة سعودية",
+        "price": 800,
+        "tax_bp": 1500
+      },
+      {
+        "category": "hot",
+        "name": "قهوة اليوم",
+        "price": 900,
+        "tax_bp": 1500
+      },
+      {
+        "category": "hot",
+        "name": "إسبريسو",
+        "price": 1100,
+        "tax_bp": 1500
+      },
+      {
+        "category": "hot",
+        "name": "كابتشينو",
+        "price": 1500,
+        "tax_bp": 1500
+      },
+      {
+        "category": "hot",
+        "name": "لاتيه",
+        "price": 1600,
+        "tax_bp": 1500
+      },
+      {
+        "category": "hot",
+        "name": "شاي كرك",
+        "price": 500,
+        "tax_bp": 1500
+      },
+      {
+        "category": "cold",
+        "name": "آيس لاتيه",
+        "price": 1800,
+        "tax_bp": 1500
+      },
+      {
+        "category": "cold",
+        "name": "آيس أمريكانو",
+        "price": 1400,
+        "tax_bp": 1500
+      },
+      {
+        "category": "cold",
+        "name": "عصير برتقال طازج",
+        "price": 1600,
+        "tax_bp": 1500
+      },
+      {
+        "category": "cold",
+        "name": "ماء",
+        "price": 200,
+        "tax_bp": 1500
+      },
+      {
+        "category": "sweets",
+        "name": "كيكة الزعفران",
+        "price": 1900,
+        "tax_bp": 1500
+      },
+      {
+        "category": "sweets",
+        "name": "تشيز كيك",
+        "price": 2200,
+        "tax_bp": 1500
+      },
+      {
+        "category": "bakery",
+        "name": "كرواسون زبدة",
+        "price": 1000,
+        "tax_bp": 1500
+      },
+      {
+        "category": "bakery",
+        "name": "معمول تمر",
+        "price": 700,
+        "tax_bp": 1500
+      }
+    ]
+  }
 }

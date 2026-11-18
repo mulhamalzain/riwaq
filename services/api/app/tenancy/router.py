@@ -27,6 +27,7 @@ from app.core.permissions import DEFAULT_ROLES, PERMISSIONS, unknown_permissions
 from app.core.security import AccessClaims, hash_password
 from app.core.types import Email, Phone
 from app.db.tenancy import bind_tenant
+from app.pos.router import seed_catalog
 
 router = APIRouter(prefix="/api/v1", tags=["tenancy"])
 
@@ -116,6 +117,7 @@ async def create_tenant(
         {"id": branch_id, "t": tenant_id, "n": MAIN_BRANCH, "u": claims.user_id},
     )
     await initialize_config(db, tenant_id, body.business_type, claims.user_id)
+    await seed_catalog(db, tenant_id, body.business_type, claims.user_id)
     await audit.record(
         db,
         tenant_id=tenant_id,

@@ -35,3 +35,10 @@ def template_config(business_type: str) -> dict[str, Any]:
     config: dict[str, Any] = copy.deepcopy(_load(name)["config"])
     config["business_type"] = business_type
     return config
+
+
+def template_catalog(business_type: str) -> dict[str, Any]:
+    """Sample categories/products for the business type (empty for the base template)."""
+    name = business_type if (templates_dir() / f"{business_type}.json").exists() else "_base"
+    catalog: dict[str, Any] = copy.deepcopy(_load(name).get("catalog") or {})
+    return catalog

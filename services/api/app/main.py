@@ -15,6 +15,7 @@ from app.core.deps import public
 from app.core.errors import AppError, install_error_handlers
 from app.core.messages import message
 from app.core.ratelimit import RateLimiter, RedisRateLimiter
+from app.pos.router import router as pos_router
 from app.tenancy.router import router as tenancy_router
 
 health_router = APIRouter(prefix="/api/v1")
@@ -85,6 +86,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(tenancy_router)
     app.include_router(config_router)
+    app.include_router(pos_router)
     return app
 
 
