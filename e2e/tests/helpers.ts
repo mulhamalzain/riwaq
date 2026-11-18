@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 /** Pages covered by the Arabic, accessibility and console checks. Grows with each milestone. */
-export const PAGES = ['/', '/_design'] as const;
+export const PAGES = ['/', '/login', '/_design'] as const;
 
 /** Same allowlist as scripts/audit_arabic.py (PRD 0). */
 export const ALLOWED_LATIN = [

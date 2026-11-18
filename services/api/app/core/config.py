@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,3 +17,12 @@ class Settings(BaseSettings):
     refresh_ttl_days: int = 30
     otp_ttl_seconds: int = 5 * 60
     otp_max_attempts: int = 5
+    # Secure cookies are not sent over plain http by WebKit, even on localhost. Local http
+    # development may turn this off; production refuses to start without it (PRD 16).
+    cookie_secure: bool = True
+
+    @model_validator(mode="after")
+    def _production_is_strict(self) -> "Settings":
+        if self.env == "prod" and not self.cookie_secure:
+            raise ValueError("COOKIE_SECURE must be true in production")
+        return self

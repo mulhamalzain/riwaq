@@ -5,6 +5,7 @@
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { CircleNotch } from '@phosphor-icons/react';
+import * as React from 'react';
 import {
   forwardRef,
   useId,
@@ -324,3 +325,74 @@ export function Dialog({
 export { STRINGS } from './strings';
 
 export { CupIllustration, ReceiptIllustration } from './illustrations';
+
+/* ------------------------------- SelectField ------------------------------- */
+
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+export interface SelectGroup {
+  label: string;
+  options: SelectOption[];
+}
+
+export interface SelectFieldProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'children'> {
+  label: string;
+  placeholder: string;
+  groups: SelectGroup[];
+  hint?: string;
+  error?: string;
+}
+
+/** Native select: full keyboard and screen-reader support on every platform. */
+export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(function SelectField(
+  { label, placeholder, groups, hint, error, required, id, className, ...rest },
+  ref,
+) {
+  const auto = useId();
+  const selectId = id ?? auto;
+  const errorId = error ? `${selectId}-error` : undefined;
+  const hintId = hint ? `${selectId}-hint` : undefined;
+  return (
+    <div className={cx('flex flex-col gap-1', className)}>
+      <label htmlFor={selectId} className="text-sm font-medium text-text">
+        {label}
+      </label>
+      <select
+        ref={ref}
+        id={selectId}
+        required={required}
+        aria-invalid={Boolean(error)}
+        aria-describedby={[errorId, hintId].filter(Boolean).join(' ') || undefined}
+        className={cx(
+          'min-h-11 rounded-field border bg-surface px-3 text-base text-text',
+          error ? 'border-danger' : 'border-border-input',
+        )}
+        {...rest}
+      >
+        <option value="">{placeholder}</option>
+        {groups.map((group) => (
+          <optgroup key={group.label} label={group.label}>
+            {group.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      {error ? (
+        <p id={errorId} role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      {hint ? (
+        <p id={hintId} className="text-sm text-text-muted">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+});

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import secrets
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
@@ -200,15 +202,16 @@ async def test_refresh_requires_csrf_header(client: AsyncClient, sms: FakeSms) -
 
 async def test_password_login_and_lockout(client: AsyncClient) -> None:
     owner = await signup_tenant(client, name="محل ط")
+    password = secrets.token_urlsafe(16)  # generated: no literal secrets in the repo
     res = await client.put(
         "/api/v1/me/password",
-        json={"email": "owner.t@example.com", "password": "Riwaq-Strong-9"},
+        json={"email": "owner.t@example.com", "password": password},
         headers=owner.auth,
     )
     assert res.status_code == 204
     ok = await client.post(
         "/api/v1/auth/password/login",
-        json={"email": "owner.t@example.com", "password": "Riwaq-Strong-9"},
+        json={"email": "owner.t@example.com", "password": password},
     )
     assert ok.status_code == 200
     statuses = [

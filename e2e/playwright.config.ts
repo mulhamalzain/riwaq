@@ -10,6 +10,9 @@ export default defineConfig({
   // (e.g. Downloads, scanned by antivirus) failed with UNKNOWN open errors on Windows.
   outputDir: join(tmpdir(), 'riwaq-e2e-results'),
   fullyParallel: true,
+  // The default (half the CPU threads, 8 here) starved Docker + Vite + browsers on this
+  // machine and caused timeouts and file errors; 4 was stable across full runs.
+  workers: Number(process.env.E2E_WORKERS ?? 4),
   forbidOnly: true,
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],

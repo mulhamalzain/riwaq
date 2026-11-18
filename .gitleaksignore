@@ -1,0 +1,5 @@
+# Reviewed false positives only (PRD 4.6 forbids rewriting history).
+# Made-up test password in a test against a throwaway container DB; the test now
+# generates the password at runtime. Each line suppresses one commit:file:rule:line.
+06a08084902f99998f64d0da5767e6d363faa9d6:services/api/tests/test_auth_api.py:generic-api-key:205
+06a08084902f99998f64d0da5767e6d363faa9d6:services/api/tests/test_auth_api.py:generic-api-key:211

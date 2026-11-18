@@ -1,0 +1,32 @@
+import { create } from 'zustand';
+
+/** The access token lives in memory only; the refresh token is an HttpOnly cookie (PRD 16). */
+export interface Membership {
+  tenant_id: string;
+  name: string;
+  status: string;
+  role_key: string;
+}
+
+export interface Me {
+  user: { id: string; display_name: string; phone: string | null; email: string | null };
+  tenant: { id: string; name: string; business_type: string };
+  role: { key: string; name: string };
+  permissions: string[];
+}
+
+interface SessionState {
+  accessToken: string | null;
+  me: Me | null;
+  setAccessToken: (token: string | null) => void;
+  setMe: (me: Me | null) => void;
+  clear: () => void;
+}
+
+export const useSession = create<SessionState>((set) => ({
+  accessToken: null,
+  me: null,
+  setAccessToken: (accessToken) => set({ accessToken }),
+  setMe: (me) => set({ me }),
+  clear: () => set({ accessToken: null, me: null }),
+}));

@@ -109,7 +109,7 @@ async def start_session(
         raw,
         max_age=settings.refresh_ttl_days * 86400,
         httponly=True,
-        secure=True,
+        secure=settings.cookie_secure,
         samesite="lax",
         path=COOKIE_PATH,
     )

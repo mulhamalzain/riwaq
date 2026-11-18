@@ -1,0 +1,81 @@
+{
+  "groups": [
+    {
+      "key": "food",
+      "name": "الأطعمة والمشروبات",
+      "types": [
+        { "key": "restaurant", "name": "مطعم" },
+        { "key": "cafe", "name": "مقهى" },
+        { "key": "specialty_coffee", "name": "قهوة مختصة" },
+        { "key": "bakery", "name": "مخبز" },
+        { "key": "sweets", "name": "حلويات ومعجنات" },
+        { "key": "juice_icecream", "name": "عصائر وآيس كريم" },
+        { "key": "food_truck", "name": "فود ترك وعربة قهوة" },
+        { "key": "cloud_kitchen", "name": "مطبخ سحابي" },
+        { "key": "home_kitchen", "name": "مطبخ منزلي" },
+        { "key": "butcher", "name": "ملحمة" },
+        { "key": "fish", "name": "أسماك" },
+        { "key": "roastery", "name": "محامص وبن" },
+        { "key": "dates_spices", "name": "تمور وعطارة" },
+        { "key": "tea_karak", "name": "شاي وكرك" }
+      ]
+    },
+    {
+      "key": "retail",
+      "name": "التجزئة",
+      "types": [
+        { "key": "grocery", "name": "بقالة وتموينات" },
+        { "key": "supermarket", "name": "سوبرماركت" },
+        { "key": "produce", "name": "خضار وفواكه" },
+        { "key": "perfume_beauty", "name": "عطور وتجميل" },
+        { "key": "fashion", "name": "ملابس وأحذية وعبايات" },
+        { "key": "mobile_accessories", "name": "محل جوالات وإكسسوارات" },
+        { "key": "stationery", "name": "مكتبة وقرطاسية" },
+        { "key": "flowers_gifts", "name": "ورد وهدايا" },
+        { "key": "toys", "name": "ألعاب" },
+        { "key": "building_tools", "name": "مواد بناء وأدوات" },
+        { "key": "auto_parts", "name": "قطع غيار سيارات" },
+        { "key": "electronics", "name": "إلكترونيات" },
+        { "key": "furniture", "name": "أثاث ومفروشات" },
+        { "key": "optics", "name": "نظارات" },
+        { "key": "pharmacy_otc", "name": "صيدلية (منتجات بدون وصفة)" },
+        { "key": "online_store", "name": "متجر إلكتروني فقط" }
+      ]
+    },
+    {
+      "key": "services",
+      "name": "الخدمات",
+      "types": [
+        { "key": "barber", "name": "حلاق رجالي" },
+        { "key": "ladies_salon", "name": "صالون نسائي" },
+        { "key": "tailor_men", "name": "خياط رجالي" },
+        { "key": "tailor_women", "name": "خياطة نسائية" },
+        { "key": "car_wash", "name": "مغسلة سيارات" },
+        { "key": "laundry", "name": "مغسلة ملابس وكي" },
+        { "key": "car_workshop", "name": "ورشة صيانة سيارات" },
+        { "key": "phone_repair", "name": "صيانة جوالات" },
+        { "key": "key_cutting", "name": "نسخ مفاتيح" },
+        { "key": "photo_studio", "name": "استوديو تصوير" },
+        { "key": "gym", "name": "نادي رياضي" },
+        { "key": "spa", "name": "سبا ومساج" },
+        { "key": "home_cleaning", "name": "تنظيف منازل" }
+      ]
+    },
+    {
+      "key": "bookings",
+      "name": "الحجوزات والفعاليات",
+      "types": [
+        { "key": "event_hall", "name": "قاعة مناسبات" },
+        { "key": "rest_house", "name": "استراحة ومخيم" },
+        { "key": "training_center", "name": "مركز تدريب ودورات" },
+        { "key": "clinic_reception", "name": "عيادة (الاستقبال فقط)" },
+        { "key": "equipment_rental", "name": "تأجير معدات" }
+      ]
+    },
+    {
+      "key": "other",
+      "name": "أخرى",
+      "types": [{ "key": "other", "name": "نشاط آخر" }]
+    }
+  ]
+}
