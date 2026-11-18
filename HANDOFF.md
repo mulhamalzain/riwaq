@@ -1,7 +1,7 @@
 # HANDOFF — تسليم مشروع «رِواق»
 
-> حالة التحقق: متحقق منه بالأوامر في 2026-11-18: المسارات (34 ملفًا)، المنافذ، الفروع، غياب PRD_v1.md، وإعادة تشغيل audit/lint/API/web على cf58034. أرقام e2e من آخر تشغيل كامل (165/165) على كود 4740c85.
-> كُتب في 2026-11-18. آخر SHA للكود المنتَج: `4740c85`. آخر SHA على `origin/dev` عند توليد هذا الملف: `cf58034` (الالتزامات بعد `4740c85` ملفات توثيق فقط).
+> حالة التحقق: متحقق منه بالأوامر في 2026-11-18 (الجلسة الثانية): `git log`، وتشغيل audit/lint/API/web على `9f690ae` قبل أي تعديل (114 / 50 / 14، audit 0، lint نظيف — مطابقة)، ثم بعد كل التزام. أرقام e2e من آخر تشغيل كامل (165/165) على كود `4740c85`؛ لم يُعد تشغيلها في هذه الجلسة (التغييرات خادمية فقط: الحارس وطبقة المساعد بلا مسارات API بعد).
+> آخر SHA للكود: `6d71177` (M8.1). يُحدَّث بعد الدفع في القسم 2.
 
 ---
 
@@ -17,7 +17,7 @@
 - الحلقة الحتمية: لا يُعلن بند «منجز» إلا بدليل تشغيل حقيقي.
 - لا ادعاء «متوافق مع الهيئة» قبل اجتياز بيئة المحاكاة الرسمية.
 
-المرجع الكامل: `docs/research/PRD_v1.md` — **تنبيه: هذا الملف غير موجود في المستودع حتى الآن** (المجلد `docs/research/` فارغ؛ البند M0.11 مفتوح). المالك يملك نص PRD v1 ويجب أن يضعه في هذا المسار أو يرفقه بالمحادثة.
+المرجع الكامل: `docs/research/PRD_v1.md` (أُضيف في `3e880b0` من نسخة المالك؛ البند M0.11 منجز).
 
 ---
 
@@ -26,25 +26,25 @@
 ### جدول المراحل
 | المرحلة | الحالة | الموجود / الناقص |
 |---|---|---|
-| M0 الأساس | منجز بدليل (عدا بندين) | المستودع، Docker Compose (Postgres 16, Redis 7, S3 عبر SeaweedFS, api, web, migrate)، سكربتات التدقيق، `scripts/tasks.py`. ناقص: M0.11 وضع PRD في `docs/research/`، M0.12 خطاف pre-commit. |
+| M0 الأساس | منجز بدليل (عدا بندين) | المستودع، Docker Compose (Postgres 16, Redis 7, S3 عبر SeaweedFS, api, web, migrate)، سكربتات التدقيق، `scripts/tasks.py`. ناقص: M0.12 خطاف pre-commit. (M0.11 منجز في `3e880b0`.) |
 | M1 الهوية | منجز بدليل (مع بنود مفتوحة) | الرموز، الخطوط، `packages/ui`، صفحة `/_design`، الوضع الداكن، لقطات مرجعية. ناقص: رمز الريال الرسمي SVG (يُعرض «ر.س»)، مكونات Toast/Tabs/Table/BottomSheet، شعار نهائي (يوجد شعار مؤقت `packages/brand/logo.svg`). |
 | M2 المصادقة والمستأجرون | منجز بدليل (مع بنود مفتوحة) | OTP، كلمة مرور Argon2id، JWT 15 دقيقة + تحديث دوّار، RLS مفروضة، الأدوار والصلاحيات و`can()` لكل مسار، سجل التدقيق، تحديد المعدل. ناقص: رمز PIN للتبديل السريع، موافقة المدير برمز PIN، تحقق ثنائي، حماية `/_design` لمدير المنصة. |
 | M3 محرك الإعدادات | منجز بدليل (مع بنود مفتوحة) | مخطط JSON مصدر وحيد + توليد TS/Pydantic، تحقق دلالي، مسودة/نشر/نسخ/استعادة، السجلات المخصصة، العارض 22 نوع حقل × 6 طرق عرض، قالب «مقهى». ناقص: رفع الصور/الملفات، صلاحيات الحقول حسب الدور. |
 | M4 الكاشير | جزئي | البيع، الدفع النقدي/البطاقة/التحويل/المقسّم، الإيصال المطبوع 80mm، الاسترجاع الجزئي بإشعار دائن، فتح/إغلاق الصندوق، المخزون الأساسي. ناقص: شاشات إدارة المنتجات، الخيارات والإضافات، أنواع الطلب في الواجهة، تعليق الطلب، ربط العميل، الخصم من الواجهة، PIN، وضع التدريب، اختصارات لوحة المفاتيح، شاشة العميل، إعداد «الأسعار شاملة الضريبة». |
 | M5 الفوترة الإلكترونية | جزئي / محظور جزئيًا | XML وفق UBL 2.1، البصمة، ICV وPIH، توقيع ECDSA + XAdES، QR بالوسوم 1-9، محاكي محلي، التوقيع داخل معاملة البيع، بطاقة الحالة في الرئيسية. محظور: التحقق بحزمة SDK الرسمية، والربط الفعلي (OTP → CSID) — يحتاجان حساب المالك في بوابة فاتورة. ناقص: الفواتير القياسية B2B، عامل إعادة المحاولة، أسباب الإعفاء للأصناف الصفرية. |
 | M6 بدون إنترنت | منجز بدليل (مع بنود مفتوحة) | PWA، IndexedDB (Dexie)، صندوق صادر بمفاتيح تكرار آمنة، مزامنة مرتبة، شريط حالة الاتصال، المسار 13 (20 بيعة بدون إنترنت). ناقص: التوقيع على الجهاز بدون اتصال (المبيعات تُوقّع عند المزامنة)، عرض المخزون أثناء الانقطاع. |
-| M7 المصمّم | منجز بدليل (مع بنود مفتوحة) | دُفع في `4740c85`. الحقول والشاشات، السحب والإفلات + أزرار لوحة المفاتيح، تراجع/إعادة بلا حد، النشر مع قائمة التغييرات، النسخ السابقة، سلة المحذوفات 30 يومًا، المساران 8 و9. **المراجعة الأمنية الخاصة بـ M7 لم تُنفّذ** (أُجّلت لتُدمج مع M18 — بند مفتوح M7.8). ناقص (M7.7): تخصيص شكل الكاشير، شكل الإيصال، ألوان المنيو العام، مؤشرات الرئيسية، تفعيل/تعطيل الوحدات، معرض الشاشات الجاهزة. |
-| M8 المساعد الذكي | لم يبدأ | التالي حسب الخطة. |
+| M7 المصمّم | منجز بدليل (مع بنود مفتوحة) | دُفع في `4740c85`. الحقول والشاشات، السحب والإفلات + أزرار لوحة المفاتيح، تراجع/إعادة بلا حد، النشر مع قائمة التغييرات، النسخ السابقة، سلة المحذوفات 30 يومًا، المساران 8 و9. المراجعة الأمنية M7.8 نُفّذت (مراجعة مركّزة يدوية) في `3e880b0`: ثغرة تغيير `storage` لكيان أساسي أو إنشاء/حذف كيان أساسي من المسودة أُغلقت باختبارين. الفحص الآلي الشامل يبقى ضمن M18. ناقص (M7.7): تخصيص شكل الكاشير، شكل الإيصال، ألوان المنيو العام، مؤشرات الرئيسية، تفعيل/تعطيل الوحدات، معرض الشاشات الجاهزة. |
+| M8 المساعد الذكي | جزئي | M8.1 منجز بدليل في `6d71177`: `services/api/app/ai/ops.py` — 16 عملية من القائمة البيضاء بنماذج صارمة، تطبيق على نسخة من المسودة، الحارس بنصوص 10.4 الثابتة، بطاقة المعاينة من قوالب `core/messages.py`. عمليات الكتالوج تُحلَّل فقط (تنفيذها M8.4). ناقص: M8.2–M8.9 (انظر الملحق). |
 | M9 – M18 | لم يبدأ | القوالب الكاملة، «نشاط آخر»، المطبخ، المخزون المتقدم، الولاء، المنيو العام، التقارير، الموقع التسويقي، اشتراك المنصة، الأجهزة، التلميع. |
 
 ### أرقام الاختبارات الحقيقية
-أعيد تشغيل audit وlint وAPI وweb على `cf58034` بتاريخ 2026-11-18 أثناء التحقق من هذا الملف (النتائج أدناه مطابقة). أرقام e2e من آخر تشغيل كامل على الكود المطابق لـ `4740c85` (لم يتغير أي كود منتج بعده؛ الالتزامات اللاحقة ملفات توثيق فقط):
+أعيد تشغيل audit وlint وAPI على `6d71177` بتاريخ 2026-11-18. web وui شُغّلا على `9f690ae` ولم يتغير بعدها أي كود واجهة. أرقام e2e من آخر تشغيل كامل على `4740c85` (لم تُعد في هذه الجلسة):
 | الحزمة | الأمر | النتيجة |
 |---|---|---|
-| API | `python scripts/tasks.py test-api` | 114 ناجح، 0 فاشل |
+| API | `python scripts/tasks.py test-api` | 137 ناجح، 0 فاشل (114 + 2 حارس M7.8 + 21 مساعد M8.1) |
 | واجهة (Vitest) | `python scripts/tasks.py test-web` | apps/web: 50 ناجح · packages/ui: 14 ناجح |
 | e2e (Playwright، عاملان) | `python scripts/tasks.py test-e2e` | 165 ناجح من 165 — Chromium: 56 (حاسب 30 + Pixel 7 26)، WebKit: 109 (حاسب 28 + iPhone 13 29 + iPhone SE 26 + iPad أفقي 26). التقسيم حسب `playwright test --list`؛ التشغيل الكامل لم يطبع أرقامًا منفصلة لكل متصفح. |
-| التدقيق | `python scripts/tasks.py audit` | 0 مخالفة عربية، 0 أسماء منافسين، 0 تباين، 0 رموز خام، RLS سليم، 0 مسار بلا صلاحية، gitleaks: 20 التزامًا فُحصت بلا تسريبات |
+| التدقيق | `python scripts/tasks.py audit` | 0 مخالفة عربية، 0 أسماء منافسين، 0 تباين، 0 رموز خام، RLS سليم، 0 مسار بلا صلاحية، gitleaks: بلا تسريبات |
 | الفحص | `python scripts/tasks.py lint` | ruff + mypy strict + eslint + tsc: نظيف |
 | Lighthouse | — | لم يُشغّل بعد (بند M18) |
 
@@ -71,12 +71,12 @@ python scripts/tasks.py test-e2e  # Playwright على بناء الإنتاج (v
 - `COOKIE_SECURE=false` في `.env` المحلي فقط (WebKit لا يرسل ملفات تعريف الارتباط الآمنة عبر http).
 
 ### آخر SHA على `origin/dev`
-`cf58034`
+انظر رسالة الالتزام الأخيرة لهذا الملف؛ التحقق `git rev-parse HEAD` = `git rev-parse origin/dev` يُنفّذ بعد الدفع.
 
 ---
 
 ## 3) الملفات قيد العمل
-لا يوجد — كل العمل ملتزم ومكتمل حتى `4740c85` (تحقق: `git status` نظيف قبل كتابة هذا الملف). الالتزامات بعده: `HANDOFF.md` و`CLAUDE.md` فقط.
+لا يوجد — كل العمل ملتزم. `services/api/app/ai/ops.py` هو نقطة البداية لـ M8.2.
 
 ---
 
@@ -112,6 +112,10 @@ python scripts/tasks.py test-e2e  # Playwright على بناء الإنتاج (v
 - `2bf72a2` M6: offline cashier (PWA, IndexedDB outbox, ordered sync, path 13)
 **M7**
 - `4740c85` M7: no-code designer (fields, screens, undo/redo, publish, versions, bin)
+- `9f690ae` HANDOFF.md: تصحيح بعد التحقق بالأوامر
+- `3e880b0` M0.11 + M7.8: PRD v1 in repo; config guard blocks storage flips and core entity changes
+**M8**
+- `6d71177` M8.1: assistant operation allowlist, guard and fixed Arabic preview
 
 ### هيكل المستودع
 ```
@@ -179,10 +183,10 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 ---
 
 ## 6) الخطوة التالية
-1. **أول خطوة:** قرّر توقيت المراجعة الأمنية المؤجلة M7.8 وسجّل القرار في `decisions`. المقترح: قبل M8 مباشرة لأن المساعد سيعدّل نفس الإعدادات. أول أمر: `git fetch origin && git status && python scripts/tasks.py audit`.
-2. **ثم M8 المساعد الذكي** (PRD القسم 10): أول ملف جديد `services/api/app/ai/` — طبقة `LLMProvider` (محوّل وهمي حتمي + Anthropic/OpenAI/Gemini)، مصنّف النية، العمليات من القائمة البيضاء فقط (`add_field` … `update_loyalty_rule`)، الحارس، بطاقة المعاينة بنص من قالب ثابت، «تطبيق» ثم «تراجع» 15 ثانية، أدوات التقارير للقراءة فقط، `evals/ai/` (200+ أمر عربي + اختبارات حقن)، والمسارات 10 و11 و12. ابدأ بالاختبار أولًا.
+1. **أول خطوة: M8.2** طبقة `LLMProvider` في `services/api/app/ai/provider.py`: واجهة مجرّدة + محوّل وهمي حتمي (يحوّل أوامر عربية معروفة إلى عمليات `ops.py`) + محوّلات Anthropic/OpenAI/Gemini خلف المفاتيح في `.env` مع احتياطي تلقائي، وتسجيل إصدار التعليمات والنموذج لكل استدعاء. بدون مفتاح ولا محوّل وهمي مفعّل: «المساعد غير مفعّل حاليًا.». ابدأ بالاختبار: `services/api/tests/test_ai_provider.py`. أول أمر: `git fetch origin && git status && python scripts/tasks.py audit`.
+2. ثم M8.3 مصنّف النية + إزالة البيانات الشخصية + إحاطة محتوى المستأجر كبيانات غير موثوقة، ثم M8.4 مسارات API (اقتراح ← معاينة ← تطبيق مع لقطة ونشر بمصدر `ai` — القيمة مسموحة أصلًا في قيد `config_versions.source` (الترحيل 0002) فلا حاجة لترحيل — و«تراجع» 15 ثانية)، ثم M8.5–M8.9 حسب الملحق.
 3. بعد M8: البنود المفتوحة الصغيرة (M2.12، M4.10، M7.7)، ثم M9 حسب ترتيب PRD v1.
-4. المهارات: يستمر جدول القسم 5 من PRD v1؛ لـ M8 استخدم `claude-security:claude-security` على مسارات المساعد بعد إكمالها.
+4. المهارات: جدول القسم 5 من PRD v1؛ `claude-security` على مسارات المساعد عند M8.9.
 
 **تحذيرات:**
 - لا تعدّل `types.ts` و`models.py` المولّدين يدويًا؛ عدّل المخطط ثم شغّل `python scripts/gen_config_types.py`.
@@ -192,7 +196,6 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 - لا تكتب «متوافق مع الهيئة» في أي نص.
 
 **ما يحتاجه المالك:**
-- وضع نص PRD v1 في `docs/research/PRD_v1.md` (البند M0.11).
 - مفتاح مزوّد ذكاء اصطناعي في `.env` (`ANTHROPIC_API_KEY` أو `OPENAI_API_KEY` أو `GEMINI_API_KEY`) لاختبار M8 حقيقيًا؛ بدونه يعمل المحوّل الوهمي فقط.
 - حساب بوابة «فاتورة» وتنزيل حزمة SDK الرسمية (M5.7 وM5.8).
 - ملف رمز الريال الرسمي SVG من البنك المركزي (M1.7).
@@ -205,7 +208,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ### `.agent/state.json`
 ```json
-{ "current_item": "M8.1", "cycle": 8, "last_full_suite": "2026-11-18 audit 0 / lint / api 114 / ui 14 / web 50 / e2e 165/165 / build", "open_items": "see checklist" }
+{ "current_item": "M8.2", "cycle": 9, "last_full_suite": "2026-11-18 audit 0 / lint / api 137 / ui 14 / web 50 (e2e last full 165/165 on 4740c85)", "open_items": "see checklist" }
 ```
 
 ### `.agent/checklist.md`
@@ -224,7 +227,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M0.8 | Docker Compose (postgres16, redis7, s3, api, web) — `make dev` runs | منجز بدليل |
 | M0.9 | gitleaks in `make audit` (pinned Docker image) | منجز بدليل |
 | M0.10 | contrast: zero failures | منجز بدليل |
-| M0.11 | save PRD as docs/research/PRD_v1.md | مفتوح (المالك يضع الملف) |
+| M0.11 | save PRD as docs/research/PRD_v1.md | منجز بدليل (2026-11-18، نسخة المالك المرفقة) |
 | M0.12 | CI local pipeline (pre-commit hook running lint+audit) | مفتوح |
 | M0.13a | scripts: check_tokens_usage | منجز بدليل |
 | M0.13b | scripts: check_rls, check_permissions | منجز بدليل |
@@ -322,9 +325,22 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M7.5 | publish with Arabic change list, versions + restore, reset to template, conflict + validation problems shown | منجز بدليل |
 | M7.6 | e2e paths 8 and 9 on 6 devices | منجز بدليل |
 | M7.7 | designer: POS layout, receipt layout, storefront colors, home metrics, module toggles, screen templates gallery, device preview frames | مفتوح |
-| M7.8 | security review at end of M7 (PRD 5.3) | مفتوح — يُجمع مع M18 |
+| M7.8 | security review at end of M7 (PRD 5.3) | منجز بدليل (مراجعة مركّزة يدوية؛ ثغرة storage/core أُصلحت باختبارين) — الفحص الآلي الشامل يبقى في M18 |
 
-## M8–M18
+## M8 — AI assistant (PRD 10)
+| id | item | status |
+|---|---|---|
+| M8.1 | allowlisted ops (16 names, strict models), apply to draft copy, guard (locked/invoices) with fixed PRD 10.4 texts, fixed-template Arabic preview | منجز بدليل (21 tests) — catalog ops parsed only, executed in M8.4 |
+| M8.2 | LLMProvider layer (Anthropic/OpenAI/Gemini + auto fallback) + deterministic fake; «المساعد غير مفعّل حاليًا.» without key; prompt/model version logged | مفتوح |
+| M8.3 | intent classifier (config/catalog/reports/help/out_of_scope); PII stripping; tenant content wrapped as untrusted data | مفتوح |
+| M8.4 | API: propose -> preview card -> apply (snapshot, publish source=assistant, undo 15s); catalog ops execution | مفتوح |
+| M8.5 | read-only report tools (sales_summary, top_products, low_stock, compare_periods) + «المصدر: …» | مفتوح |
+| M8.6 | daily quota per plan, rate limit, cost per tenant | مفتوح |
+| M8.7 | UI: «اسأل رِواق» button, side/bottom panel, suggestions, «جارٍ تجهيز الاقتراح…», voice where available | مفتوح |
+| M8.8 | evals/ai (200+ Arabic commands, 100% fake) + evals/ai/injection (100% refusal) | مفتوح |
+| M8.9 | e2e paths 10, 11, 12 + claude-security on assistant routes | مفتوح |
+
+## M9–M18
 Each milestone is broken into items at its start (PRD 5.1). Headlines per PRD section 19.
 M1 هوية · M2 مصادقة ومستأجرون وRLS · M3 محرك الإعدادات · M4 كاشير · M5 هيئة الزكاة · M6 بدون إنترنت ·
 M7 المصمّم · M8 المساعد · M9 القوالب · M10 المطبخ والطاولات · M11 مخزون متقدم · M12 ولاء ·
@@ -385,8 +401,12 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 48. New fields are appended to the last section of every form screen of that entity (otherwise invisible where data is entered — found by e2e path 8).
 49. Path 8's "appears in the cashier" is checked in the entity's form screen (the cashier sells products; this field is on a custom entity).
 
+50. 2026-11-18 — M7.8 done before M8 (assistant edits the same config). Focused manual review of config/designer surface (claude-security full scan deferred to M18 for cost). Finding: check_change allowed entity storage flips (core<->records) and inventing/removing core entities -> records API could hold 'invoice'/'product' rows. Fixed with STORAGE_CHANGE / CORE_ENTITY guard. Reviewed and OK: Receipt QR innerHTML (segno SVG from base64 only), nginx default 1MB body, every route has access level, restore/reset go through check_change.
+51. M8.1 — Assistant guard: PRD 10.4 locked-field text is VAT-specific; used verbatim for vat_number and a same-shape generic text («لا أستطيع حذف حقل «…» لأنه مطلوب في النظام…») for other locked fields. Invoice entity: assistant may only hide fields (no add/rename/remove) -> «لا أستطيع تعديل الفواتير الصادرة…». Type and locked are not editable attributes in update_field (rejected at parse).
+52. M8.1 — Assistant-created keys: f_/v_/e_ + 6 hex (as designer); select option values o_1..o_n; new entity gets list (in nav) + form views. update_label limited to existing entity/view keys so the preview never shows Latin keys.
+
 ### آخر دليل لكل مرحلة (من سجل الالتزامات)
-آخر الأدلة مسجّلة في رسائل الالتزام لكل مرحلة (قسم «Verified» في كل رسالة). `.agent/evidence.md` نفسه لم يُحدَّث بعد M0 — الأدلة اللاحقة موجودة في رسائل الالتزام فقط.
+آخر الأدلة مسجّلة في رسائل الالتزام لكل مرحلة (قسم «Verified» في كل رسالة). `.agent/evidence.md` لم يُحدَّث لـ M1–M7 (الأدلة في رسائل الالتزام فقط)؛ أدلة M0.11 وM7.8 وM8.1 مسجّلة فيه منذ هذه الجلسة.
 
 ## ملحق: المهارات المستخدمة
 - استُخدمت منهجيًا (تطبيق يدوي لمنهجيتها دون استدعاء المهارة نفسها): الاختبار أولًا، التصحيح المنهجي بفرضية واحدة، التحقق قبل الإعلان، ممارسات Playwright (محددات بالدور والاسم العربي).
