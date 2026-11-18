@@ -1,0 +1,395 @@
+/* GENERATED from packages/config-schema/tenant-config.schema.json by scripts/gen_config_types.py. Do not edit. */
+
+export type ModuleKey =
+  | 'pos'
+  | 'catalog'
+  | 'inventory'
+  | 'recipes'
+  | 'kds'
+  | 'tables'
+  | 'reservations'
+  | 'appointments'
+  | 'work_orders'
+  | 'queue'
+  | 'loyalty'
+  | 'gift_cards'
+  | 'storefront'
+  | 'delivery'
+  | 'weighing'
+  | 'expiry'
+  | 'serials'
+  | 'rentals'
+  | 'memberships'
+  | 'quotations'
+  | 'credit_ledger'
+  | 'purchasing'
+  | 'production';
+export type Key = string;
+export type Label = string;
+export type FieldType =
+  | 'short_text'
+  | 'long_text'
+  | 'number'
+  | 'money'
+  | 'percent'
+  | 'date'
+  | 'time'
+  | 'datetime'
+  | 'select'
+  | 'multiselect'
+  | 'boolean'
+  | 'image'
+  | 'file'
+  | 'phone'
+  | 'email'
+  | 'location'
+  | 'relation'
+  | 'signature'
+  | 'rating'
+  | 'color'
+  | 'plate_sa'
+  | 'measurements';
+export type Surface = 'pos' | 'list' | 'detail' | 'receipt' | 'storefront' | 'reports';
+
+/**
+ * Single source of truth for a tenant's modules, entities, fields, views and navigation (PRD 9.1). TypeScript and Pydantic types are generated from this file.
+ */
+export interface TenantConfig {
+  schema_version: 1;
+  business_type: string;
+  /**
+   * @maxItems 40
+   */
+  modules: ModuleKey[];
+  /**
+   * @maxItems 50
+   */
+  entities: Entity[];
+  /**
+   * @maxItems 40
+   */
+  views: View[];
+  /**
+   * @maxItems 40
+   */
+  navigation: NavItem[];
+  /**
+   * Display-only renames of built-in labels (never used on official invoices).
+   */
+  labels?: {
+    [k: string]: string;
+  };
+}
+export interface Entity {
+  key: Key;
+  label: Label;
+  label_plural?: Label;
+  /**
+   * core = built-in table with attrs JSONB for custom fields; records = fully custom entity.
+   */
+  storage: 'core' | 'records';
+  title_field?: Key;
+  /**
+   * @maxItems 200
+   */
+  fields: Field[];
+  deleted_at?: string;
+}
+export interface Field {
+  key: Key;
+  label: Label;
+  type: FieldType;
+  help?: string;
+  required?: boolean;
+  /**
+   * Regulatory/core field: may be renamed (display only) or hidden where safe, never removed (PRD 9.2).
+   */
+  locked?: boolean;
+  hidden?: boolean;
+  searchable?: boolean;
+  default?: unknown;
+  min?: number;
+  max?: number;
+  max_length?: number;
+  /**
+   * @maxItems 100
+   */
+  options?: Option[];
+  relation_entity?: Key;
+  /**
+   * Named numeric parts for the measurements type (tailor: length, shoulder...).
+   *
+   * @maxItems 30
+   */
+  measurement_parts?: Option[];
+  show_in?: Surface[];
+  view_roles?: string[];
+  edit_roles?: string[];
+  /**
+   * Soft delete: kept 30 days in the recycle bin (PRD 9.4).
+   */
+  deleted_at?: string;
+}
+export interface Option {
+  value: Key;
+  label: Label;
+}
+export interface View {
+  key: Key;
+  label: Label;
+  type: 'list' | 'form' | 'kanban' | 'calendar' | 'cards' | 'metrics';
+  entity: Key;
+  /**
+   * @maxItems 30
+   */
+  columns?: string[];
+  /**
+   * @maxItems 20
+   */
+  sections?:
+    | []
+    | [Section]
+    | [Section, Section]
+    | [Section, Section, Section]
+    | [Section, Section, Section, Section]
+    | [Section, Section, Section, Section, Section]
+    | [Section, Section, Section, Section, Section, Section]
+    | [Section, Section, Section, Section, Section, Section, Section]
+    | [Section, Section, Section, Section, Section, Section, Section, Section]
+    | [Section, Section, Section, Section, Section, Section, Section, Section, Section]
+    | [Section, Section, Section, Section, Section, Section, Section, Section, Section, Section]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ]
+    | [
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section,
+        Section
+      ];
+  /**
+   * kanban: a select field whose options are the stages.
+   */
+  stage_field?: string;
+  /**
+   * calendar: a date or datetime field.
+   */
+  date_field?: string;
+  /**
+   * @maxItems 12
+   */
+  metrics?:
+    | []
+    | [Metric]
+    | [Metric, Metric]
+    | [Metric, Metric, Metric]
+    | [Metric, Metric, Metric, Metric]
+    | [Metric, Metric, Metric, Metric, Metric]
+    | [Metric, Metric, Metric, Metric, Metric, Metric]
+    | [Metric, Metric, Metric, Metric, Metric, Metric, Metric]
+    | [Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric]
+    | [Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric]
+    | [Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric]
+    | [Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric, Metric]
+    | [
+        Metric,
+        Metric,
+        Metric,
+        Metric,
+        Metric,
+        Metric,
+        Metric,
+        Metric,
+        Metric,
+        Metric,
+        Metric,
+        Metric
+      ];
+  hidden?: boolean;
+  deleted_at?: string;
+}
+export interface Section {
+  key: Key;
+  label: Label;
+  /**
+   * @maxItems 200
+   */
+  fields: string[];
+}
+export interface Metric {
+  key: Key;
+  label: Label;
+  aggregate: 'count' | 'sum' | 'avg';
+  field?: Key;
+}
+export interface NavItem {
+  view: Key;
+  icon: string;
+  hidden?: boolean;
+}

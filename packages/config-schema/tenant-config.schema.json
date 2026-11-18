@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://riwaq.local/schemas/tenant-config.json",
+  "title": "TenantConfig",
+  "description": "Single source of truth for a tenant's modules, entities, fields, views and navigation (PRD 9.1). TypeScript and Pydantic types are generated from this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "business_type", "modules", "entities", "views", "navigation"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "business_type": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,59}$" },
+    "modules": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 40,
+      "items": { "$ref": "#/$defs/ModuleKey" }
+    },
+    "entities": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Entity" } },
+    "views": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/View" } },
+    "navigation": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/NavItem" } },
+    "labels": {
+      "type": "object",
+      "description": "Display-only renames of built-in labels (never used on official invoices).",
+      "maxProperties": 200,
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 60 }
+    }
+  },
+  "$defs": {
+    "Key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+    "Label": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "ModuleKey": {
+      "enum": [
+        "pos", "catalog", "inventory", "recipes", "kds", "tables", "reservations", "appointments",
+        "work_orders", "queue", "loyalty", "gift_cards", "storefront", "delivery", "weighing",
+        "expiry", "serials", "rentals", "memberships", "quotations", "credit_ledger",
+        "purchasing", "production"
+      ]
+    },
+    "FieldType": {
+      "enum": [
+        "short_text", "long_text", "number", "money", "percent", "date", "time", "datetime",
+        "select", "multiselect", "boolean", "image", "file", "phone", "email", "location",
+        "relation", "signature", "rating", "color", "plate_sa", "measurements"
+      ]
+    },
+    "Surface": { "enum": ["pos", "list", "detail", "receipt", "storefront", "reports"] },
+    "Option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "label"],
+      "properties": {
+        "value": { "$ref": "#/$defs/Key" },
+        "label": { "$ref": "#/$defs/Label" }
+      }
+    },
+    "Field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "type"],
+      "properties": {
+        "key": { "$ref": "#/$defs/Key" },
+        "label": { "$ref": "#/$defs/Label" },
+        "type": { "$ref": "#/$defs/FieldType" },
+        "help": { "type": "string", "maxLength": 200 },
+        "required": { "type": "boolean", "default": false },
+        "locked": {
+          "type": "boolean",
+          "default": false,
+          "description": "Regulatory/core field: may be renamed (display only) or hidden where safe, never removed (PRD 9.2)."
+        },
+        "hidden": { "type": "boolean", "default": false },
+        "searchable": { "type": "boolean", "default": false },
+        "default": {},
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "max_length": { "type": "integer", "minimum": 1, "maximum": 5000 },
+        "options": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Option" } },
+        "relation_entity": { "$ref": "#/$defs/Key" },
+        "measurement_parts": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "$ref": "#/$defs/Option" },
+          "description": "Named numeric parts for the measurements type (tailor: length, shoulder...)."
+        },
+        "show_in": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Surface" } },
+        "view_roles": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" } },
+        "edit_roles": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" } },
+        "deleted_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Soft delete: kept 30 days in the recycle bin (PRD 9.4)."
+        }
+      }
+    },
+    "Entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "storage", "fields"],
+      "properties": {
+        "key": { "$ref": "#/$defs/Key" },
+        "label": { "$ref": "#/$defs/Label" },
+        "label_plural": { "$ref": "#/$defs/Label" },
+        "storage": {
+          "enum": ["core", "records"],
+          "description": "core = built-in table with attrs JSONB for custom fields; records = fully custom entity."
+        },
+        "title_field": { "$ref": "#/$defs/Key" },
+        "fields": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Field" } },
+        "deleted_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "fields"],
+      "properties": {
+        "key": { "$ref": "#/$defs/Key" },
+        "label": { "$ref": "#/$defs/Label" },
+        "fields": { "type": "array", "maxItems": 200, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" } }
+      }
+    },
+    "Metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "aggregate"],
+      "properties": {
+        "key": { "$ref": "#/$defs/Key" },
+        "label": { "$ref": "#/$defs/Label" },
+        "aggregate": { "enum": ["count", "sum", "avg"] },
+        "field": { "$ref": "#/$defs/Key" }
+      }
+    },
+    "View": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "type", "entity"],
+      "properties": {
+        "key": { "$ref": "#/$defs/Key" },
+        "label": { "$ref": "#/$defs/Label" },
+        "type": { "enum": ["list", "form", "kanban", "calendar", "cards", "metrics"] },
+        "entity": { "$ref": "#/$defs/Key" },
+        "columns": { "type": "array", "maxItems": 30, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" } },
+        "sections": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Section" } },
+        "stage_field": { "$ref": "#/$defs/Key", "description": "kanban: a select field whose options are the stages." },
+        "date_field": { "$ref": "#/$defs/Key", "description": "calendar: a date or datetime field." },
+        "metrics": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/Metric" } },
+        "hidden": { "type": "boolean", "default": false },
+        "deleted_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "NavItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["view", "icon"],
+      "properties": {
+        "view": { "$ref": "#/$defs/Key" },
+        "icon": { "type": "string", "pattern": "^[a-z][a-z-]{0,39}$" },
+        "hidden": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

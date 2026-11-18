@@ -24,15 +24,22 @@ dev = [
   "mypy>=1.13",
   "testcontainers[postgres,redis]>=4.8",
   "pytest-asyncio>=1.5.0",
+  "datamodel-code-generator>=0.97.0",
 ]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Generated from packages/config-schema; regenerate instead of formatting by hand.
+extend-exclude = ["app/config_engine/models.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "N"]
 ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests carry long Arabic data literals.
+"tests/**" = ["E501"]
 
 [tool.mypy]
 strict = true
