@@ -1,0 +1,91 @@
+import type { TenantConfig } from '@riwaq/config-schema';
+import { describe, expect, it } from 'vitest';
+import cafe from '../../../../templates/cafe.json';
+import {
+  DesignerError,
+  addField,
+  addView,
+  deleteField,
+  deleteView,
+  duplicateField,
+  moveField,
+  moveNav,
+  recycleBin,
+  restoreField,
+  restoreView,
+  toggleFieldHidden,
+  updateField,
+} from './ops';
+
+const base = cafe.config as unknown as TenantConfig;
+const entity = (cfg: TenantConfig, key: string) => cfg.entities.find((e) => e.key === key)!;
+const keys = (cfg: TenantConfig, key: string) => entity(cfg, key).fields.filter((f) => !f.deleted_at).map((f) => f.key);
+
+describe('designer operations', () => {
+  it('adds a field with a generated ASCII key and an Arabic label, without mutating', () => {
+    const { cfg, key } = addField(base, 'external_order', 'plate_sa', 'رقم اللوحة');
+    expect(key).toMatch(/^f_[a-z0-9]{1,8}$/);
+    expect(entity(cfg, 'external_order').fields.at(-1)).toMatchObject({ key, label: 'رقم اللوحة', type: 'plate_sa' });
+    expect(keys(base, 'external_order')).not.toContain(key);
+    const form = cfg.views.find((v) => v.key === 'external_form');
+    expect(form?.sections?.at(-1)?.fields).toContain(key);
+  });
+
+  it('select fields start with options so they are valid', () => {
+    const { cfg, key } = addField(base, 'external_order', 'select', 'الأولوية');
+    expect(entity(cfg, 'external_order').fields.find((f) => f.key === key)?.options?.length).toBe(2);
+  });
+
+  it('refuses an empty name', () => {
+    expect(() => addField(base, 'external_order', 'short_text', '  ')).toThrow(DesignerError);
+  });
+
+  it('locked regulatory fields cannot be deleted or retyped, only renamed/hidden', () => {
+    expect(() => deleteField(base, 'invoice', 'vat_number')).toThrow(new DesignerError('designer.errors.locked'));
+    expect(() => updateField(base, 'invoice', 'vat_number', { type: 'number' })).toThrow(DesignerError);
+    const renamed = updateField(base, 'invoice', 'vat_number', { label: 'رقم ضريبة القيمة المضافة' });
+    expect(entity(renamed, 'invoice').fields.find((f) => f.key === 'vat_number')?.label).toBe('رقم ضريبة القيمة المضافة');
+    const hidden = toggleFieldHidden(base, 'invoice', 'vat_number');
+    expect(entity(hidden, 'invoice').fields.find((f) => f.key === 'vat_number')?.hidden).toBe(true);
+  });
+
+  it('deleting a field soft-deletes it, removes it from views, and it can be restored', () => {
+    const cfg = deleteField(base, 'external_order', 'notes');
+    expect(keys(cfg, 'external_order')).not.toContain('notes');
+    expect(recycleBin(cfg)).toEqual([expect.objectContaining({ kind: 'field', key: 'notes', label: 'ملاحظات' })]);
+    const form = cfg.views.find((v) => v.key === 'external_form')!;
+    expect(form.sections?.flatMap((s) => s.fields)).not.toContain('notes');
+    expect(keys(restoreField(cfg, 'external_order', 'notes'), 'external_order')).toContain('notes');
+  });
+
+  it('deleting the stage field also retires the board that depends on it', () => {
+    const cfg = deleteField(base, 'external_order', 'stage');
+    expect(cfg.views.find((v) => v.key === 'external_board')?.deleted_at).toBeTruthy();
+    expect(cfg.navigation.map((n) => n.view)).not.toContain('external_board');
+  });
+
+  it('reorders and duplicates fields', () => {
+    const moved = moveField(base, 'external_order', 'notes', 0);
+    expect(keys(moved, 'external_order')[0]).toBe('notes');
+    const dup = duplicateField(base, 'external_order', 'company', 'اسم الجهة (نسخة)');
+    const list = entity(dup, 'external_order').fields;
+    expect(list[1]).toMatchObject({ label: 'اسم الجهة (نسخة)', type: 'short_text' });
+  });
+
+  it('adds screens with sensible defaults and refuses impossible ones', () => {
+    const { cfg, key } = addView(base, 'kanban', 'external_order', 'لوحة التجهيز');
+    const view = cfg.views.find((v) => v.key === key)!;
+    expect(view.stage_field).toBe('stage');
+    expect(cfg.navigation.at(-1)?.view).toBe(key);
+    expect(() => addView(base, 'kanban', 'customer', 'لوحة')).toThrow(new DesignerError('designer.errors.kanbanNeedsSelect'));
+    expect(() => addView(base, 'calendar', 'product', 'تقويم')).toThrow(new DesignerError('designer.errors.calendarNeedsDate'));
+  });
+
+  it('deletes and restores screens, and reorders navigation', () => {
+    const cfg = deleteView(base, 'external_calendar');
+    expect(cfg.navigation.map((n) => n.view)).not.toContain('external_calendar');
+    expect(restoreView(cfg, 'external_calendar').navigation.map((n) => n.view)).toContain('external_calendar');
+    const moved = moveNav(base, 'external_board', 0);
+    expect(moved.navigation[0]?.view).toBe('external_board');
+  });
+});

@@ -19,6 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const config = useConfig();
   const [busy, setBusy] = useState(false);
   const canSell = useSession((st) => st.me?.permissions.includes('pos.sell') ?? false);
+  const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
   const views = new Map((config.data?.config.views ?? []).map((v) => [v.key, v]));
   const items = (config.data?.config.navigation ?? []).filter((n) => !n.hidden && views.get(n.view) && !views.get(n.view)?.hidden);
 
@@ -54,6 +55,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <NavLink to="/pos" className={LINK}>
                   <NavIcon name="cash" className="size-5" />
                   {t('nav.pos')}
+                </NavLink>
+              </li>
+            ) : null}
+            {canDesign ? (
+              <li className="shrink-0">
+                <NavLink to="/designer" className={LINK}>
+                  <NavIcon name="designer" className="size-5" />
+                  {t('nav.designer')}
                 </NavLink>
               </li>
             ) : null}

@@ -281,3 +281,27 @@ async def test_unsafe_type_change_blocked_once_data_exists(client: AsyncClient) 
     )
     assert pub.status_code == 422
     assert pub.json()["problems"][0]["code"] == "UNSAFE_TYPE_CHANGE"
+
+
+async def test_recycle_bin_items_older_than_30_days_are_purged(client: AsyncClient) -> None:
+    s = await signup_tenant(client, name="مقهى السلة", business_type="cafe")
+    cfg, version = await _draft(client, s)
+    fields = _entity(cfg, "external_order")["fields"]
+    notes = next(f for f in fields if f["key"] == "notes")
+    notes["deleted_at"] = "2026-01-01T00:00:00Z"  # long ago
+    contact = next(f for f in fields if f["key"] == "contact_phone")
+    from datetime import UTC, datetime
+
+    contact["deleted_at"] = datetime.now(UTC).isoformat()  # recent: stays restorable
+    for view in cfg["views"]:
+        if view["key"] == "external_form":
+            for section in view["sections"]:
+                section["fields"] = [
+                    k for k in section["fields"] if k not in ("notes", "contact_phone")
+                ]
+    res = await _save(client, s, cfg, version)
+    assert res.status_code == 200, res.text
+    saved, _ = await _draft(client, s)
+    remaining = {f["key"] for f in _entity(saved, "external_order")["fields"]}
+    assert "notes" not in remaining
+    assert "contact_phone" in remaining

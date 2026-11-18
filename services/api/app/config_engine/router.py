@@ -48,6 +48,35 @@ class RecordIn(BaseModel):
 # ------------------------------------------------------------------------- service
 
 
+BIN_DAYS = 30
+
+
+def purge_recycle_bin(raw: dict[str, Any]) -> dict[str, Any]:
+    """Drop fields/views soft-deleted more than 30 days ago (PRD 9.4 recycle bin). Record
+    data in those fields stays in the database; only the definitions leave the config."""
+    from datetime import UTC, datetime, timedelta
+
+    cutoff = datetime.now(UTC) - timedelta(days=BIN_DAYS)
+
+    def expired(item: dict[str, Any]) -> bool:
+        stamp = item.get("deleted_at")
+        if not stamp:
+            return False
+        try:
+            return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")) < cutoff
+        except ValueError:
+            return False
+
+    out = dict(raw)
+    out["entities"] = [
+        {**e, "fields": [f for f in e.get("fields", []) if not expired(f)]}
+        for e in raw.get("entities", [])
+        if not expired(e)
+    ]
+    out["views"] = [v for v in raw.get("views", []) if not expired(v)]
+    return out
+
+
 async def initialize_config(
     db: AsyncSession, tenant_id: uuid.UUID, business_type: str, actor: uuid.UUID
 ) -> None:
@@ -201,7 +230,7 @@ async def save_draft(body: DraftIn, ctx: Editor) -> dict[str, Any]:
     if state.draft_version != body.draft_version:
         raise AppError("DRAFT_CONFLICT", status_code=409)
     published = TenantConfig.model_validate(state.published)
-    candidate = await _checked(ctx.db, body.config, published)
+    candidate = await _checked(ctx.db, purge_recycle_bin(body.config), published)
     clean = candidate.model_dump(mode="json", exclude_none=True)
     await ctx.db.execute(
         text(

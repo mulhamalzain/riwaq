@@ -32,6 +32,12 @@ const ShiftClosePage = withShell(() =>
   })),
 );
 
+const DesignerPage = withShell(() =>
+  Promise.all([import('./designer/DesignerPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.DesignerPage /></s.AppShell>,
+  })),
+);
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
 // Component gallery: dev builds and the e2e test build only, until the platform admin
@@ -68,6 +74,7 @@ if (root) {
                 </RequireSession>
               }
             />
+            <Route path="/designer" element={<RequireSession need="tenant"><DesignerPage /></RequireSession>} />
             <Route path="/pos" element={<RequireSession need="tenant"><PosPage /></RequireSession>} />
             <Route path="/pos/close" element={<RequireSession need="tenant"><ShiftClosePage /></RequireSession>} />
             <Route

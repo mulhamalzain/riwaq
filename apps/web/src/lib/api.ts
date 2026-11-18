@@ -8,6 +8,7 @@ export class ApiError extends Error {
     public readonly code: string,
     message: string,
     public readonly fields: Record<string, string> = {},
+    public readonly problems: { code: string; message: string }[] = [],
   ) {
     super(message);
   }
@@ -42,8 +43,10 @@ export function refreshSession(): Promise<boolean> {
 
 async function toError(res: Response): Promise<ApiError> {
   try {
-    const body = (await res.json()) as { code?: string; message?: string; fields?: Record<string, string> };
-    return new ApiError(res.status, body.code ?? 'UNEXPECTED', body.message ?? i18n.t('errors.unexpected'), body.fields);
+    const body = (await res.json()) as {
+      code?: string; message?: string; fields?: Record<string, string>; problems?: { code: string; message: string }[];
+    };
+    return new ApiError(res.status, body.code ?? 'UNEXPECTED', body.message ?? i18n.t('errors.unexpected'), body.fields, body.problems);
   } catch {
     return new ApiError(res.status, 'UNEXPECTED', i18n.t('errors.unexpected'));
   }
