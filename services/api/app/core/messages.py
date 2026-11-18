@@ -37,6 +37,9 @@ MESSAGES: Final[dict[str, str]] = {
     "REFUND_TOO_MUCH": "الكمية المسترجعة أكبر من المتبقي.",
     "NO_BRANCH": "لا يوجد فرع متاح لهذا الحساب.",
     "BARCODE_TAKEN": "هذا الباركود مستخدم لمنتج آخر.",
+    "INVALID_VAT": "الرقم الضريبي غير صحيح. يتكوّن من 15 رقمًا ويبدأ وينتهي بالرقم 3.",
+    "INVALID_CR": "رقم السجل التجاري غير صحيح. يتكوّن من 10 أرقام.",
+    "MASTER_KEY_MISSING": "إعدادات التوقيع غير مكتملة. تواصل مع الدعم.",
 }
 
 VALIDATION_MESSAGES: Final[dict[str, str]] = {

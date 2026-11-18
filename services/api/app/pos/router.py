@@ -10,7 +10,7 @@ import json
 import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +21,7 @@ from app.core.deps import TenantContext, can, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.pos.money import Line, compute_line
+from app.zatca.service import qr_svg, sign_invoice
 
 router = APIRouter(prefix="/api/v1", tags=["pos"])
 
@@ -206,6 +207,8 @@ async def issue_invoice(
     net: int,
     vat: int,
     gross: int,
+    master_key: str,
+    payment_method: str,
     original_id: uuid.UUID | None = None,
     reason: str | None = None,
 ) -> uuid.UUID:
@@ -237,7 +240,52 @@ async def issue_invoice(
             "u": ctx.principal.user_id,
         },
     )
+    row = (
+        await ctx.db.execute(
+            text("select issued_at, seller from invoices where id=:id"), {"id": invoice_id}
+        )
+    ).one()
+    original_number = None
+    if original_id is not None:
+        original_number = (
+            await ctx.db.execute(
+                text("select number from invoices where id=:id"), {"id": original_id}
+            )
+        ).scalar()
+    if row.seller.get("vat_number") and not master_key:
+        raise AppError("MASTER_KEY_MISSING", status_code=500)
+    # Signed in the same transaction as the sale so the device hash chain cannot fork.
+    await sign_invoice(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        branch_id=branch_id,
+        invoice_id=invoice_id,
+        master_key=master_key,
+        number=f"{seq:06d}",
+        kind=kind,
+        issued_at=row.issued_at,
+        seller=row.seller,
+        lines=lines,
+        net=net,
+        vat=vat,
+        gross=gross,
+        payment_method=payment_method,
+        original_number=original_number,
+        reason=reason,
+    )
     return invoice_id
+
+
+async def zatca_info(db: AsyncSession, invoice_id: uuid.UUID) -> dict[str, Any] | None:
+    z = (
+        await db.execute(
+            text("select status, icv, qr from zatca_documents where invoice_id=:i"),
+            {"i": invoice_id},
+        )
+    ).first()
+    if z is None:
+        return None
+    return {"status": z.status, "icv": z.icv, "qr_svg": qr_svg(z.qr) if z.qr else None}
 
 
 def _invoice(row: Any) -> dict[str, Any]:
@@ -301,7 +349,7 @@ async def sale_payload(db: AsyncSession, order_id: uuid.UUID) -> dict[str, Any]:
             {"method": p.method, "amount": p.amount, "tendered": p.tendered, "change": p.change}
             for p in pays
         ],
-        "invoice": _invoice(inv) if inv else None,
+        "invoice": {**_invoice(inv), "zatca": await zatca_info(db, inv.id)} if inv else None,
     }
 
 
@@ -745,7 +793,9 @@ async def close_shift(session_id: uuid.UUID, body: CloseShiftIn, ctx: Seller) ->
 
 
 @router.post("/sales", status_code=201)
-async def create_sale(body: SaleIn, ctx: Seller, response: Response) -> dict[str, Any]:
+async def create_sale(
+    body: SaleIn, ctx: Seller, response: Response, request: Request
+) -> dict[str, Any]:
     existing = (
         await ctx.db.execute(
             text("select id from orders where idempotency_key=:k"), {"k": body.idempotency_key}
@@ -893,6 +943,8 @@ async def create_sale(body: SaleIn, ctx: Seller, response: Response) -> dict[str
         net=net,
         vat=vat,
         gross=gross,
+        master_key=request.app.state.settings.master_key,
+        payment_method=max(body.payments, key=lambda p: p.amount).method,
     )
     return await sale_payload(ctx.db, order_id)
 
@@ -903,7 +955,9 @@ async def get_sale(order_id: uuid.UUID, ctx: Seller) -> dict[str, Any]:
 
 
 @router.post("/sales/{order_id}/refund", status_code=201)
-async def refund_sale(order_id: uuid.UUID, body: RefundIn, ctx: Refunder) -> dict[str, Any]:
+async def refund_sale(
+    order_id: uuid.UUID, body: RefundIn, ctx: Refunder, request: Request
+) -> dict[str, Any]:
     order = (
         await ctx.db.execute(text("select * from orders where id=:id for update"), {"id": order_id})
     ).first()
@@ -963,6 +1017,8 @@ async def refund_sale(order_id: uuid.UUID, body: RefundIn, ctx: Refunder) -> dic
         gross=gross,
         original_id=original.id,
         reason=body.reason,
+        master_key=request.app.state.settings.master_key,
+        payment_method=body.method,
     )
     refund_id = uuid7()
     await ctx.db.execute(
@@ -1055,4 +1111,8 @@ async def refund_sale(order_id: uuid.UUID, body: RefundIn, ctx: Refunder) -> dic
     note = (
         await ctx.db.execute(text("select * from invoices where id=:id"), {"id": note_id})
     ).one()
-    return {"id": str(refund_id), "credit_note": _invoice(note), "status": status}
+    return {
+        "id": str(refund_id),
+        "status": status,
+        "credit_note": {**_invoice(note), "zatca": await zatca_info(ctx.db, note.id)},
+    }

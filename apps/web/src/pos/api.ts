@@ -48,6 +48,7 @@ export interface Invoice {
   gross: number;
   original_invoice_id: string | null;
   reason: string | null;
+  zatca: { status: string; icv: number | null; qr_svg: string | null } | null;
 }
 
 export interface Sale {

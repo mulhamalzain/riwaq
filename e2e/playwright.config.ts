@@ -21,6 +21,10 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   expect: {
+    // 10s (default 5s): with 147 tests on 6 devices, WebKit page transitions (fresh context:
+    // route chunk + 2-3 API calls) occasionally passed 5s under parallel load while the API
+    // answered in <0.6s; every such step passes in isolation. Profiling is tracked (M18).
+    timeout: 10_000,
     toHaveScreenshot: { maxDiffPixelRatio: 0.001, animations: 'disabled' },
   },
   use: {

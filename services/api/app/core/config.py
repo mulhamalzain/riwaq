@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # Secure cookies are not sent over plain http by WebKit, even on localhost. Local http
     # development may turn this off; production refuses to start without it (PRD 16).
     cookie_secure: bool = True
+    # Encrypts ZATCA device keys at rest (PRD 14.2). Required once a VAT number is set.
+    master_key: str = ""
 
     @model_validator(mode="after")
     def _production_is_strict(self) -> "Settings":

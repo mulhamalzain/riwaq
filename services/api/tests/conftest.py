@@ -69,7 +69,9 @@ def sms() -> FakeSms:
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def client(app_engine: AsyncEngine, sms: FakeSms) -> AsyncIterator[AsyncClient]:
-    settings = Settings(jwt_secret="test-secret-" + "x" * 32, env="test")  # noqa: S106
+    settings = Settings(
+        jwt_secret="test-secret-" + "x" * 32, env="test", master_key="test-master-key"
+    )  # noqa: S106
     app = create_app(settings=settings, engine=app_engine, sms=sms, limiter=MemoryRateLimiter())
     # ASGITransport does not run lifespan events, so run them explicitly.
     async with app.router.lifespan_context(app):

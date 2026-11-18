@@ -51,6 +51,11 @@ function InvoiceView({ invoice, payments }: { invoice: Invoice; payments?: Sale[
         ))}
       </dl>
       {credit && invoice.reason ? <p className="text-text-muted">{invoice.reason}</p> : null}
+      {invoice.zatca?.qr_svg ? (
+        // Server-generated SVG (segno) from the signed TLV payload; contains no user markup.
+        <div role="img" aria-label={t('zatca.qr')} className="mx-auto w-40 [&_svg]:h-auto [&_svg]:w-full"
+          dangerouslySetInnerHTML={{ __html: invoice.zatca.qr_svg }} />
+      ) : null}
     </article>
   );
 }
