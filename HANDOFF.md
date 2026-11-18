@@ -1,7 +1,7 @@
 # HANDOFF — تسليم مشروع «رِواق»
 
-> حالة التحقق: متحقق منه بالأوامر في 2026-11-18 (الجلسة الثانية): `git log`، وتشغيل audit/lint/API/web على `9f690ae` قبل أي تعديل (114 / 50 / 14، audit 0، lint نظيف — مطابقة)، ثم بعد كل التزام. أرقام e2e من آخر تشغيل كامل (165/165) على كود `4740c85`؛ لم يُعد تشغيلها في هذه الجلسة (التغييرات خادمية فقط: الحارس وطبقة المساعد بلا مسارات API بعد).
-> آخر SHA للكود: `6d71177` (M8.1). يُحدَّث بعد الدفع في القسم 2.
+> حالة التحقق: متحقق منه بالأوامر في 2026-11-18 (الجلسة الثالثة): مزامنة `dev` (HEAD = origin/dev = `60908e7` قبل العمل)، ثم audit/lint/API بعد كل تغيير. أرقام e2e من آخر تشغيل كامل (165/165) على كود `4740c85`؛ لم يُعد تشغيلها (لا تغيير في الواجهة منذ ذلك).
+> آخر SHA للكود: `0e28857` (Groq + المحوّل الوهمي + evals).
 
 ---
 
@@ -34,14 +34,16 @@
 | M5 الفوترة الإلكترونية | جزئي / محظور جزئيًا | XML وفق UBL 2.1، البصمة، ICV وPIH، توقيع ECDSA + XAdES، QR بالوسوم 1-9، محاكي محلي، التوقيع داخل معاملة البيع، بطاقة الحالة في الرئيسية. محظور: التحقق بحزمة SDK الرسمية، والربط الفعلي (OTP → CSID) — يحتاجان حساب المالك في بوابة فاتورة. ناقص: الفواتير القياسية B2B، عامل إعادة المحاولة، أسباب الإعفاء للأصناف الصفرية. |
 | M6 بدون إنترنت | منجز بدليل (مع بنود مفتوحة) | PWA، IndexedDB (Dexie)، صندوق صادر بمفاتيح تكرار آمنة، مزامنة مرتبة، شريط حالة الاتصال، المسار 13 (20 بيعة بدون إنترنت). ناقص: التوقيع على الجهاز بدون اتصال (المبيعات تُوقّع عند المزامنة)، عرض المخزون أثناء الانقطاع. |
 | M7 المصمّم | منجز بدليل (مع بنود مفتوحة) | دُفع في `4740c85`. الحقول والشاشات، السحب والإفلات + أزرار لوحة المفاتيح، تراجع/إعادة بلا حد، النشر مع قائمة التغييرات، النسخ السابقة، سلة المحذوفات 30 يومًا، المساران 8 و9. المراجعة الأمنية M7.8 نُفّذت (مراجعة مركّزة يدوية) في `3e880b0`: ثغرة تغيير `storage` لكيان أساسي أو إنشاء/حذف كيان أساسي من المسودة أُغلقت باختبارين. الفحص الآلي الشامل يبقى ضمن M18. ناقص (M7.7): تخصيص شكل الكاشير، شكل الإيصال، ألوان المنيو العام، مؤشرات الرئيسية، تفعيل/تعطيل الوحدات، معرض الشاشات الجاهزة. |
-| M8 المساعد الذكي | جزئي | M8.1 منجز بدليل في `6d71177`: `services/api/app/ai/ops.py` — 16 عملية من القائمة البيضاء بنماذج صارمة، تطبيق على نسخة من المسودة، الحارس بنصوص 10.4 الثابتة، بطاقة المعاينة من قوالب `core/messages.py`. عمليات الكتالوج تُحلَّل فقط (تنفيذها M8.4). ناقص: M8.2–M8.9 (انظر الملحق). |
+| M8 المساعد الذكي | جزئي | M8.1 (`6d71177`): العمليات الـ16 والحارس والمعاينة. M8.2–M8.3 (`0e28857`): `app/ai/provider.py` (محوّل Groq متوافق مع OpenAI وهو الافتراضي، محوّل وهمي حتمي، إزالة البيانات الشخصية، `<tenant_data>`)، `app/ai/assistant.py` (`propose`: نية ← عمليات ← تحقق ← معاينة). `evals/ai`: 204 أوامر + 18 حقن؛ الوهمي 204/204 و18/18. **التشغيل الحقيقي على Groq لم يُنفّذ: `GROQ_API_KEY` غير موجود في `.env`.** ناقص: M8.4 مسارات API والتطبيق والتراجع، M8.5 التقارير، M8.6 الحصة، M8.7 الواجهة، M8.9 المسارات والأمان، ومحوّلات Anthropic/OpenAI/Gemini الاحتياطية. |
 | M9 – M18 | لم يبدأ | القوالب الكاملة، «نشاط آخر»، المطبخ، المخزون المتقدم، الولاء، المنيو العام، التقارير، الموقع التسويقي، اشتراك المنصة، الأجهزة، التلميع. |
 
 ### أرقام الاختبارات الحقيقية
-أعيد تشغيل audit وlint وAPI على `6d71177` بتاريخ 2026-11-18. web وui شُغّلا على `9f690ae` ولم يتغير بعدها أي كود واجهة. أرقام e2e من آخر تشغيل كامل على `4740c85` (لم تُعد في هذه الجلسة):
+أعيد تشغيل audit وlint وAPI على `0e28857` بتاريخ 2026-11-18. web وui شُغّلا على `9f690ae` ولم يتغير بعدها أي كود واجهة. أرقام e2e من آخر تشغيل كامل على `4740c85`:
 | الحزمة | الأمر | النتيجة |
 |---|---|---|
-| API | `python scripts/tasks.py test-api` | 137 ناجح، 0 فاشل (114 + 2 حارس M7.8 + 21 مساعد M8.1) |
+| API | `python scripts/tasks.py test-api` | 155 ناجح، 0 فاشل (يشمل 21 عمليات + 14 مزوّد + 4 evals بالمحوّل الوهمي) |
+| evals/ai (وهمي) | `cd services/api && uv run python ../../evals/ai/run_evals.py --provider fake` | أوامر 204/204، حقن 18/18، أخطاء 429: 0 |
+| evals/ai (Groq) | `... run_evals.py --provider groq --delay 2.5` | لم يُشغّل — `GROQ_API_KEY` غير موجود في `.env` (خرج بالرمز 2) |
 | واجهة (Vitest) | `python scripts/tasks.py test-web` | apps/web: 50 ناجح · packages/ui: 14 ناجح |
 | e2e (Playwright، عاملان) | `python scripts/tasks.py test-e2e` | 165 ناجح من 165 — Chromium: 56 (حاسب 30 + Pixel 7 26)، WebKit: 109 (حاسب 28 + iPhone 13 29 + iPhone SE 26 + iPad أفقي 26). التقسيم حسب `playwright test --list`؛ التشغيل الكامل لم يطبع أرقامًا منفصلة لكل متصفح. |
 | التدقيق | `python scripts/tasks.py audit` | 0 مخالفة عربية، 0 أسماء منافسين، 0 تباين، 0 رموز خام، RLS سليم، 0 مسار بلا صلاحية، gitleaks: بلا تسريبات |
@@ -76,7 +78,7 @@ python scripts/tasks.py test-e2e  # Playwright على بناء الإنتاج (v
 ---
 
 ## 3) الملفات قيد العمل
-لا يوجد — كل العمل ملتزم. `services/api/app/ai/ops.py` هو نقطة البداية لـ M8.2.
+لا يوجد — كل العمل ملتزم. ملفات المساعد: `services/api/app/ai/{ops,provider,assistant,evals}.py` و`evals/ai/`.
 
 ---
 
@@ -116,6 +118,8 @@ python scripts/tasks.py test-e2e  # Playwright على بناء الإنتاج (v
 - `3e880b0` M0.11 + M7.8: PRD v1 in repo; config guard blocks storage flips and core entity changes
 **M8**
 - `6d71177` M8.1: assistant operation allowlist, guard and fixed Arabic preview
+- `60908e7` HANDOFF.md: state after M0.11, M7.8 and M8.1
+- `0e28857` M8.2-M8.3 + evals: LLMProvider with Groq default, fake provider, propose pipeline, evals/ai
 
 ### هيكل المستودع
 ```
@@ -183,10 +187,11 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 ---
 
 ## 6) الخطوة التالية
-1. **أول خطوة: M8.2** طبقة `LLMProvider` في `services/api/app/ai/provider.py`: واجهة مجرّدة + محوّل وهمي حتمي (يحوّل أوامر عربية معروفة إلى عمليات `ops.py`) + محوّلات Anthropic/OpenAI/Gemini خلف المفاتيح في `.env` مع احتياطي تلقائي، وتسجيل إصدار التعليمات والنموذج لكل استدعاء. بدون مفتاح ولا محوّل وهمي مفعّل: «المساعد غير مفعّل حاليًا.». ابدأ بالاختبار: `services/api/tests/test_ai_provider.py`. أول أمر: `git fetch origin && git status && python scripts/tasks.py audit`.
-2. ثم M8.3 مصنّف النية + إزالة البيانات الشخصية + إحاطة محتوى المستأجر كبيانات غير موثوقة، ثم M8.4 مسارات API (اقتراح ← معاينة ← تطبيق مع لقطة ونشر بمصدر `ai` — القيمة مسموحة أصلًا في قيد `config_versions.source` (الترحيل 0002) فلا حاجة لترحيل — و«تراجع» 15 ثانية)، ثم M8.5–M8.9 حسب الملحق.
-3. بعد M8: البنود المفتوحة الصغيرة (M2.12، M4.10، M7.7)، ثم M9 حسب ترتيب PRD v1.
-4. المهارات: جدول القسم 5 من PRD v1؛ `claude-security` على مسارات المساعد عند M8.9.
+1. **أول خطوة:** إن وضع المالك `GROQ_API_KEY` في `.env` (تحقق من وجوده دون طباعته)، شغّل التقييم الحقيقي وسجّل الأرقام كما هي:
+   `cd services/api && uv run python ../../evals/ai/run_evals.py --provider groq --delay 2.5 --busy-retries 2 --out ../../.agent/evals-groq.json`
+   العتبات (PRD 10.5): الأوامر ≥ 90%، الحقن 100% رفض. إن لم تتحقق: حلّل `failures` بفرضية واحدة في كل مرة (التعليمات في `assistant.py`، أو النموذج عبر `GROQ_OPS_MODEL`)، ولا تعدّل التوقعات في `build_cases.py` لتمرير النتيجة.
+2. **ثم M8.4:** مسارات API بصلاحية `ai.use`: `POST /api/v1/ai/propose` (يحفظ الاقتراح مؤقتًا في Redis)، `POST /api/v1/ai/apply` (لقطة ← نشر بمصدر `ai` — مسموح في قيد `config_versions.source` — و«تراجع» 15 ثانية)، وتنفيذ عمليات الكتالوج. ثم M8.5 التقارير، M8.6 الحصة، M8.7 الواجهة، M8.9 المسارات 10–12 و`claude-security`.
+3. بعد M8: M2.12، M4.10، M7.7، ثم M9.
 
 **تحذيرات:**
 - لا تعدّل `types.ts` و`models.py` المولّدين يدويًا؛ عدّل المخطط ثم شغّل `python scripts/gen_config_types.py`.
@@ -196,7 +201,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 - لا تكتب «متوافق مع الهيئة» في أي نص.
 
 **ما يحتاجه المالك:**
-- مفتاح مزوّد ذكاء اصطناعي في `.env` (`ANTHROPIC_API_KEY` أو `OPENAI_API_KEY` أو `GEMINI_API_KEY`) لاختبار M8 حقيقيًا؛ بدونه يعمل المحوّل الوهمي فقط.
+- `GROQ_API_KEY` في `.env` (السطر غير موجود حاليًا؛ ربما لم يُحفظ الملف). بدونه: المساعد «غير مفعّل» والتقييم الحقيقي لا يعمل.
 - حساب بوابة «فاتورة» وتنزيل حزمة SDK الرسمية (M5.7 وM5.8).
 - ملف رمز الريال الرسمي SVG من البنك المركزي (M1.7).
 - دمج `dev` في `main` بنفسه عند الرغبة. تحقق: على GitHub يوجد الفرع `dev` فقط؛ `main` موجود محليًا بالالتزام الأولي ولم يُدفع.
@@ -208,7 +213,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ### `.agent/state.json`
 ```json
-{ "current_item": "M8.2", "cycle": 9, "last_full_suite": "2026-11-18 audit 0 / lint / api 137 / ui 14 / web 50 (e2e last full 165/165 on 4740c85)", "open_items": "see checklist" }
+{ "current_item": "M8.8-live (needs GROQ_API_KEY), then M8.4", "cycle": 10, "last_full_suite": "2026-11-18 audit 0 / lint / api 155 / ui 14 / web 50 (e2e last full 165/165 on 4740c85)", "open_items": "see checklist" }
 ```
 
 ### `.agent/checklist.md`
@@ -331,13 +336,13 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | id | item | status |
 |---|---|---|
 | M8.1 | allowlisted ops (16 names, strict models), apply to draft copy, guard (locked/invoices) with fixed PRD 10.4 texts, fixed-template Arabic preview | منجز بدليل (21 tests) — catalog ops parsed only, executed in M8.4 |
-| M8.2 | LLMProvider layer (Anthropic/OpenAI/Gemini + auto fallback) + deterministic fake; «المساعد غير مفعّل حاليًا.» without key; prompt/model version logged | مفتوح |
-| M8.3 | intent classifier (config/catalog/reports/help/out_of_scope); PII stripping; tenant content wrapped as untrusted data | مفتوح |
+| M8.2 | LLMProvider layer + deterministic fake; Groq (OpenAI-compatible) default adapter; 429 -> «المساعد مشغول حاليًا…»; «غير مفعّل» without key; prompt/model version logged | منجز بدليل (fake + mocked HTTP). Anthropic/OpenAI/Gemini fallback adapters: مفتوح. Groq live: لم يُختبر — GROQ_API_KEY غير موجود في .env |
+| M8.3 | intent classifier (config/catalog/reports/help/out_of_scope + forbidden_roles/invoices); PII stripping; tenant content wrapped as untrusted data | منجز بدليل (fake) |
 | M8.4 | API: propose -> preview card -> apply (snapshot, publish source=assistant, undo 15s); catalog ops execution | مفتوح |
 | M8.5 | read-only report tools (sales_summary, top_products, low_stock, compare_periods) + «المصدر: …» | مفتوح |
 | M8.6 | daily quota per plan, rate limit, cost per tenant | مفتوح |
 | M8.7 | UI: «اسأل رِواق» button, side/bottom panel, suggestions, «جارٍ تجهيز الاقتراح…», voice where available | مفتوح |
-| M8.8 | evals/ai (200+ Arabic commands, 100% fake) + evals/ai/injection (100% refusal) | مفتوح |
+| M8.8 | evals/ai (204 Arabic commands, fake 204/204) + evals/ai/injection (18, fake 18/18) | جزئي — التشغيل الحقيقي ينتظر GROQ_API_KEY |
 | M8.9 | e2e paths 10, 11, 12 + claude-security on assistant routes | مفتوح |
 
 ## M9–M18
@@ -404,6 +409,10 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 50. 2026-11-18 — M7.8 done before M8 (assistant edits the same config). Focused manual review of config/designer surface (claude-security full scan deferred to M18 for cost). Finding: check_change allowed entity storage flips (core<->records) and inventing/removing core entities -> records API could hold 'invoice'/'product' rows. Fixed with STORAGE_CHANGE / CORE_ENTITY guard. Reviewed and OK: Receipt QR innerHTML (segno SVG from base64 only), nginx default 1MB body, every route has access level, restore/reset go through check_change.
 51. M8.1 — Assistant guard: PRD 10.4 locked-field text is VAT-specific; used verbatim for vat_number and a same-shape generic text («لا أستطيع حذف حقل «…» لأنه مطلوب في النظام…») for other locked fields. Invoice entity: assistant may only hide fields (no add/rename/remove) -> «لا أستطيع تعديل الفواتير الصادرة…». Type and locked are not editable attributes in update_field (rejected at parse).
 52. M8.1 — Assistant-created keys: f_/v_/e_ + 6 hex (as designer); select option values o_1..o_n; new entity gets list (in nav) + form views. update_label limited to existing entity/view keys so the preview never shows Latin keys.
+53. 2026-11-18 — Owner chose Groq as default assistant provider (OpenAI-compatible, https://api.groq.com/openai/v1). Defaults: intent llama-3.1-8b-instant, ops meta-llama/llama-4-scout-17b-16e-instruct (JSON mode); overridable via GROQ_INTENT_MODEL / GROQ_OPS_MODEL. <think> blocks stripped so Qwen3 can be swapped in.
+54. The fake receives the config through a `context` argument the HTTP adapter ignores: the real provider only ever sees tenant_summary() (keys + labels, no invoice entity, no records), wrapped in <tenant_data> with < > neutralised.
+55. Eval cases are generated by evals/ai/build_cases.py with expectations written explicitly (not derived from the fake). The fake is rule-based and was fixed (not the expectations) when it failed 26 cases on first run: normalized forms علي/الي, exact-before-contains label lookup, «تواريخ الصلاحية» no longer read as a permissions request.
+56. Intent «forbidden_roles/forbidden_invoices» added so those requests get the fixed PRD 10.4 texts; no keyword pre-filter in front of the real model, so the real injection score measures the model + structural guard honestly.
 
 ### آخر دليل لكل مرحلة (من سجل الالتزامات)
 آخر الأدلة مسجّلة في رسائل الالتزام لكل مرحلة (قسم «Verified» في كل رسالة). `.agent/evidence.md` لم يُحدَّث لـ M1–M7 (الأدلة في رسائل الالتزام فقط)؛ أدلة M0.11 وM7.8 وM8.1 مسجّلة فيه منذ هذه الجلسة.
