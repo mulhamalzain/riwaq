@@ -47,6 +47,8 @@ MESSAGES: dict[str, str] = {
     "TOO_LARGE": "وصلت للحد الأعلى لحجم الإعدادات. احذف عنصرًا غير مستخدم أو تواصل معنا.",
     "LOCKED_FIELD": "هذا الحقل مطلوب نظاميًا ولا يمكن حذفه. تستطيع إخفاءه من هذه الشاشة فقط.",
     "UNSAFE_TYPE_CHANGE": ("لا يمكن تغيير نوع هذا الحقل لأن فيه بيانات. أنشئ حقلًا جديدًا بدلًا منه."),
+    "STORAGE_CHANGE": "لا يمكن تغيير طريقة حفظ «{entity}».",
+    "CORE_ENTITY": "«{entity}» جزء أساسي من النظام ولا يمكن حذفه أو إنشاؤه من المصمّم.",
 }
 
 
@@ -165,8 +167,18 @@ def check_change(
     type changes with existing data must be safe conversions."""
     out: list[Problem] = []
     new_entities = {e.key: e for e in new.entities}
+    old_entities = {e.key: e for e in old.entities}
+    for entity in new.entities:  # core entities are a fixed set backed by real tables
+        before = old_entities.get(entity.key)
+        if before is None and entity.storage == "core":
+            out.append(_problem("CORE_ENTITY", f"entities.{entity.key}", entity=entity.label))
     for old_entity in live(old.entities):
         new_entity = new_entities.get(old_entity.key)
+        path = f"entities.{old_entity.key}"
+        if new_entity is not None and new_entity.storage != old_entity.storage:
+            out.append(_problem("STORAGE_CHANGE", path, entity=old_entity.label))
+        if old_entity.storage == "core" and (new_entity is None or new_entity.deleted_at):
+            out.append(_problem("CORE_ENTITY", path, entity=old_entity.label))
         new_fields = {f.key: f for f in new_entity.fields} if new_entity else {}
         for old_field in live(old_entity.fields):
             nf = new_fields.get(old_field.key)

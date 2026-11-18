@@ -220,6 +220,32 @@ def test_locked_field_cannot_be_unlocked_or_soft_deleted() -> None:
             check_change(old, validate_config(new_raw), has_data=lambda e, f: False)
 
 
+def test_entity_storage_cannot_change() -> None:
+    """M7.8: flipping a core entity to records (or back) would let the records API write
+    invoices/products outside their real tables."""
+    old = validate_config(base())
+    for idx, storage in ((0, "records"), (1, "core")):
+        new_raw = base()
+        new_raw["entities"][idx]["storage"] = storage
+        with pytest.raises(ConfigInvalidError) as exc:
+            check_change(old, validate_config(new_raw), has_data=lambda e, f: False)
+        assert exc.value.problems[0].code == "STORAGE_CHANGE"
+
+
+def test_core_entity_cannot_be_removed_or_invented() -> None:
+    old = validate_config(base())
+    removed = base()
+    removed["entities"][0]["deleted_at"] = "2026-11-18T10:00:00Z"
+    with pytest.raises(ConfigInvalidError) as exc:
+        check_change(old, validate_config(removed), has_data=lambda e, f: False)
+    assert "CORE_ENTITY" in {p.code for p in exc.value.problems}
+    invented = base()
+    invented["entities"].append({"key": "ledger", "label": "دفتر", "storage": "core", "fields": []})
+    with pytest.raises(ConfigInvalidError) as exc:
+        check_change(old, validate_config(invented), has_data=lambda e, f: False)
+    assert exc.value.problems[0].code == "CORE_ENTITY"
+
+
 def test_unsafe_type_change_blocked_only_when_data_exists() -> None:
     old = validate_config(base())
     new_raw = base()
