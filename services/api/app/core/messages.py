@@ -80,6 +80,12 @@ AI_REFUSALS: Final[dict[str, str]] = {
     "out_of_scope": "هذا خارج ما أستطيع مساعدتك فيه داخل رِواق.",
 }
 
+AI_STATUS: Final[dict[str, str]] = {
+    "disabled": "المساعد غير مفعّل حاليًا.",
+    "busy": "المساعد مشغول حاليًا. حاول بعد دقيقة.",
+    "failed": "تعذّر تجهيز الاقتراح. حاول مرة أخرى.",
+}
+
 # Assistant preview card lines (PRD 10.2 step 4): server templates, not model text.
 AI_PREVIEW: Final[dict[str, str]] = {
     "title": "سأقوم بما يلي:",

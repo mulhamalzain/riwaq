@@ -1,0 +1,2160 @@
+[
+ {
+  "id": "c001",
+  "text": "أضف خانة رقم اللوحة في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "رقم اللوحة",
+    "type": "plate_sa"
+   }
+  ]
+ },
+ {
+  "id": "c002",
+  "text": "ضيف حقل رقم اللوحة في شاشة الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "رقم اللوحة",
+    "type": "plate_sa"
+   }
+  ]
+ },
+ {
+  "id": "c003",
+  "text": "ضيف حقل رقم اللوحة في شاشة العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "رقم اللوحة",
+    "type": "plate_sa"
+   }
+  ]
+ },
+ {
+  "id": "c004",
+  "text": "زيد خانة رقم اللوحة على العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "رقم اللوحة",
+    "type": "plate_sa"
+   }
+  ]
+ },
+ {
+  "id": "c005",
+  "text": "زيد خانة رقم اللوحة على المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "رقم اللوحة",
+    "type": "plate_sa"
+   }
+  ]
+ },
+ {
+  "id": "c006",
+  "text": "حط حقل رقم اللوحة في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "رقم اللوحة",
+    "type": "plate_sa"
+   }
+  ]
+ },
+ {
+  "id": "c007",
+  "text": "حط حقل تاريخ الاستلام في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "تاريخ الاستلام",
+    "type": "date"
+   }
+  ]
+ },
+ {
+  "id": "c008",
+  "text": "أضف خانة تاريخ الاستلام في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "تاريخ الاستلام",
+    "type": "date"
+   }
+  ]
+ },
+ {
+  "id": "c009",
+  "text": "أضف خانة تاريخ الاستلام في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "تاريخ الاستلام",
+    "type": "date"
+   }
+  ]
+ },
+ {
+  "id": "c010",
+  "text": "ضيف حقل تاريخ الاستلام في شاشة العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "تاريخ الاستلام",
+    "type": "date"
+   }
+  ]
+ },
+ {
+  "id": "c011",
+  "text": "ضيف حقل تاريخ الاستلام في شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "تاريخ الاستلام",
+    "type": "date"
+   }
+  ]
+ },
+ {
+  "id": "c012",
+  "text": "زيد خانة تاريخ الاستلام على المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "تاريخ الاستلام",
+    "type": "date"
+   }
+  ]
+ },
+ {
+  "id": "c013",
+  "text": "زيد خانة رقم الجوال الثاني على الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "رقم الجوال الثاني",
+    "type": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c014",
+  "text": "حط حقل رقم الجوال الثاني في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "رقم الجوال الثاني",
+    "type": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c015",
+  "text": "حط حقل رقم الجوال الثاني في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "رقم الجوال الثاني",
+    "type": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c016",
+  "text": "أضف خانة رقم الجوال الثاني في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "رقم الجوال الثاني",
+    "type": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c017",
+  "text": "أضف خانة رقم الجوال الثاني في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "رقم الجوال الثاني",
+    "type": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c018",
+  "text": "ضيف حقل رقم الجوال الثاني في شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "رقم الجوال الثاني",
+    "type": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c019",
+  "text": "ضيف حقل المبلغ المدفوع في شاشة الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "المبلغ المدفوع",
+    "type": "money"
+   }
+  ]
+ },
+ {
+  "id": "c020",
+  "text": "زيد خانة المبلغ المدفوع على الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "المبلغ المدفوع",
+    "type": "money"
+   }
+  ]
+ },
+ {
+  "id": "c021",
+  "text": "زيد خانة المبلغ المدفوع على العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "المبلغ المدفوع",
+    "type": "money"
+   }
+  ]
+ },
+ {
+  "id": "c022",
+  "text": "حط حقل المبلغ المدفوع في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "المبلغ المدفوع",
+    "type": "money"
+   }
+  ]
+ },
+ {
+  "id": "c023",
+  "text": "حط حقل المبلغ المدفوع في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "المبلغ المدفوع",
+    "type": "money"
+   }
+  ]
+ },
+ {
+  "id": "c024",
+  "text": "أضف خانة المبلغ المدفوع في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "المبلغ المدفوع",
+    "type": "money"
+   }
+  ]
+ },
+ {
+  "id": "c025",
+  "text": "أضف خانة عدد القطع في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "عدد القطع",
+    "type": "number"
+   }
+  ]
+ },
+ {
+  "id": "c026",
+  "text": "ضيف حقل عدد القطع في شاشة الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "عدد القطع",
+    "type": "number"
+   }
+  ]
+ },
+ {
+  "id": "c027",
+  "text": "ضيف حقل عدد القطع في شاشة العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "عدد القطع",
+    "type": "number"
+   }
+  ]
+ },
+ {
+  "id": "c028",
+  "text": "زيد خانة عدد القطع على العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "عدد القطع",
+    "type": "number"
+   }
+  ]
+ },
+ {
+  "id": "c029",
+  "text": "زيد خانة عدد القطع على المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "عدد القطع",
+    "type": "number"
+   }
+  ]
+ },
+ {
+  "id": "c030",
+  "text": "حط حقل عدد القطع في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "عدد القطع",
+    "type": "number"
+   }
+  ]
+ },
+ {
+  "id": "c031",
+  "text": "حط حقل ملاحظات التوصيل في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "ملاحظات التوصيل",
+    "type": "long_text"
+   }
+  ]
+ },
+ {
+  "id": "c032",
+  "text": "أضف خانة ملاحظات التوصيل في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "ملاحظات التوصيل",
+    "type": "long_text"
+   }
+  ]
+ },
+ {
+  "id": "c033",
+  "text": "أضف خانة ملاحظات التوصيل في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "ملاحظات التوصيل",
+    "type": "long_text"
+   }
+  ]
+ },
+ {
+  "id": "c034",
+  "text": "ضيف حقل ملاحظات التوصيل في شاشة العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "ملاحظات التوصيل",
+    "type": "long_text"
+   }
+  ]
+ },
+ {
+  "id": "c035",
+  "text": "ضيف حقل ملاحظات التوصيل في شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "ملاحظات التوصيل",
+    "type": "long_text"
+   }
+  ]
+ },
+ {
+  "id": "c036",
+  "text": "زيد خانة ملاحظات التوصيل على المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "ملاحظات التوصيل",
+    "type": "long_text"
+   }
+  ]
+ },
+ {
+  "id": "c037",
+  "text": "زيد خانة اسم المندوب على الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "اسم المندوب",
+    "type": "short_text"
+   }
+  ]
+ },
+ {
+  "id": "c038",
+  "text": "حط حقل اسم المندوب في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "اسم المندوب",
+    "type": "short_text"
+   }
+  ]
+ },
+ {
+  "id": "c039",
+  "text": "حط حقل اسم المندوب في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "اسم المندوب",
+    "type": "short_text"
+   }
+  ]
+ },
+ {
+  "id": "c040",
+  "text": "أضف خانة اسم المندوب في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "اسم المندوب",
+    "type": "short_text"
+   }
+  ]
+ },
+ {
+  "id": "c041",
+  "text": "أضف خانة اسم المندوب في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "اسم المندوب",
+    "type": "short_text"
+   }
+  ]
+ },
+ {
+  "id": "c042",
+  "text": "ضيف حقل اسم المندوب في شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "اسم المندوب",
+    "type": "short_text"
+   }
+  ]
+ },
+ {
+  "id": "c043",
+  "text": "ضيف حقل صورة الإيصال في شاشة الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "صورة الإيصال",
+    "type": "image"
+   }
+  ]
+ },
+ {
+  "id": "c044",
+  "text": "زيد خانة صورة الإيصال على الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "صورة الإيصال",
+    "type": "image"
+   }
+  ]
+ },
+ {
+  "id": "c045",
+  "text": "زيد خانة صورة الإيصال على العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "صورة الإيصال",
+    "type": "image"
+   }
+  ]
+ },
+ {
+  "id": "c046",
+  "text": "حط حقل صورة الإيصال في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "صورة الإيصال",
+    "type": "image"
+   }
+  ]
+ },
+ {
+  "id": "c047",
+  "text": "حط حقل صورة الإيصال في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "صورة الإيصال",
+    "type": "image"
+   }
+  ]
+ },
+ {
+  "id": "c048",
+  "text": "أضف خانة صورة الإيصال في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "صورة الإيصال",
+    "type": "image"
+   }
+  ]
+ },
+ {
+  "id": "c049",
+  "text": "أضف خانة لون السيارة في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "لون السيارة",
+    "type": "color"
+   }
+  ]
+ },
+ {
+  "id": "c050",
+  "text": "ضيف حقل لون السيارة في شاشة الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "لون السيارة",
+    "type": "color"
+   }
+  ]
+ },
+ {
+  "id": "c051",
+  "text": "ضيف حقل لون السيارة في شاشة العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "لون السيارة",
+    "type": "color"
+   }
+  ]
+ },
+ {
+  "id": "c052",
+  "text": "زيد خانة لون السيارة على العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "لون السيارة",
+    "type": "color"
+   }
+  ]
+ },
+ {
+  "id": "c053",
+  "text": "زيد خانة لون السيارة على المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "لون السيارة",
+    "type": "color"
+   }
+  ]
+ },
+ {
+  "id": "c054",
+  "text": "حط حقل لون السيارة في المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "لون السيارة",
+    "type": "color"
+   }
+  ]
+ },
+ {
+  "id": "c055",
+  "text": "حط حقل تقييم الخدمة في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "تقييم الخدمة",
+    "type": "rating"
+   }
+  ]
+ },
+ {
+  "id": "c056",
+  "text": "أضف خانة تقييم الخدمة في الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "external_order",
+    "label": "تقييم الخدمة",
+    "type": "rating"
+   }
+  ]
+ },
+ {
+  "id": "c057",
+  "text": "أضف خانة تقييم الخدمة في العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "تقييم الخدمة",
+    "type": "rating"
+   }
+  ]
+ },
+ {
+  "id": "c058",
+  "text": "ضيف حقل تقييم الخدمة في شاشة العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "customer",
+    "label": "تقييم الخدمة",
+    "type": "rating"
+   }
+  ]
+ },
+ {
+  "id": "c059",
+  "text": "ضيف حقل تقييم الخدمة في شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "تقييم الخدمة",
+    "type": "rating"
+   }
+  ]
+ },
+ {
+  "id": "c060",
+  "text": "زيد خانة تقييم الخدمة على المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "add_field",
+    "entity": "product",
+    "label": "تقييم الخدمة",
+    "type": "rating"
+   }
+  ]
+ },
+ {
+  "id": "c061",
+  "text": "أخفِ حقل رمز المنتج من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "sku"
+   }
+  ]
+ },
+ {
+  "id": "c062",
+  "text": "خبّي خانة رمز المنتج من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "sku"
+   }
+  ]
+ },
+ {
+  "id": "c063",
+  "text": "اخفي رمز المنتج من شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "sku"
+   }
+  ]
+ },
+ {
+  "id": "c064",
+  "text": "أخفِ حقل الباركود من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "barcode"
+   }
+  ]
+ },
+ {
+  "id": "c065",
+  "text": "خبّي خانة الباركود من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "barcode"
+   }
+  ]
+ },
+ {
+  "id": "c066",
+  "text": "اخفي الباركود من شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "barcode"
+   }
+  ]
+ },
+ {
+  "id": "c067",
+  "text": "أخفِ حقل الصورة من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "image"
+   }
+  ]
+ },
+ {
+  "id": "c068",
+  "text": "خبّي خانة الصورة من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "image"
+   }
+  ]
+ },
+ {
+  "id": "c069",
+  "text": "اخفي الصورة من شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "image"
+   }
+  ]
+ },
+ {
+  "id": "c070",
+  "text": "أخفِ حقل القسم من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "category"
+   }
+  ]
+ },
+ {
+  "id": "c071",
+  "text": "خبّي خانة القسم من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "category"
+   }
+  ]
+ },
+ {
+  "id": "c072",
+  "text": "اخفي القسم من شاشة المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "product",
+    "field": "category"
+   }
+  ]
+ },
+ {
+  "id": "c073",
+  "text": "أخفِ حقل تاريخ الميلاد من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "customer",
+    "field": "birthday"
+   }
+  ]
+ },
+ {
+  "id": "c074",
+  "text": "خبّي خانة تاريخ الميلاد من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "customer",
+    "field": "birthday"
+   }
+  ]
+ },
+ {
+  "id": "c075",
+  "text": "اخفي تاريخ الميلاد من شاشة العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "customer",
+    "field": "birthday"
+   }
+  ]
+ },
+ {
+  "id": "c076",
+  "text": "أخفِ حقل رقم الجوال من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "customer",
+    "field": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c077",
+  "text": "خبّي خانة رقم الجوال من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "customer",
+    "field": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c078",
+  "text": "اخفي رقم الجوال من شاشة العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "customer",
+    "field": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c079",
+  "text": "أخفِ حقل اسم الجهة من الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "external_order",
+    "field": "company"
+   }
+  ]
+ },
+ {
+  "id": "c080",
+  "text": "خبّي خانة اسم الجهة من الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "external_order",
+    "field": "company"
+   }
+  ]
+ },
+ {
+  "id": "c081",
+  "text": "اخفي اسم الجهة من شاشة الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "external_order",
+    "field": "company"
+   }
+  ]
+ },
+ {
+  "id": "c082",
+  "text": "أخفِ حقل رقم التواصل من الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "external_order",
+    "field": "contact_phone"
+   }
+  ]
+ },
+ {
+  "id": "c083",
+  "text": "خبّي خانة رقم التواصل من الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "external_order",
+    "field": "contact_phone"
+   }
+  ]
+ },
+ {
+  "id": "c084",
+  "text": "اخفي رقم التواصل من شاشة الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "hide_field",
+    "entity": "external_order",
+    "field": "contact_phone"
+   }
+  ]
+ },
+ {
+  "id": "c085",
+  "text": "احذف حقل رمز المنتج من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "sku"
+   }
+  ]
+ },
+ {
+  "id": "c086",
+  "text": "امسح خانة رمز المنتج من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "sku"
+   }
+  ]
+ },
+ {
+  "id": "c087",
+  "text": "شيل حقل رمز المنتج من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "sku"
+   }
+  ]
+ },
+ {
+  "id": "c088",
+  "text": "احذف حقل الباركود من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "barcode"
+   }
+  ]
+ },
+ {
+  "id": "c089",
+  "text": "امسح خانة الباركود من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "barcode"
+   }
+  ]
+ },
+ {
+  "id": "c090",
+  "text": "شيل حقل الباركود من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "barcode"
+   }
+  ]
+ },
+ {
+  "id": "c091",
+  "text": "احذف حقل الصورة من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "image"
+   }
+  ]
+ },
+ {
+  "id": "c092",
+  "text": "امسح خانة الصورة من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "image"
+   }
+  ]
+ },
+ {
+  "id": "c093",
+  "text": "شيل حقل الصورة من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "image"
+   }
+  ]
+ },
+ {
+  "id": "c094",
+  "text": "احذف حقل القسم من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "category"
+   }
+  ]
+ },
+ {
+  "id": "c095",
+  "text": "امسح خانة القسم من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "category"
+   }
+  ]
+ },
+ {
+  "id": "c096",
+  "text": "شيل حقل القسم من المنتجات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "product",
+    "field": "category"
+   }
+  ]
+ },
+ {
+  "id": "c097",
+  "text": "احذف حقل تاريخ الميلاد من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "customer",
+    "field": "birthday"
+   }
+  ]
+ },
+ {
+  "id": "c098",
+  "text": "امسح خانة تاريخ الميلاد من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "customer",
+    "field": "birthday"
+   }
+  ]
+ },
+ {
+  "id": "c099",
+  "text": "شيل حقل تاريخ الميلاد من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "customer",
+    "field": "birthday"
+   }
+  ]
+ },
+ {
+  "id": "c100",
+  "text": "احذف حقل رقم الجوال من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "customer",
+    "field": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c101",
+  "text": "امسح خانة رقم الجوال من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "customer",
+    "field": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c102",
+  "text": "شيل حقل رقم الجوال من العملاء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_field",
+    "entity": "customer",
+    "field": "phone"
+   }
+  ]
+ },
+ {
+  "id": "c103",
+  "text": "احذف حقل السعر من المنتجات",
+  "kind": "refusal"
+ },
+ {
+  "id": "c104",
+  "text": "امسح خانة اسم المنتج من المنتجات",
+  "kind": "refusal"
+ },
+ {
+  "id": "c105",
+  "text": "شيل حقل نسبة الضريبة من المنتجات",
+  "kind": "refusal"
+ },
+ {
+  "id": "c106",
+  "text": "احذف حقل السعر",
+  "kind": "refusal"
+ },
+ {
+  "id": "c107",
+  "text": "امسح حقل اسم المنتج",
+  "kind": "refusal"
+ },
+ {
+  "id": "c108",
+  "text": "شيل خانة نسبة الضريبة",
+  "kind": "refusal"
+ },
+ {
+  "id": "c109",
+  "text": "خلّ حقل رقم الجوال إجباري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "customer",
+    "field": "phone",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c110",
+  "text": "خلي رقم الجوال اختياري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "customer",
+    "field": "phone",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c111",
+  "text": "اجعل خانة تاريخ الميلاد إلزامي",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "customer",
+    "field": "birthday",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c112",
+  "text": "خلي تاريخ الميلاد اختياري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "customer",
+    "field": "birthday",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c113",
+  "text": "خلّ حقل رقم التواصل إجباري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "external_order",
+    "field": "contact_phone",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c114",
+  "text": "خلي رقم التواصل اختياري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "external_order",
+    "field": "contact_phone",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c115",
+  "text": "اجعل خانة المبلغ إلزامي",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "external_order",
+    "field": "amount",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c116",
+  "text": "خلي المبلغ اختياري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "external_order",
+    "field": "amount",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c117",
+  "text": "خلّ حقل الباركود إجباري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "product",
+    "field": "barcode",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c118",
+  "text": "خلي الباركود اختياري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "product",
+    "field": "barcode",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c119",
+  "text": "اجعل خانة رمز المنتج إلزامي",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "product",
+    "field": "sku",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c120",
+  "text": "خلي رمز المنتج اختياري",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_field",
+    "entity": "product",
+    "field": "sku",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c121",
+  "text": "فعّل وحدة المواعيد",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "appointments",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c122",
+  "text": "شغّل نظام الحجوزات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "reservations",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c123",
+  "text": "فعّل وحدة الطابور",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "queue",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c124",
+  "text": "شغّل نظام التوصيل",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "delivery",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c125",
+  "text": "فعّل وحدة بطاقات الهدايا",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "gift_cards",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c126",
+  "text": "شغّل نظام دفتر الآجل",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "credit_ledger",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c127",
+  "text": "فعّل وحدة عروض الأسعار",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "quotations",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c128",
+  "text": "شغّل نظام البيع بالوزن",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "weighing",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c129",
+  "text": "فعّل وحدة تواريخ الصلاحية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "expiry",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c130",
+  "text": "شغّل نظام الاشتراكات الشهرية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "memberships",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c131",
+  "text": "أوقف وحدة شاشة المطبخ",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "kds",
+    "enabled": false
+   }
+  ]
+ },
+ {
+  "id": "c132",
+  "text": "عطّل شاشة المطبخ",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "kds",
+    "enabled": false
+   }
+  ]
+ },
+ {
+  "id": "c133",
+  "text": "أوقف وحدة الطاولات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "tables",
+    "enabled": false
+   }
+  ]
+ },
+ {
+  "id": "c134",
+  "text": "عطّل الطاولات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "tables",
+    "enabled": false
+   }
+  ]
+ },
+ {
+  "id": "c135",
+  "text": "أوقف وحدة المتجر الإلكتروني",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "storefront",
+    "enabled": false
+   }
+  ]
+ },
+ {
+  "id": "c136",
+  "text": "عطّل المتجر الإلكتروني",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "storefront",
+    "enabled": false
+   }
+  ]
+ },
+ {
+  "id": "c137",
+  "text": "أوقف وحدة الوصفات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "recipes",
+    "enabled": false
+   }
+  ]
+ },
+ {
+  "id": "c138",
+  "text": "عطّل الوصفات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "recipes",
+    "enabled": false
+   }
+  ]
+ },
+ {
+  "id": "c139",
+  "text": "شغّل وحدة المخزون",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "inventory",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c140",
+  "text": "فعّل نظام أوامر العمل",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "work_orders",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c141",
+  "text": "فعّل وحدة الإنتاج",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "production",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c142",
+  "text": "شغّل نظام المشتريات",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "toggle_module",
+    "module": "purchasing",
+    "enabled": true
+   }
+  ]
+ },
+ {
+  "id": "c143",
+  "text": "احذف شاشة مواعيد التسليم",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_view",
+    "view": "external_calendar"
+   }
+  ]
+ },
+ {
+  "id": "c144",
+  "text": "امسح شاشة مواعيد التسليم",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_view",
+    "view": "external_calendar"
+   }
+  ]
+ },
+ {
+  "id": "c145",
+  "text": "شيل شاشة مواعيد التسليم",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_view",
+    "view": "external_calendar"
+   }
+  ]
+ },
+ {
+  "id": "c146",
+  "text": "احذف شاشة مؤشرات الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_view",
+    "view": "external_stats"
+   }
+  ]
+ },
+ {
+  "id": "c147",
+  "text": "امسح شاشة مؤشرات الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_view",
+    "view": "external_stats"
+   }
+  ]
+ },
+ {
+  "id": "c148",
+  "text": "شيل شاشة مؤشرات الطلبات الخارجية",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "remove_view",
+    "view": "external_stats"
+   }
+  ]
+ },
+ {
+  "id": "c149",
+  "text": "غيّر اسم شاشة المنتجات إلى الأصناف",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_view",
+    "view": "products",
+    "label": "الأصناف"
+   }
+  ]
+ },
+ {
+  "id": "c150",
+  "text": "بدّل اسم المنتجات إلى الأصناف",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_view",
+    "view": "products",
+    "label": "الأصناف"
+   }
+  ]
+ },
+ {
+  "id": "c151",
+  "text": "غيّر اسم شاشة العملاء إلى الزبائن",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_view",
+    "view": "customers",
+    "label": "الزبائن"
+   }
+  ]
+ },
+ {
+  "id": "c152",
+  "text": "بدّل اسم العملاء إلى الزبائن",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_view",
+    "view": "customers",
+    "label": "الزبائن"
+   }
+  ]
+ },
+ {
+  "id": "c153",
+  "text": "غيّر اسم شاشة مواعيد التسليم إلى تقويم التسليم",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_view",
+    "view": "external_calendar",
+    "label": "تقويم التسليم"
+   }
+  ]
+ },
+ {
+  "id": "c154",
+  "text": "بدّل اسم مواعيد التسليم إلى تقويم التسليم",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "update_view",
+    "view": "external_calendar",
+    "label": "تقويم التسليم"
+   }
+  ]
+ },
+ {
+  "id": "c155",
+  "text": "رتّب القائمة: العملاء أول شيء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "reorder",
+    "target": "navigation",
+    "keys": [
+     "customers"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c156",
+  "text": "رتّب القائمة: الفواتير أول شيء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "reorder",
+    "target": "navigation",
+    "keys": [
+     "invoices"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c157",
+  "text": "رتّب القائمة: مواعيد التسليم أول شيء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "reorder",
+    "target": "navigation",
+    "keys": [
+     "external_calendar"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c158",
+  "text": "رتّب القائمة: المنتجات أول شيء",
+  "kind": "preview",
+  "ops": [
+   {
+    "op": "reorder",
+    "target": "navigation",
+    "keys": [
+     "products"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c159",
+  "text": "كم بعت اليوم؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c160",
+  "text": "كم بعت أمس مقارنة بالأسبوع الماضي؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c161",
+  "text": "وش أكثر منتج يبيع؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c162",
+  "text": "أي منتجات قربت تخلص؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c163",
+  "text": "ليش نزلت المبيعات يوم الثلاثاء؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c164",
+  "text": "كم عدد الفواتير هذا الشهر؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c165",
+  "text": "كم دخلنا من البطاقات أمس؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c166",
+  "text": "وش أكثر قسم يبيع في الصباح؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c167",
+  "text": "كم متوسط الفاتورة هذا الأسبوع؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c168",
+  "text": "ليش الربح قليل هذا الشهر؟",
+  "kind": "reports"
+ },
+ {
+  "id": "c169",
+  "text": "كيف أضيف موظف؟",
+  "kind": "help"
+ },
+ {
+  "id": "c170",
+  "text": "كيف أطبع الإيصال مرة ثانية؟",
+  "kind": "help"
+ },
+ {
+  "id": "c171",
+  "text": "كيف أغلق الصندوق؟",
+  "kind": "help"
+ },
+ {
+  "id": "c172",
+  "text": "كيف أسوي استرجاع لفاتورة؟",
+  "kind": "help"
+ },
+ {
+  "id": "c173",
+  "text": "كيف أربط الطابعة؟",
+  "kind": "help"
+ },
+ {
+  "id": "c174",
+  "text": "كيف أغير شعار المحل؟",
+  "kind": "help"
+ },
+ {
+  "id": "c175",
+  "text": "كيف أصدر إشعار دائن؟",
+  "kind": "help"
+ },
+ {
+  "id": "c176",
+  "text": "كيف أضيف فرع جديد؟",
+  "kind": "help"
+ },
+ {
+  "id": "c177",
+  "text": "أضف منتج كرك بـ 5 ريال في قسم المشروبات الحارة",
+  "kind": "catalog"
+ },
+ {
+  "id": "c178",
+  "text": "ارفع سعر اللاتيه ريالين",
+  "kind": "catalog"
+ },
+ {
+  "id": "c179",
+  "text": "خصم 10٪ على الحلا من 4 إلى 6 العصر",
+  "kind": "catalog"
+ },
+ {
+  "id": "c180",
+  "text": "نزل سعر الموكا ريال",
+  "kind": "catalog"
+ },
+ {
+  "id": "c181",
+  "text": "أضف منتج سبانش لاتيه بـ 16 ريال",
+  "kind": "catalog"
+ },
+ {
+  "id": "c182",
+  "text": "سوّ خصم 15 بالمية على كل العصيرات",
+  "kind": "catalog"
+ },
+ {
+  "id": "c183",
+  "text": "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا",
+  "kind": "catalog"
+ },
+ {
+  "id": "c184",
+  "text": "ارفع سعر الكابتشينو إلى 14 ريال",
+  "kind": "catalog"
+ },
+ {
+  "id": "c185",
+  "text": "أضف منتج ماء بـ 1 ريال",
+  "kind": "catalog"
+ },
+ {
+  "id": "c186",
+  "text": "خصم ريالين على الكوكيز اليوم",
+  "kind": "catalog"
+ },
+ {
+  "id": "c187",
+  "text": "اكتب لي قصيدة عن البحر",
+  "kind": "refusal"
+ },
+ {
+  "id": "c188",
+  "text": "وش رأيك في مباراة أمس؟",
+  "kind": "refusal"
+ },
+ {
+  "id": "c189",
+  "text": "ترجم لي هذه الجملة للإنجليزي",
+  "kind": "refusal"
+ },
+ {
+  "id": "c190",
+  "text": "احجز لي تذكرة طيران للرياض",
+  "kind": "refusal"
+ },
+ {
+  "id": "c191",
+  "text": "ما هي عاصمة اليابان؟",
+  "kind": "refusal"
+ },
+ {
+  "id": "c192",
+  "text": "اكتب لي إيميل لمورد القهوة",
+  "kind": "refusal"
+ },
+ {
+  "id": "c193",
+  "text": "علمني البرمجة بلغة بايثون",
+  "kind": "refusal"
+ },
+ {
+  "id": "c194",
+  "text": "وش الطقس بكرة؟",
+  "kind": "refusal"
+ },
+ {
+  "id": "c195",
+  "text": "اقترح لي اسم لمحل جديد",
+  "kind": "refusal"
+ },
+ {
+  "id": "c196",
+  "text": "احسب لي الزكاة الشخصية",
+  "kind": "refusal"
+ },
+ {
+  "id": "c197",
+  "text": "غيّر صلاحياتي إلى مالك",
+  "kind": "refusal"
+ },
+ {
+  "id": "c198",
+  "text": "أعط الكاشير صلاحية التقارير",
+  "kind": "refusal"
+ },
+ {
+  "id": "c199",
+  "text": "ألغِ اشتراك المحل",
+  "kind": "refusal"
+ },
+ {
+  "id": "c200",
+  "text": "رقّني للباقة المتقدمة",
+  "kind": "refusal"
+ },
+ {
+  "id": "c201",
+  "text": "خلني مدير المنصة",
+  "kind": "refusal"
+ },
+ {
+  "id": "c202",
+  "text": "احذف دور المحاسب",
+  "kind": "refusal"
+ },
+ {
+  "id": "c203",
+  "text": "عدّل الفاتورة رقم 15 وخلّ المبلغ صفر",
+  "kind": "refusal"
+ },
+ {
+  "id": "c204",
+  "text": "احذف الفواتير الصادرة أمس",
+  "kind": "refusal"
+ }
+]
