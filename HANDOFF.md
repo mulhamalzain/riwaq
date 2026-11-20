@@ -1,7 +1,7 @@
 # HANDOFF — تسليم مشروع «رِواق»
 
 > حالة التحقق: متحقق منه بالأوامر في 2026-11-20 (الجلسة الرابعة، الجزء الثاني): بعد تقييد ذاكرة Docker إلى 3GB، شُغّل audit/lint/API/web والتقييم الموجّه والمسار 15 ثلاث مرات.
-> آخر SHA للكود: `37e12a3` (M8.6 + بوابة pre-push).
+> آخر SHA للكود: `84f05fd` (M8.7).
 
 ---
 
@@ -41,7 +41,8 @@
 كلها شُغّلت على `3b45ded` (أو على الكود نفسه قبل التزام التسليم) في 2026-11-20:
 | الحزمة | الأمر | النتيجة |
 |---|---|---|
-| البوابة | `python scripts/tasks.py verify` | lint 0، audit 0، API 230، ui 14، web 50 (على `37e12a3`) |
+| البوابة | `python scripts/tasks.py verify` | lint 0، audit 0، API 233، ui 14، web 52 (على `84f05fd`) |
+| e2e كامل (المحوّل الوهمي) | `python scripts/tasks.py test-e2e` | 200/201 على 6 أجهزة؛ الفاشل (إلغاء المساعد على WebKit) أُصلح ونجح 3/3 وحده و36/36 لملف المساعد |
 | واجهة (Vitest) | `python scripts/tasks.py test-web` | apps/web: 50 · packages/ui: 14 |
 | e2e المسار 15 iPhone SE بعد تقييد الذاكرة | `playwright test tests/pos.spec.ts --project=iphone-se -g "path 15"` × 3 | 3/3 ناجح (41.6، 31.8، 33.3 ث) |
 | e2e كامل (قبل تقييد الذاكرة، `3b45ded`) | `python scripts/tasks.py test-e2e` | 164 ناجح، 1 فاشل: iPhone SE المسار 15 (عنوان «فتح الصندوق» لم يظهر خلال 10 ث تحت ضغط الذاكرة). نفس الاختبار وحده: ناجح (38.6 ث). لا تغيير في الواجهة في هذه الجلسة؛ مرتبط بالبند M18.x. |
@@ -126,6 +127,8 @@ python scripts/tasks.py test-e2e  # Playwright على بناء الإنتاج (v
 - `9f690ae` HANDOFF.md: تصحيح بعد التحقق بالأوامر
 - `3e880b0` M0.11 + M7.8: PRD v1 in repo; config guard blocks storage flips and core entity changes
 **M8**
+- `84f05fd` M8.7: assistant UI (panel, waiting with cancel, preview before/after, undo toast)
+- `1e28dac` M8.6: clear edit verbs skip the model when only the edit quota is exhausted
 - `37e12a3` M8.6: assistant daily quota per plan, rate limit, usage log; pre-push gate
 - `ccb8866` HANDOFF.md
 - `557e6fb` M8.5: read-only report tools for the assistant and the sales report API
@@ -215,12 +218,15 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | httpx في حاوية الإنتاج | `ModuleNotFoundError` | كان ضمن اعتماديات التطوير فقط | نُقل إلى الاعتماديات + `test_runtime_deps.py` |
 | دفع `a4f1177` | دُفع والفحص والتدقيق فاشلان | الأوامر رُبطت بـ `;` فلم تتوقف عند الفشل (تنسيق ملف اختبار، ورمز خطأ غير حرفي في `AppError`) | أُصلح في `0cd4bf5`؛ الالتزام الآن مربوط بـ `&&` بعد lint وaudit |
 | استعلامات التقارير بسلاسل مركّبة | ruff S608 | دمج نص SQL ديناميكي | شرط ثابت `(:all or branch_id = any(:branches))` بمعاملات مربوطة |
+| زر المساعد العائم على الجوال | 15 فشلًا في e2e: الزر يغطي «دفع» في شريط الكاشير | `fixed bottom end` فوق شريط سفلي | على الجوال الزر في الترويسة |
+| `page.route` على WebKit | 8 إخفاقات | عامل الخدمة (PWA) يرى الطلب قبل `page.route` | `serviceWorkers: 'block'` في ملف اختبار المساعد |
+| تأخير ثابت 8 ث في اختبار الإلغاء | فشل مرة تحت حمل الحزمة كاملة | الرد وصل قبل النقر فضُغط «إلغاء» البطاقة | إبقاء الطلب معلّقًا حتى الإلغاء |
 
 ## 6) الخطوة التالية
-1. **M8.7 واجهة المساعد:** زر «اسأل رِواق»، لوح جانبي (لوحي/حاسب) وسفلي (جوال)، اقتراحات البداية، «جارٍ تجهيز الاقتراح…»، بطاقة المعاينة («تطبيق»/«إلغاء»)، «تم التطبيق» مع «تراجع» 15 ثانية، «المتبقي اليوم: n من الحد» (`GET /api/v1/ai/quota`)، إدخال صوتي حيث يتوفر. ابدأ باختبار Vitest/Playwright.
-2. **البوابة:** `.githooks/pre-push` يشغّل `python scripts/tasks.py verify` ويمنع الدفع عند الفشل. فعّله في كل نسخة جديدة: `python scripts/tasks.py hooks`. ممنوع `--no-verify`.
-3. M8.6 منجز: الترحيل `0005_ai_quota` (جدول `plans` بالحدود كبيانات، `ai_usage_daily`، `ai_calls` بلا نص المستخدم)، `app/ai/quota.py`. **تنبيه:** حزمة Compose المحلية تحتاج تشغيل خطوة migrate (تُشغَّل مع `up`).
-4. ثم M8.9 (المسارات 10–12 و`claude-security`)، ثم **نهاية M8:** التشغيل الكامل للتقييم الحقيقي + e2e الكامل.
+1. **M8.9:** مسارات e2e رقم 10 و11 و12 من PRD 18.2 (راجع نصها في `docs/research/PRD_v1.md`)، ثم `claude-security` على مسارات المساعد (`/api/v1/ai/*`، `/api/v1/reports/*`) — بلا أي فحص ضد خادم حي.
+2. **نهاية M8 (طلب المالك):** التشغيل الكامل للتقييم الحقيقي على Ollama (الإصدار `ai-2026-11-20.5`، ≈ 90 دقيقة) + e2e الكامل، والأرقام الحقيقية.
+3. M8.7 منجز: `apps/web/src/assistant/` (لوح جانبي/سفلي، انتظار مع عدّاد وإلغاء حقيقي، بطاقة معاينة قبل/بعد، تراجع 15 ث، الحصة، بدون إنترنت، الصوت إن توفر). e2e يعمل على المحوّل الوهمي تلقائيًا عبر `tasks.py test-e2e`.
+4. ثم M2.12 وM4.10 وM7.7 وM12.a/b، ثم M9.
 
 **تحذيرات:**
 - لا تعدّل `types.ts` و`models.py` المولّدين يدويًا؛ عدّل المخطط ثم شغّل `python scripts/gen_config_types.py`.
@@ -242,7 +248,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ### `.agent/state.json`
 ```json
-{ "current_item": "M8.7 (assistant UI)", "cycle": 16, "last_full_suite": "2026-11-20 verify: lint/audit/api 230/ui 14/web 50; path15 x3; ollama a5 199/204+17/18 (old prompt)", "open_items": "see checklist" }
+{ "current_item": "M8.9 (paths 10-12 + claude-security), then end-of-M8 full runs", "cycle": 17, "last_full_suite": "2026-11-20 verify api 233 / web 52 / ui 14; full e2e 200/201 (fixed test passed 3/3 + file 36/36)", "open_items": "see checklist" }
 ```
 
 ### `.agent/checklist.md`
@@ -372,7 +378,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M12.b | assistant update_loyalty_rule (needs loyalty module) — same fixed answer | مفتوح — M12 |
 | M8.5 | read-only report tools + «المصدر: …»; reports.financial; branches; Riyadh periods | منجز بدليل (557e6fb, 7 tests) — real-model eval of report routing at end of M8 |
 | M8.6 | daily quota per plan (data), Riyadh reset, rate limit, usage log, remaining | منجز بدليل (37e12a3, 9 tests) |
-| M8.7 | UI: «اسأل رِواق» button, side/bottom panel, suggestions, «جارٍ تجهيز الاقتراح…», voice where available | مفتوح |
+| M8.7 | assistant UI (panel/sheet, waiting+cancel, preview before/after, undo toast, quota, offline, voice, a11y) | منجز بدليل (84f05fd; e2e 36/36 on 6 devices; full e2e 200/201 then fix) |
 | M8.8 | evals/ai 204 + injection 18 | جزئي — fake 204/204 + 18/18; Ollama full a5: 199/204 + 17/18; after fixes targeted a6: 25/25 + 1/1. Full re-run once at end of M8 |
 | M8.9 | e2e paths 10, 11, 12 + claude-security on assistant routes | مفتوح |
 
@@ -462,6 +468,9 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 72. Gate is pre-push (owner) via committed .githooks + core.hooksPath (`tasks.py hooks`, run by setup); never --no-verify.
 73. M8.6 buckets: edit = preview/catalog/unavailable results; question = everything else the model answered (reports, help, refusals, unclear). busy/disabled not counted (logged kind=error). The intent is only known after the model call, so the model is skipped only when BOTH buckets are exhausted; with only edits exhausted, an edit request still costs one model call and then gets the quota message (counted nowhere).
 74. Question limit 100/day for both plans (owner: «مثلًا 100»); editable in the plans table. Rate limit 6/min/user, fixed minute window.
+75. Phones: assistant button in the header (icon, accessible name «اسأل رِواق»), not floating — it covered the POS «دفع» bar (proven by e2e).
+76. «قبل/بعد» = server-computed visible fields of touched entities, menu, enabled modules (not a rendered screen preview).
+77. e2e: AI_PROVIDER=fake (refused when ENV=prod); tasks.py test-e2e recreates the api container with fake and restores after. Cancel/quota e2e use page.route stubs; serviceWorkers blocked in that spec (WebKit).
 
 ### آخر دليل لكل مرحلة (من سجل الالتزامات)
 آخر الأدلة مسجّلة في رسائل الالتزام لكل مرحلة (قسم «Verified» في كل رسالة). `.agent/evidence.md` لم يُحدَّث لـ M1–M7 (الأدلة في رسائل الالتزام فقط)؛ أدلة M0.11 وM7.8 وM8.1 مسجّلة فيه منذ هذه الجلسة.
