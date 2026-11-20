@@ -50,6 +50,20 @@ def py(script: str) -> list[str]:
 def setup() -> None:
     run([*pnpm(), "install"])
     run(["uv", "sync"], cwd=API)
+    hooks()
+
+
+def hooks() -> None:
+    """Use the committed .githooks (pre-push runs `verify`)."""
+    run(["git", "config", "core.hooksPath", ".githooks"])
+
+
+def verify() -> None:
+    """Gate before every push: stops at the first failure (run() raises)."""
+    lint()
+    audit()
+    test_api()
+    test_web()
 
 
 def dev() -> None:
@@ -146,6 +160,8 @@ TASKS: dict[str, Callable[[], None]] = {
     "test-e2e": test_e2e,
     "seed": not_yet("M9 (templates)"),
     "test-all": test_all,
+    "verify": verify,
+    "hooks": hooks,
 }
 
 

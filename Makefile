@@ -1,7 +1,7 @@
 PY ?= python
 TASKS = $(PY) scripts/tasks.py
 
-.PHONY: setup dev audit lint test-api test-web test-e2e test-all build seed
+.PHONY: setup dev audit lint test-api test-web test-e2e test-all build seed verify hooks
 
 setup:    ; $(TASKS) setup
 dev:      ; $(TASKS) dev
@@ -13,3 +13,5 @@ test-e2e: ; $(TASKS) test-e2e
 test-all: ; $(TASKS) test-all
 build:    ; $(TASKS) build
 seed:     ; $(TASKS) seed
+verify: ; $(TASKS) verify
+hooks: ; $(TASKS) hooks

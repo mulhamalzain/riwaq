@@ -1,0 +1,5 @@
+#!/bin/sh
+# Gate before every push (CLAUDE.md): lint + audit + API tests + web tests.
+# Never bypass with --no-verify. Enable once per clone: python scripts/tasks.py hooks
+echo "pre-push: python scripts/tasks.py verify" >&2
+exec python scripts/tasks.py verify

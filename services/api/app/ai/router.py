@@ -13,7 +13,8 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-from app.ai.assistant import propose
+from app.ai import quota
+from app.ai.assistant import forbidden_phrase, propose
 from app.ai.catalog import CatalogRefusalError, apply_plan, resolve, undo_plan
 from app.ai.ops import AssistantRefusalError, OpsInvalidError, apply_ops, parse_ops
 from app.ai.store import AiStore
@@ -52,11 +53,58 @@ def _key(kind: str, ctx: TenantContext, ident: str) -> str:
     return f"ai:{kind}:{ctx.principal.tenant_id}:{ident}"
 
 
+EDIT_KINDS = {"preview", "catalog", "unavailable"}
+NO_MODEL_KINDS = {"busy", "disabled"}  # the model did not answer: nothing is counted
+
+
+@router.get("/quota")
+async def quota_route(ctx: AiUser) -> dict[str, Any]:
+    limit = await quota.limits(ctx.db, ctx.principal.tenant_id)
+    used = await quota.used(ctx.db)
+    names: dict[str, quota.Bucket] = {"edits": "edit", "questions": "question"}
+    out: dict[str, Any] = {
+        name: {"used": used[b], "limit": limit[b], "remaining": max(limit[b] - used[b], 0)}
+        for name, b in names.items()
+    }
+    edits = out["edits"]
+    out["text"] = AI_STATUS["remaining"].format(n=edits["remaining"], limit=edits["limit"])
+    return out
+
+
 @router.post("/propose")
 async def propose_route(body: ProposeIn, ctx: AiUser, request: Request) -> dict[str, Any]:
+    retry = await quota.rate_retry_after(request.app.state.limiter, ctx.principal.user_id)
+    if retry is not None:
+        raise AppError("AI_RATE", status_code=429, seconds=retry)
+    if forbidden_phrase(body.text):  # deterministic refusal: no model call, not counted
+        return {"kind": "refusal", "message": AI_REFUSALS["roles"]}
+    tenant = ctx.principal.tenant_id
+    limit = await quota.limits(ctx.db, tenant)
+    used = await quota.used(ctx.db)
+    if all(used[b] >= limit[b] for b in ("edit", "question")):
+        return {"kind": "quota", "message": AI_STATUS["quota"]}
     state = await _state(ctx.db)
-    result = await propose(request.app.state.ai_provider, state.published, body.text)
+    provider = request.app.state.ai_provider
+    started = time.monotonic()
+    result = await propose(provider, state.published, body.text)
+    duration_ms = int((time.monotonic() - started) * 1000)
     result.pop("invalid_outputs", None)
+    if result["kind"] not in NO_MODEL_KINDS:
+        bucket: quota.Bucket = "edit" if result["kind"] in EDIT_KINDS else "question"
+        allowed = await quota.consume(ctx.db, tenant, bucket, limit[bucket])
+        await quota.log_call(
+            ctx.db, tenant_id=tenant, user_id=ctx.principal.user_id, kind=bucket,
+            provider=provider.name, model=provider.model_for("ops"),
+            duration_ms=duration_ms, ok=result["kind"] != "unclear",
+        )  # fmt: skip
+        if not allowed:
+            return {"kind": "quota", "message": AI_STATUS["quota"]}
+    elif provider is not None:
+        await quota.log_call(
+            ctx.db, tenant_id=tenant, user_id=ctx.principal.user_id, kind="error",
+            provider=provider.name, model=provider.model_for("ops"),
+            duration_ms=duration_ms, ok=False,
+        )  # fmt: skip
     if result["kind"] == "reports":
         request_ = result["report"]
         money_tool = request_["tool"] != "low_stock"

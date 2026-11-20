@@ -15,6 +15,7 @@
 - ممنوع الدفع إلى `main`، ممنوع `--force` و`--force-with-lease`، ممنوع إعادة كتابة التاريخ أو `--no-verify`.
 - قبل كل التزام: `git status` و`git diff --staged`. ممنوع رفع `.env`، `.agent/`، `node_modules`، `dist`، قواعد بيانات، مفاتيح.
 - بعد الدفع: تحقق أن `git rev-parse HEAD` = `git rev-parse origin/dev`.
+- بوابة قبل الدفع: الخطاف `.githooks/pre-push` يشغّل `python scripts/tasks.py verify` (lint + audit + اختبارات API والواجهة) ويمنع الدفع عند أي فشل. فعّله مرة لكل نسخة: `python scripts/tasks.py hooks`. ممنوع تجاوزه بـ `--no-verify`.
 - نهاية رسالة الالتزام: `Co-Authored-By` حسب تعليمات الجلسة.
 
 ## الحلقة الحتمية (ملخص القسم 3 من PRD v1)

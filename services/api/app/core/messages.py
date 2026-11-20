@@ -29,6 +29,7 @@ MESSAGES: Final[dict[str, str]] = {
     "DRAFT_PENDING": "توجد تعديلات غير منشورة في المصمّم. انشرها أو تجاهلها أولًا.",
     "AI_STALE": "تغيّرت الإعدادات بعد الاقتراح. اطلب الاقتراح مرة أخرى.",
     "AI_PRODUCT_SOLD": "لا يمكن التراجع لأن المنتج استُخدم في عملية بيع.",
+    "AI_RATE": "طلبات كثيرة. حاول بعد {seconds} ثانية.",
     "CONFIG_INVALID": "لم نحفظ التغييرات. راجع الملاحظات وصحّحها.",
     "SHIFT_REQUIRED": "افتح الصندوق أولًا لتبدأ البيع.",
     "SHIFT_ALREADY_OPEN": "الصندوق مفتوح بالفعل.",
@@ -124,6 +125,8 @@ AI_STATUS: Final[dict[str, str]] = {
     "take_me_there": "خذني إلى هناك",
     "applied": "تم التطبيق",
     "unavailable": "هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.",
+    "quota": "انتهت تعديلات المساعد لهذا اليوم. تستطيع التعديل يدويًا من المصمّم في أي وقت.",
+    "remaining": "المتبقي اليوم: {n} من {limit}",
 }
 
 # Assistant preview card lines (PRD 10.2 step 4): server templates, not model text.
