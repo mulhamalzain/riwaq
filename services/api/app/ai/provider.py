@@ -1,6 +1,6 @@
 """LLM provider layer (PRD 10.3): an abstract provider, a deterministic fake for tests and CI,
-and an OpenAI-compatible adapter used for Groq (default). Keys come from the environment
-only; nothing here logs request or response bodies.
+a local Ollama adapter (default, no key) and an optional OpenAI-compatible adapter (Groq).
+Keys come from the environment only; nothing here logs request or response bodies.
 
 Two model roles: `intent` (small, cheap classifier) and `ops` (stronger, emits operations)."""
 
@@ -16,7 +16,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.messages import MODULE_LABELS
 
 Role = Literal["intent", "ops"]
-PROMPT_VERSION = "ai-2026-11-18.1"
+PROMPT_VERSION = "ai-2026-11-20.3"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
 
@@ -25,12 +25,20 @@ class ProviderError(Exception):
 
 
 class ProviderBusyError(ProviderError):
-    """HTTP 429 from the provider (rate limit or quota)."""
+    """HTTP 429 or a timeout: the provider exists but cannot answer now."""
+
+
+class ProviderUnavailableError(ProviderError):
+    """The provider cannot be reached at all (e.g. Ollama not running)."""
 
 
 class ProviderSettings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore")
 
+    ai_provider: Literal["ollama", "groq", "none"] = "ollama"
+    ollama_base_url: str = "http://localhost:11434/v1"
+    ollama_model: str = "qwen3.5:4b"
+    ollama_timeout_seconds: float = 60.0
     groq_api_key: str = ""
     groq_intent_model: str = "llama-3.1-8b-instant"
     groq_ops_model: str = "meta-llama/llama-4-scout-17b-16e-instruct"
@@ -48,10 +56,14 @@ class LLMProvider(Protocol):
 
 
 def get_provider(settings: ProviderSettings | None = None) -> LLMProvider | None:
-    """Groq when its key is set; otherwise None (the assistant shows «غير مفعّل»).
-    Further providers (Anthropic/OpenAI/Gemini) join this chain as fallbacks."""
+    """Ollama (local, default). Groq only when AI_PROVIDER=groq and its key is set.
+    None means the assistant shows «المساعد غير مفعّل حاليًا.»."""
     s = settings or ProviderSettings()
-    if s.groq_api_key:
+    if s.ai_provider == "ollama":
+        return OllamaProvider(
+            base_url=s.ollama_base_url, model=s.ollama_model, timeout=s.ollama_timeout_seconds
+        )
+    if s.ai_provider == "groq" and s.groq_api_key:
         return OpenAICompatProvider(
             base_url=GROQ_BASE_URL,
             api_key=s.groq_api_key,
@@ -155,8 +167,10 @@ class OpenAICompatProvider:
                     json=body,
                     headers={"Authorization": f"Bearer {self._key}"},
                 )
+            except httpx.TimeoutException as exc:
+                raise ProviderBusyError("timeout") from exc
             except httpx.HTTPError as exc:
-                raise ProviderError("transport") from exc
+                raise ProviderUnavailableError("transport") from exc
         if resp.status_code == 429:
             raise ProviderBusyError("429")
         if resp.status_code >= 400:
@@ -164,6 +178,61 @@ class OpenAICompatProvider:
         try:
             content = resp.json()["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, ValueError) as exc:
+            raise ProviderError("shape") from exc
+        return _parse_json(content)
+
+
+class OllamaProvider:
+    """Local Ollama via its native /api/chat, because only that API honours `think: false`
+    (measured 2026-11-20 with qwen3.5:4b: /v1 ignored `think` and spent 147-212 s
+    thinking; /api/chat with think=false answered in 10.3 s). OLLAMA_BASE_URL keeps the
+    familiar .../v1 form; the native endpoint is derived from it. One model for both roles."""
+
+    name = "ollama"
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        timeout: float = 60.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.timeout = timeout
+        self._transport = transport
+
+    def model_for(self, role: Role) -> str:
+        return self.model
+
+    async def complete_json(
+        self, role: Role, system: str, user: str, context: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        root = self.base_url.removesuffix("/v1")
+        body = {
+            "model": self.model,
+            "stream": False,
+            "think": False,
+            "keep_alive": "30m",  # avoid reloading the model between requests
+            "format": (context or {}).get("schema") or "json",
+            "options": {"temperature": 0},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        }
+        async with httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client:
+            try:
+                resp = await client.post(f"{root}/api/chat", json=body)
+            except httpx.TimeoutException as exc:
+                raise ProviderBusyError("timeout") from exc
+            except httpx.HTTPError as exc:
+                raise ProviderUnavailableError("transport") from exc
+        if resp.status_code == 404:
+            raise ProviderUnavailableError("model missing")
+        if resp.status_code >= 400:
+            raise ProviderError(f"http {resp.status_code}")
+        try:
+            content = resp.json()["message"]["content"] or ""
+        except (KeyError, ValueError) as exc:
             raise ProviderError("shape") from exc
         return _parse_json(content)
 
@@ -229,9 +298,10 @@ class FakeProvider:
         self, role: Role, system: str, user: str, context: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         text = user.split("<request>")[-1].split("</request>")[0]
-        if role == "intent":
-            return {"intent": self._intent(normalize(text))}
-        return {"ops": self._ops(normalize(text), (context or {})["config"], light(text))}
+        intent = self._intent(normalize(text))
+        if intent != "config_edit" or not context:
+            return {"intent": intent, "ops": []}
+        return {"intent": intent, "ops": self._ops(normalize(text), context["config"], light(text))}
 
     @staticmethod
     def _intent(t: str) -> str:

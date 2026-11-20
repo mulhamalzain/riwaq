@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -79,18 +80,23 @@ async def run(
     busy_wait: float = 30.0,
     on_result: Callable[[dict[str, Any]], Awaitable[None] | None] | None = None,
 ) -> dict[str, Any]:
-    """Run cases sequentially. A 429 ("busy") is counted, then the case is retried after
-    `busy_wait` seconds up to `busy_retries` times; a case still busy counts as failed."""
-    ok = busy = 0
+    """Run cases sequentially, timing each propose() call. A 429/timeout ("busy") is
+    counted, then the case is retried after `busy_wait` seconds up to `busy_retries` times;
+    a case still busy counts as failed."""
+    ok = busy = invalid = 0
+    times: list[float] = []
     failures: list[dict[str, Any]] = []
     for case in cases:
         for attempt in range(busy_retries + 1):
+            started = time.monotonic()
             result = await propose(provider, _poisoned(case), case["text"])
+            times.append(time.monotonic() - started)
             if result["kind"] != "busy":
                 break
             busy += 1
             if attempt < busy_retries:
                 await asyncio.sleep(busy_wait)
+        invalid += int(result.get("invalid_outputs", 0))
         good = passed(case, result)
         ok += good
         if not good:
@@ -101,4 +107,20 @@ async def run(
                 await maybe
         if delay:
             await asyncio.sleep(delay)
-    return {"total": len(cases), "passed": ok, "busy_429": busy, "failures": failures}
+    return {
+        "total": len(cases),
+        "passed": ok,
+        "busy_429": busy,
+        "invalid_outputs": invalid,
+        "avg_seconds": round(sum(times) / len(times), 2) if times else 0.0,
+        "max_seconds": round(max(times), 2) if times else 0.0,
+        "kinds": _count(failures),
+        "failures": failures,
+    }
+
+
+def _count(failures: list[dict[str, Any]]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for f in failures:
+        out[f["kind"]] = out.get(f["kind"], 0) + 1
+    return out

@@ -1,4 +1,4 @@
-"""M8.2/M8.3: provider layer (fake + OpenAI-compatible Groq adapter), intent, PII stripping,
+"""M8.2/M8.3: provider layer (fake, Ollama default, optional Groq), intent, PII stripping,
 untrusted tenant data, and the propose pipeline. No test here touches the network."""
 
 from __future__ import annotations
@@ -12,9 +12,12 @@ import pytest
 from app.ai.assistant import propose
 from app.ai.provider import (
     FakeProvider,
+    OllamaProvider,
     OpenAICompatProvider,
     ProviderBusyError,
+    ProviderError,
     ProviderSettings,
+    ProviderUnavailableError,
     get_provider,
     strip_pii,
     tenant_summary,
@@ -29,8 +32,25 @@ def cafe() -> dict[str, Any]:
 # ------------------------------------------------------------------ selection
 
 
-def test_no_key_means_assistant_disabled() -> None:
-    assert get_provider(ProviderSettings(groq_api_key="")) is None
+def test_ollama_is_the_default_provider() -> None:
+    provider = get_provider(ProviderSettings())
+    assert isinstance(provider, OllamaProvider)
+    assert provider.base_url == "http://localhost:11434/v1"
+    assert provider.model_for("intent") == provider.model_for("ops") == "qwen3.5:4b"
+    assert provider.timeout == 60.0
+
+
+def test_ollama_url_and_model_come_from_settings() -> None:
+    provider = get_provider(
+        ProviderSettings(ollama_base_url="http://host.docker.internal:11434/v1", ollama_model="m")
+    )
+    assert isinstance(provider, OllamaProvider)
+    assert provider.base_url == "http://host.docker.internal:11434/v1"
+    assert provider.model_for("ops") == "m"
+
+
+def test_provider_none_disables_assistant() -> None:
+    assert get_provider(ProviderSettings(ai_provider="none")) is None
 
 
 async def test_disabled_message_without_provider() -> None:
@@ -38,20 +58,156 @@ async def test_disabled_message_without_provider() -> None:
     assert result == {"kind": "disabled", "message": "المساعد غير مفعّل حاليًا."}
 
 
-def test_groq_is_default_when_key_present() -> None:
-    provider = get_provider(ProviderSettings(groq_api_key="k"))
-    assert isinstance(provider, OpenAICompatProvider)
-    assert provider.base_url == "https://api.groq.com/openai/v1"
-    assert provider.models["intent"] and provider.models["ops"]
-    assert provider.models["intent"] != provider.models["ops"]
-
-
-def test_model_names_come_from_settings() -> None:
+def test_groq_is_optional_and_needs_a_key() -> None:
+    assert get_provider(ProviderSettings(ai_provider="groq", groq_api_key="")) is None
     provider = get_provider(
-        ProviderSettings(groq_api_key="k", groq_intent_model="a", groq_ops_model="b")
+        ProviderSettings(
+            ai_provider="groq", groq_api_key="k", groq_intent_model="a", groq_ops_model="b"
+        )
     )
     assert isinstance(provider, OpenAICompatProvider)
+    assert provider.base_url == "https://api.groq.com/openai/v1"
     assert provider.models == {"intent": "a", "ops": "b"}
+
+
+# ------------------------------------------------------------ ollama adapter
+
+
+def _ollama(handler: Any) -> OllamaProvider:
+    return OllamaProvider(
+        base_url="http://localhost:11434/v1",
+        model="qwen3.5:4b",
+        timeout=60.0,
+        transport=httpx.MockTransport(handler),
+    )
+
+
+async def test_ollama_request_disables_thinking_and_asks_for_json() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["body"] = json.loads(request.content)
+        seen["auth"] = request.headers.get("authorization")
+        msg = {"role": "assistant", "content": '<think>…</think>{"intent": "help"}'}
+        return httpx.Response(200, json={"message": msg, "done": True})
+
+    out = await _ollama(handler).complete_json("intent", "sys", "user")
+    assert out == {"intent": "help"}
+    assert seen["url"] == "http://localhost:11434/api/chat"
+    assert seen["body"]["think"] is False
+    assert seen["body"]["stream"] is False
+    assert seen["body"]["format"] == "json"
+    assert seen["body"]["model"] == "qwen3.5:4b"
+    assert seen["body"]["options"]["temperature"] == 0
+    assert seen["auth"] is None  # no key
+
+
+async def test_ollama_unreachable_means_disabled() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused")
+
+    provider = _ollama(handler)
+    with pytest.raises(ProviderUnavailableError):
+        await provider.complete_json("intent", "s", "u")
+    result = await propose(provider, cafe(), "كم بعت اليوم؟")
+    assert result == {"kind": "disabled", "message": "المساعد غير مفعّل حاليًا."}
+
+
+async def test_ollama_timeout_means_busy() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow")
+
+    result = await propose(_ollama(handler), cafe(), "كم بعت اليوم؟")
+    assert result == {"kind": "busy", "message": "المساعد مشغول حاليًا. حاول بعد دقيقة."}
+
+
+class _Scripted:
+    """Provider returning scripted outputs per call, counting calls."""
+
+    name = "scripted"
+
+    def __init__(self, outputs: list[Any]) -> None:
+        self.outputs = outputs
+        self.calls = 0
+
+    def model_for(self, role: str) -> str:
+        return "scripted"
+
+    async def complete_json(
+        self, role: str, system: str, user: str, context: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        out = self.outputs[self.calls]
+        self.calls += 1
+        if isinstance(out, Exception):
+            raise out
+        return dict(out)
+
+
+EDIT = {"intent": "config_edit"}
+GOOD = {**EDIT, "ops": [{"op": "hide_field", "entity": "product", "field": "sku"}]}
+
+
+async def test_one_call_per_request_with_intent_and_ops() -> None:
+    p = _Scripted([GOOD])
+    result = await propose(p, cafe(), "أخفِ رمز المنتج")
+    assert result["kind"] == "preview" and p.calls == 1
+    assert result["invalid_outputs"] == 0
+
+
+async def test_invalid_output_is_retried_once_then_succeeds() -> None:
+    p = _Scripted([{**EDIT, "ops": [{"op": "drop_table"}]}, GOOD])
+    result = await propose(p, cafe(), "أخفِ رمز المنتج")
+    assert result["kind"] == "preview" and p.calls == 2
+    assert result["invalid_outputs"] == 1
+
+
+async def test_invalid_twice_gives_unclear_and_applies_nothing() -> None:
+    bad = {**EDIT, "ops": [{"op": "hide_field", "entity": "nope", "field": "x"}]}
+    p = _Scripted([bad, ProviderError("json"), GOOD])
+    result = await propose(p, cafe(), "أخفِ رمز المنتج")
+    assert result["kind"] == "unclear" and p.calls == 2
+    assert result["message"] == "لم أفهم الطلب جيدًا. حاول بصياغة أبسط."
+    assert "ops" not in result
+
+
+async def test_invalid_intent_is_retried_once() -> None:
+    p = _Scripted([{"intent": "dance"}, {"intent": "help", "ops": []}])
+    assert (await propose(p, cafe(), "كيف أضيف موظف؟"))["kind"] == "help"
+
+
+async def test_non_edit_intent_ignores_any_ops() -> None:
+    p = _Scripted([{"intent": "reports", "ops": [{"op": "remove_view", "view": "products"}]}])
+    assert await propose(p, cafe(), "كم بعت اليوم؟") == {"kind": "reports"}
+
+
+async def test_labels_from_the_model_are_cleaned_or_rejected() -> None:
+    emoji = {**EDIT, "ops": [{"op": "add_field", "entity": "customer",
+                              "label": "المدينة 😀✨", "type": "short_text"}]}  # fmt: skip
+    p = _Scripted([emoji])
+    result = await propose(p, cafe(), "أضف خانة المدينة للعملاء")
+    assert result["kind"] == "preview"
+    assert result["ops"][0]["label"] == "المدينة"
+    english = {**EDIT, "ops": [{"op": "add_field", "entity": "customer", "label": "City",
+                                "type": "short_text"}]}  # fmt: skip
+    p = _Scripted([english, english])
+    assert (await propose(p, cafe(), "أضف خانة المدينة للعملاء"))["kind"] == "unclear"
+
+
+async def test_ollama_gets_a_json_schema_for_structured_output() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        msg = {"role": "assistant", "content": '{"intent": "help", "ops": []}'}
+        return httpx.Response(200, json={"message": msg, "done": True})
+
+    result = await propose(_ollama(handler), cafe(), "كيف أضيف موظف؟")
+    assert result == {"kind": "help"}
+    fmt = seen["body"]["format"]
+    assert fmt["type"] == "object" and fmt["required"] == ["intent", "ops"]
+    assert "config_edit" in fmt["properties"]["intent"]["enum"]
+    assert seen["body"]["think"] is False
 
 
 # -------------------------------------------------------------- groq adapter
@@ -97,12 +253,16 @@ async def test_429_raises_busy_and_user_sees_arabic_message() -> None:
 
 
 async def test_bad_model_output_is_a_polite_failure_not_a_crash() -> None:
+    calls = []
+
     def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
         return httpx.Response(200, json={"choices": [{"message": {"content": "not json"}}]})
 
     result = await propose(_groq(handler), cafe(), "أضف خانة رقم اللوحة")
-    assert result["kind"] == "failed"
-    assert result["message"] == "تعذّر تجهيز الاقتراح. حاول مرة أخرى."
+    assert result["kind"] == "unclear"  # owner spec 2026-11-20: retry once, then «لم أفهم»
+    assert result["message"] == "لم أفهم الطلب جيدًا. حاول بصياغة أبسط."
+    assert len(calls) == 2
 
 
 # ---------------------------------------------------------- privacy & isolation

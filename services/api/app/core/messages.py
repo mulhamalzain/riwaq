@@ -84,6 +84,7 @@ AI_STATUS: Final[dict[str, str]] = {
     "disabled": "المساعد غير مفعّل حاليًا.",
     "busy": "المساعد مشغول حاليًا. حاول بعد دقيقة.",
     "failed": "تعذّر تجهيز الاقتراح. حاول مرة أخرى.",
+    "unclear": "لم أفهم الطلب جيدًا. حاول بصياغة أبسط.",
 }
 
 # Assistant preview card lines (PRD 10.2 step 4): server templates, not model text.

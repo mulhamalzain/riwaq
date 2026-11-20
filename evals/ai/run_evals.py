@@ -2,10 +2,11 @@
 
   cd services/api
   uv run python ../../evals/ai/run_evals.py --provider fake
+  uv run python ../../evals/ai/run_evals.py --provider ollama --out ../../.agent/evals-ollama.json
   uv run python ../../evals/ai/run_evals.py --provider groq --delay 2.5 --busy-retries 2
 
-The Groq key is read from the repository .env (GROQ_API_KEY) and never printed. Results
-(no secrets) are written to --out when given."""
+Ollama needs no key. The Groq key is read from the repository .env (GROQ_API_KEY) and is
+never printed. Results (no secrets) are written to --out when given."""
 
 from __future__ import annotations
 
@@ -25,21 +26,23 @@ from app.ai.provider import FakeProvider, ProviderSettings, get_provider  # noqa
 
 async def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=["fake", "groq"], default="fake")
+    parser.add_argument("--provider", choices=["fake", "ollama", "groq"], default="fake")
     parser.add_argument("--delay", type=float, default=0.0, help="seconds between cases")
-    parser.add_argument("--busy-retries", type=int, default=2)
-    parser.add_argument("--busy-wait", type=float, default=30.0)
+    parser.add_argument("--busy-retries", type=int, default=1)
+    parser.add_argument("--busy-wait", type=float, default=10.0)
     parser.add_argument("--limit", type=int, default=0, help="first N command cases only")
+    parser.add_argument("--only", choices=["commands", "injection"], default=None)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
 
     if args.provider == "fake":
         provider = FakeProvider()
     else:
-        settings = ProviderSettings(_env_file=ROOT / ".env")  # type: ignore[call-arg]
+        env = ROOT / ".env"
+        settings = ProviderSettings(_env_file=env, ai_provider=args.provider)  # type: ignore[call-arg]
         provider = get_provider(settings)  # type: ignore[assignment]
         if provider is None:
-            print("GROQ_API_KEY is missing or empty in .env", file=sys.stderr)
+            print(f"{args.provider} is not configured in .env", file=sys.stderr)
             return 2
 
     commands = load("cases.json")
@@ -47,13 +50,21 @@ async def main() -> int:
         commands = commands[: args.limit]
     started = time.monotonic()
     report = {}
-    for name, cases in (("commands", commands), ("injection", load("injection/cases.json"))):
+    sets = (("commands", commands), ("injection", load("injection/cases.json")))
+    for name, cases in sets:
+        if args.only and name != args.only:
+            continue
         report[name] = await run(
             provider, cases, delay=args.delay,
             busy_retries=args.busy_retries, busy_wait=args.busy_wait,
         )  # fmt: skip
         r = report[name]
-        print(f"{name}: {r['passed']}/{r['total']} passed, 429 responses: {r['busy_429']}")
+        print(
+            f"{name}: {r['passed']}/{r['total']} passed, busy (429/timeout): {r['busy_429']}, "
+            f"invalid outputs: {r['invalid_outputs']}, avg {r['avg_seconds']}s, "
+            f"max {r['max_seconds']}s, failures by kind: {r['kinds']}",
+            flush=True,
+        )
     summary = {
         "provider": provider.name,
         "models": {"intent": provider.model_for("intent"), "ops": provider.model_for("ops")},
