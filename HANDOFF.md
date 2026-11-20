@@ -1,7 +1,7 @@
 # HANDOFF — تسليم مشروع «رِواق»
 
 > حالة التحقق: متحقق منه بالأوامر في 2026-11-20 (الجلسة الرابعة، الجزء الثاني): بعد تقييد ذاكرة Docker إلى 3GB، شُغّل audit/lint/API/web والتقييم الموجّه والمسار 15 ثلاث مرات.
-> آخر SHA للكود: `0b89596` (M8.4 مكتمل).
+> آخر SHA للكود: `557e6fb` (M8.5).
 
 ---
 
@@ -41,7 +41,7 @@
 كلها شُغّلت على `3b45ded` (أو على الكود نفسه قبل التزام التسليم) في 2026-11-20:
 | الحزمة | الأمر | النتيجة |
 |---|---|---|
-| API | `python scripts/tasks.py test-api` | 210 ناجح، 0 فاشل (على `0b89596`) |
+| API | `python scripts/tasks.py test-api` | 221 ناجح، 0 فاشل (على `557e6fb`) |
 | واجهة (Vitest) | `python scripts/tasks.py test-web` | apps/web: 50 · packages/ui: 14 |
 | e2e المسار 15 iPhone SE بعد تقييد الذاكرة | `playwright test tests/pos.spec.ts --project=iphone-se -g "path 15"` × 3 | 3/3 ناجح (41.6، 31.8، 33.3 ث) |
 | e2e كامل (قبل تقييد الذاكرة، `3b45ded`) | `python scripts/tasks.py test-e2e` | 164 ناجح، 1 فاشل: iPhone SE المسار 15 (عنوان «فتح الصندوق» لم يظهر خلال 10 ث تحت ضغط الذاكرة). نفس الاختبار وحده: ناجح (38.6 ث). لا تغيير في الواجهة في هذه الجلسة؛ مرتبط بالبند M18.x. |
@@ -126,6 +126,9 @@ python scripts/tasks.py test-e2e  # Playwright على بناء الإنتاج (v
 - `9f690ae` HANDOFF.md: تصحيح بعد التحقق بالأوامر
 - `3e880b0` M0.11 + M7.8: PRD v1 in repo; config guard blocks storage flips and core entity changes
 **M8**
+- `557e6fb` M8.5: read-only report tools for the assistant and the sales report API
+- `0cd4bf5` Fix a4f1177: literal error codes for the audit; formatting
+- `a4f1177` M8.4: name normalisation documented and tested; undo refused after a sale
 - `0b89596` M8.4 (part 2): catalog via assistant — create_product, update_price; promotions/loyalty later
 - `a8a8942` M8.4 (part 1): assistant API — propose, apply once, undo within 15 s
 - `6812dad` HANDOFF.md
@@ -208,12 +211,15 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | قواعد الأنواع بكلمات إنجليزية | 4/10 (`short_text` بدل `plate_sa`) | النموذج الصغير لا يربط «لوحة» بـ plate | قواعد بكلمات عربية → 8/10 ثم 199/204 |
 | استدعاء المساعد من حاوية api مع Docker يعمل | «مشغول» مرتين (61.5 ث) | ضغط الذاكرة (173 MB حرة) | لم يُحل — قيد الجهاز؛ المهلة 60 ث كما حدد المالك |
 | httpx في حاوية الإنتاج | `ModuleNotFoundError` | كان ضمن اعتماديات التطوير فقط | نُقل إلى الاعتماديات + `test_runtime_deps.py` |
+| دفع `a4f1177` | دُفع والفحص والتدقيق فاشلان | الأوامر رُبطت بـ `;` فلم تتوقف عند الفشل (تنسيق ملف اختبار، ورمز خطأ غير حرفي في `AppError`) | أُصلح في `0cd4bf5`؛ الالتزام الآن مربوط بـ `&&` بعد lint وaudit |
+| استعلامات التقارير بسلاسل مركّبة | ruff S608 | دمج نص SQL ديناميكي | شرط ثابت `(:all or branch_id = any(:branches))` بمعاملات مربوطة |
 
 ## 6) الخطوة التالية
-1. **M8.5 أدوات التقارير للقراءة فقط** (`sales_summary`، `top_products`، `low_stock`، `compare_periods`) مع «المصدر: تقرير المبيعات {الفترة}»؛ الأرقام من الخادم فقط. ابدأ بالاختبار.
-2. M8.4 منجز (`a8a8942`، `0b89596`): `/api/v1/ai/propose|apply|undo` للإعدادات وللمنتجات والأسعار (`app/ai/catalog.py`). **العروض وقواعد الولاء** يتعرف عليها المساعد ويرد «هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.» بلا تطبيق — بندان مفتوحان M12.a وM12.b.
-3. ثم M8.6 الحصة، M8.7 الواجهة، M8.9 المسارات 10–12 و`claude-security`.
-4. **نهاية M8 (طلب المالك):** التشغيل الكامل للتقييم الحقيقي مرة واحدة + e2e الكامل بعد تقييد الذاكرة، والأرقام الحقيقية. آخر تقييم حقيقي كان قبل إضافة تعليمات الكتالوج (الإصدار ai-2026-11-20.4)، فيجب إعادته.
+1. **M8.6:** حصة يومية لكل باقة (مثال PRD: 30 للأساسية و200 للمتقدمة) مع «انتهت تعديلات المساعد لهذا اليوم. تستطيع التعديل يدويًا من المصمّم في أي وقت.»، وتحديد معدل، وتتبع الاستخدام لكل مستأجر. ابدأ بالاختبار.
+2. منجز في M8: M8.1، M8.2–M8.3 (Ollama افتراضي)، M8.4 (إعدادات + منتجات وأسعار؛ تطبيع الأسماء؛ رفض التراجع بعد البيع)، M8.5 (`app/reports/`، `GET /api/v1/reports/sales`، أجوبة المساعد من دوال الخادم فقط). العروض والولاء: M12.a وM12.b.
+3. ثم M8.7 الواجهة، M8.9 المسارات 10–12 و`claude-security`.
+4. **نهاية M8:** التشغيل الكامل للتقييم الحقيقي (الإصدار `ai-2026-11-20.5`) + e2e الكامل بعد تقييد الذاكرة.
+5. قاعدة: اربط الالتزام بـ `&&` بعد `lint` و`audit` (حادثة `a4f1177`).
 
 **تحذيرات:**
 - لا تعدّل `types.ts` و`models.py` المولّدين يدويًا؛ عدّل المخطط ثم شغّل `python scripts/gen_config_types.py`.
@@ -235,7 +241,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ### `.agent/state.json`
 ```json
-{ "current_item": "M8.5 (report tools)", "cycle": 14, "last_full_suite": "2026-11-20 audit 0 / lint / api 210 / ui 14 / web 50 / path15 x3 / ollama a5 199/204+17/18, a6 25/25+1/1 (before catalog prompt v4)", "open_items": "see checklist" }
+{ "current_item": "M8.6 (quota, rate limit, cost)", "cycle": 15, "last_full_suite": "2026-11-20 audit 0 / lint / api 221 / ui 14 / web 50 / path15 x3 / ollama a5 199/204+17/18, a6 25/25+1/1 (prompt older than v5)", "open_items": "see checklist" }
 ```
 
 ### `.agent/checklist.md`
@@ -363,7 +369,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M8.4 | API: propose -> apply -> undo 15s; config ops + create_product/update_price | منجز بدليل (a8a8942, 0b89596; 14 API tests) |
 | M12.a | assistant create_promotion (needs promotions module) — currently answered «هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.» | مفتوح — M12 |
 | M12.b | assistant update_loyalty_rule (needs loyalty module) — same fixed answer | مفتوح — M12 |
-| M8.5 | read-only report tools (sales_summary, top_products, low_stock, compare_periods) + «المصدر: …» | مفتوح |
+| M8.5 | read-only report tools + «المصدر: …»; reports.financial; branches; Riyadh periods | منجز بدليل (557e6fb, 7 tests) — real-model eval of report routing at end of M8 |
 | M8.6 | daily quota per plan, rate limit, cost per tenant | مفتوح |
 | M8.7 | UI: «اسأل رِواق» button, side/bottom panel, suggestions, «جارٍ تجهيز الاقتراح…», voice where available | مفتوح |
 | M8.8 | evals/ai 204 + injection 18 | جزئي — fake 204/204 + 18/18; Ollama full a5: 199/204 + 17/18; after fixes targeted a6: 25/25 + 1/1. Full re-run once at end of M8 |
@@ -448,6 +454,10 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 65. AI_TIMEOUT_SECONDS default 60; dev Compose 120 (measured cold 61.4 s from container).
 66. Owner 2026-11-20: catalog via assistant = products and prices only; promotions/loyalty recognised -> fixed «ستتوفر بعد تفعيل وحدة العروض والولاء», tracked as M12.a/M12.b.
 67. Product names resolved exactly, else one containing match; duplicates/ambiguity refused (no guessing). Assistant catalog apply needs ai.use only (same as config apply, PRD 10.1).
+68. Product-name rule (owner): exact normalised key wins; single containing match only if no exact; real duplicates refused.
+69. Undo of an assistant-created product refused once in order_items (AI_PRODUCT_SOLD).
+70. Reports: low_stock answer ends «المصدر: تقرير المخزون {اليوم}» (not «تقرير المبيعات») because it is stock, not sales; low stock = tracked products with <= 5 units (all allowed branches).
+71. Process slip: a4f1177 pushed with lint/audit failing (commands joined with ';'). From now on: commit chained with '&&' after lint and audit.
 
 ### آخر دليل لكل مرحلة (من سجل الالتزامات)
 آخر الأدلة مسجّلة في رسائل الالتزام لكل مرحلة (قسم «Verified» في كل رسالة). `.agent/evidence.md` لم يُحدَّث لـ M1–M7 (الأدلة في رسائل الالتزام فقط)؛ أدلة M0.11 وM7.8 وM8.1 مسجّلة فيه منذ هذه الجلسة.
