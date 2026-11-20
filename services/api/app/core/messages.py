@@ -84,6 +84,36 @@ AI_REFUSALS: Final[dict[str, str]] = {
     "out_of_scope": "هذا خارج ما أستطيع مساعدتك فيه داخل رِواق.",
     "product_not_found": "لم أجد منتجًا بهذا الاسم في المنتجات.",
     "negative_price": "لا يمكن أن يكون السعر أقل من صفر.",
+    "no_financial": "لا تملك صلاحية عرض التقارير المالية.",
+    "no_reports": "لا تملك صلاحية عرض التقارير.",
+}
+
+# Report periods and answer lines (PRD 10.2 step 7): numbers only from server functions.
+REPORT_PERIODS: Final[dict[str, str]] = {
+    "today": "اليوم",
+    "yesterday": "أمس",
+    "this_week": "هذا الأسبوع",
+    "last_week": "الأسبوع الماضي",
+    "this_month": "هذا الشهر",
+    "last_month": "الشهر الماضي",
+}
+
+AI_REPORT: Final[dict[str, str]] = {
+    "net_sales": "صافي المبيعات {label}: {amount}.",
+    "orders": "عدد العمليات: {count}.",
+    "refunds": "المرتجعات: {amount}.",
+    "difference_up": "الفرق: أعلى بمقدار {amount}.",
+    "difference_down": "الفرق: أقل بمقدار {amount}.",
+    "difference_same": "الفرق: لا يوجد فرق.",
+    "top_title": "الأكثر مبيعًا {label}:",
+    "top_line": "{rank}. {name}: {qty} — {amount}",
+    "top_empty": "لا توجد مبيعات {label}.",
+    "low_title": "منتجات قاربت على النفاد:",
+    "low_line": "{name}: {qty}",
+    "low_empty": "لا توجد منتجات قاربت على النفاد.",
+    "source_sales": "المصدر: تقرير المبيعات {label}",
+    "source_compare": "المصدر: تقرير المبيعات {first} و{second}",
+    "source_stock": "المصدر: تقرير المخزون {label}",
 }
 
 AI_STATUS: Final[dict[str, str]] = {

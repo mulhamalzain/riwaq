@@ -19,9 +19,10 @@ from app.ai.ops import AssistantRefusalError, OpsInvalidError, apply_ops, parse_
 from app.ai.store import AiStore
 from app.config_engine.models import TenantConfig
 from app.config_engine.router import _checked, _publish, _state
-from app.core.deps import TenantContext, require
+from app.core.deps import TenantContext, can, require
 from app.core.errors import AppError
-from app.core.messages import AI_PREVIEW, AI_STATUS
+from app.core.messages import AI_PREVIEW, AI_REFUSALS, AI_STATUS
+from app.reports.answers import answer
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
 AiUser = Annotated[TenantContext, Depends(require("ai.use"))]
@@ -56,6 +57,17 @@ async def propose_route(body: ProposeIn, ctx: AiUser, request: Request) -> dict[
     state = await _state(ctx.db)
     result = await propose(request.app.state.ai_provider, state.published, body.text)
     result.pop("invalid_outputs", None)
+    if result["kind"] == "reports":
+        request_ = result["report"]
+        money_tool = request_["tool"] != "low_stock"
+        if money_tool and not can(ctx.principal, "reports.financial"):
+            return {"kind": "refusal", "message": AI_REFUSALS["no_financial"]}
+        if not money_tool and not (
+            can(ctx.principal, "reports.view") or can(ctx.principal, "inventory.view")
+        ):
+            return {"kind": "refusal", "message": AI_REFUSALS["no_reports"]}
+        lines = await answer(ctx.db, request_, list(ctx.principal.branch_ids))
+        return {"kind": "report", "lines": lines}
     if result["kind"] == "unavailable":
         result.pop("ops", None)  # recognised only; nothing to apply (M12)
     if result["kind"] == "catalog":

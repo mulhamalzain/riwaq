@@ -4,9 +4,12 @@ catalogs in core/messages.py; the model never writes text shown to the user."""
 
 from __future__ import annotations
 
+import json
 import logging
 import re
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.ai.ops import (
     CATALOG_OPS,
@@ -116,12 +119,26 @@ def _system(config: dict[str, Any]) -> str:
     return SYSTEM + tenant_summary(config)
 
 
+class ReportRequest(BaseModel):
+    """The only thing the model decides for a report question (PRD 10.2 step 7)."""
+
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["sales_summary", "top_products", "low_stock", "compare_periods"]
+    period: Literal["today", "yesterday", "this_week", "last_week", "this_month", "last_month"] = (
+        "today"
+    )
+    compare_to: (
+        Literal["today", "yesterday", "this_week", "last_week", "this_month", "last_month"] | None
+    ) = None
+
+
 # Structured output schema (Ollama `format`): intent first, then the operations.
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "intent": {"type": "string", "enum": sorted(INTENTS)},
         "topic": {"type": "string", "enum": sorted(HELP_TOPICS)},
+        "report": {"type": "object"},
         "ops": {"type": "array", "maxItems": 20, "items": {"type": "object"}},
     },
     "required": ["intent", "ops"],
@@ -149,6 +166,12 @@ async def _plan(
             intent = str(raw.get("intent", ""))
             if intent not in INTENTS:
                 raise OpsInvalidError("intent")
+            if intent == "reports":
+                try:
+                    request = ReportRequest.model_validate(raw.get("report") or {})
+                except ValidationError as exc:
+                    raise OpsInvalidError("report") from exc
+                return intent, [], [], request.model_dump_json(exclude_none=True)
             if intent == "help":
                 topic = str(raw.get("topic", "other"))
                 return intent, [], [], topic if topic in HELP_TOPICS else "other"
@@ -212,8 +235,10 @@ async def propose(
     if intent == "catalog":  # names/prices resolved and applied by the router
         dumped = [op.model_dump(exclude_none=True) for op in ops]
         return {"kind": "catalog", "ops": dumped, "invalid_outputs": invalid[0]}
+    if intent == "reports":  # the router runs the server report and fills the answer
+        return {"kind": "reports", "report": json.loads(topic)}
     if intent != "config_edit":
-        return {"kind": intent}  # reports: handled by M8.5
+        return {"kind": intent}
     return {
         "kind": "preview",
         "title": AI_PREVIEW["title"],

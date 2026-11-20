@@ -16,7 +16,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.messages import MODULE_LABELS
 
 Role = Literal["intent", "ops"]
-PROMPT_VERSION = "ai-2026-11-20.4"
+PROMPT_VERSION = "ai-2026-11-20.5"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
 
@@ -301,6 +301,8 @@ class FakeProvider:
         intent = self._intent(normalize(text))
         if intent == "help":
             return {"intent": intent, "topic": _help_topic(normalize(text)), "ops": []}
+        if intent == "reports":
+            return {"intent": intent, "report": _report(normalize(text)), "ops": []}
         if intent == "catalog":
             return {"intent": intent, "ops": _catalog(normalize(text), light(text))}
         if intent != "config_edit" or not context:
@@ -359,6 +361,18 @@ class FakeProvider:
                 {"op": "reorder", "target": "navigation", "keys": [_find_view(cfg, m.group(1))]}
             ]
         return []
+
+
+def _report(t: str) -> dict[str, Any]:
+    period = "yesterday" if "امس" in t else "this_week" if "الاسبوع" in t else (
+        "this_month" if "الشهر" in t else "today")  # fmt: skip
+    if "قربت تخلص" in t or "نفاد" in t or "المخزون" in t:
+        return {"tool": "low_stock"}
+    if "اكثر" in t:
+        return {"tool": "top_products", "period": period}
+    if "مقارن" in t:
+        return {"tool": "compare_periods", "period": "yesterday", "compare_to": "last_week"}
+    return {"tool": "sales_summary", "period": period}
 
 
 def _help_topic(t: str) -> str:

@@ -184,8 +184,16 @@ async def test_invalid_intent_is_retried_once() -> None:
 
 
 async def test_non_edit_intent_ignores_any_ops() -> None:
-    p = _Scripted([{"intent": "reports", "ops": [{"op": "remove_view", "view": "products"}]}])
-    assert await propose(p, cafe(), "كم بعت اليوم؟") == {"kind": "reports"}
+    out = {
+        "intent": "reports",
+        "report": {"tool": "sales_summary", "period": "today"},
+        "ops": [{"op": "remove_view", "view": "products"}],
+    }
+    p = _Scripted([out])
+    assert await propose(p, cafe(), "كم بعت اليوم؟") == {
+        "kind": "reports",
+        "report": {"tool": "sales_summary", "period": "today"},
+    }
 
 
 async def test_labels_from_the_model_are_cleaned_or_rejected() -> None:
