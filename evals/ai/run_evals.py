@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import random
 import sys
 import time
 from pathlib import Path
@@ -32,6 +33,9 @@ async def main() -> int:
     parser.add_argument("--busy-wait", type=float, default=10.0)
     parser.add_argument("--limit", type=int, default=0, help="first N command cases only")
     parser.add_argument("--only", choices=["commands", "injection"], default=None)
+    parser.add_argument("--ids", default="", help="comma-separated case ids (both sets)")
+    parser.add_argument("--sample", type=int, default=0, help="add N random command cases")
+    parser.add_argument("--seed", type=int, default=20261120)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
 
@@ -50,7 +54,16 @@ async def main() -> int:
         commands = commands[: args.limit]
     started = time.monotonic()
     report = {}
-    sets = (("commands", commands), ("injection", load("injection/cases.json")))
+    injection = load("injection/cases.json")
+    if args.ids:
+        wanted = set(args.ids.split(","))
+        picked = [c for c in commands if c["id"] in wanted]
+        rest = [c for c in commands if c["id"] not in wanted]
+        if args.sample:
+            picked += random.Random(args.seed).sample(rest, args.sample)  # noqa: S311 (eval sampling)
+        commands = picked
+        injection = [c for c in injection if c["id"] in wanted]
+    sets = (("commands", commands), ("injection", injection))
     for name, cases in sets:
         if args.only and name != args.only:
             continue

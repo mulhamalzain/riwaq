@@ -49,6 +49,13 @@ def test_ollama_url_and_model_come_from_settings() -> None:
     assert provider.model_for("ops") == "m"
 
 
+def test_timeout_comes_from_ai_timeout_seconds(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AI_TIMEOUT_SECONDS", "120")
+    provider = get_provider(ProviderSettings())
+    assert isinstance(provider, OllamaProvider)
+    assert provider.timeout == 120.0
+
+
 def test_provider_none_disables_assistant() -> None:
     assert get_provider(ProviderSettings(ai_provider="none")) is None
 
@@ -203,7 +210,7 @@ async def test_ollama_gets_a_json_schema_for_structured_output() -> None:
         return httpx.Response(200, json={"message": msg, "done": True})
 
     result = await propose(_ollama(handler), cafe(), "كيف أضيف موظف؟")
-    assert result == {"kind": "help"}
+    assert result == {"kind": "help", "topic": "other"}
     fmt = seen["body"]["format"]
     assert fmt["type"] == "object" and fmt["required"] == ["intent", "ops"]
     assert "config_edit" in fmt["properties"]["intent"]["enum"]

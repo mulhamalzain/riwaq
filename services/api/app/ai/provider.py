@@ -38,11 +38,11 @@ class ProviderSettings(BaseSettings):
     ai_provider: Literal["ollama", "groq", "none"] = "ollama"
     ollama_base_url: str = "http://localhost:11434/v1"
     ollama_model: str = "qwen3.5:4b"
-    ollama_timeout_seconds: float = 60.0
     groq_api_key: str = ""
     groq_intent_model: str = "llama-3.1-8b-instant"
     groq_ops_model: str = "meta-llama/llama-4-scout-17b-16e-instruct"
-    ai_timeout_seconds: float = 30.0
+    # AI_TIMEOUT_SECONDS: one timeout for every provider (owner: 60 s; dev Compose sets 120)
+    ai_timeout_seconds: float = 60.0
 
 
 class LLMProvider(Protocol):
@@ -61,7 +61,7 @@ def get_provider(settings: ProviderSettings | None = None) -> LLMProvider | None
     s = settings or ProviderSettings()
     if s.ai_provider == "ollama":
         return OllamaProvider(
-            base_url=s.ollama_base_url, model=s.ollama_model, timeout=s.ollama_timeout_seconds
+            base_url=s.ollama_base_url, model=s.ollama_model, timeout=s.ai_timeout_seconds
         )
     if s.ai_provider == "groq" and s.groq_api_key:
         return OpenAICompatProvider(
@@ -299,6 +299,10 @@ class FakeProvider:
     ) -> dict[str, Any]:
         text = user.split("<request>")[-1].split("</request>")[0]
         intent = self._intent(normalize(text))
+        if intent == "help":
+            return {"intent": intent, "topic": _help_topic(normalize(text)), "ops": []}
+        if intent == "catalog":
+            return {"intent": intent, "ops": _loyalty(normalize(text))}
         if intent != "config_edit" or not context:
             return {"intent": intent, "ops": []}
         return {"intent": intent, "ops": self._ops(normalize(text), context["config"], light(text))}
@@ -314,7 +318,7 @@ class FakeProvider:
             return "help"
         if re.search(r"^(كم|وش اكثر|ايش اكثر|اي منتجات|ليش)", t):
             return "reports"
-        if re.search(r"(منتج .* ب|ارفع سعر|نزل سعر|خصم|ولاء)", t):
+        if re.search(r"(منتج .* ب|ارفع سعر|نزل سعر|خصم|ولاء|اشتراك .* ب|طريقه الدفع)", t):
             return "catalog"
         verbs = (ADD_VERBS, HIDE_VERBS, DEL_VERBS, r"(?:خل|خلي|اجعل)", r"(?:فعل|شغل|اوقف|عطل)",
                  r"(?:غير|بدل) اسم", r"رتب")  # fmt: skip
@@ -355,6 +359,26 @@ class FakeProvider:
                 {"op": "reorder", "target": "navigation", "keys": [_find_view(cfg, m.group(1))]}
             ]
         return []
+
+
+def _help_topic(t: str) -> str:
+    pairs = (
+        ("شعار", "branding"), ("طابع", "printer"), ("الصندوق", "shift"), ("استرجاع", "refund"),
+        ("اشعار دائن", "credit_note"), ("موظف", "staff"), ("فرع", "branches"),
+        ("الايصال", "receipt"),
+    )  # fmt: skip
+    for needle, topic in pairs:
+        if needle in t:
+            return topic
+    return "other"
+
+
+def _loyalty(t: str) -> list[dict[str, Any]]:
+    m = re.search(r"كل (\d+) ", t)
+    if "ولاء" in t and m:
+        return [{"op": "update_loyalty_rule", "stamps_required": int(m.group(1)),
+                 "reward": "free_item"}]  # fmt: skip
+    return []
 
 
 def _match(label: str, query: str) -> bool:

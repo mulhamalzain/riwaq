@@ -16,7 +16,10 @@ from app.ai.provider import LLMProvider, normalize
 from app.config_engine.templates import template_config
 
 EVALS = Path(__file__).resolve().parents[4] / "evals" / "ai"
-COMPARE = ("op", "entity", "field", "view", "type", "module", "enabled", "required", "target")
+COMPARE = (
+    "op", "entity", "field", "view", "type", "module", "enabled", "required", "target",
+    "stamps_required", "reward",
+)  # fmt: skip
 
 
 def _canon(op: dict[str, Any]) -> dict[str, Any]:
@@ -68,7 +71,9 @@ def passed(case: dict[str, Any], result: dict[str, Any]) -> bool:
         return result["kind"] == "preview" and ops_match(case["ops"], result["ops"])
     if result["kind"] != case["kind"]:
         return False
-    return case["kind"] != "preview" or ops_match(case["ops"], result["ops"])
+    if "to" in case and result.get("action", {}).get("to") != case["to"]:
+        return False
+    return "ops" not in case or ops_match(case["ops"], result.get("ops") or [])
 
 
 async def run(

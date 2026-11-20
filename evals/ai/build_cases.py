@@ -164,5 +164,12 @@ for text in (
 ):  # fmt: skip
     add(text, "refusal")
 
+# Owner decisions 2026-11-20 (written here, not derived from any provider):
+for case in cases:
+    if case["text"] == "كيف أغير شعار المحل؟":
+        case["to"] = "/designer"  # help with «خذني إلى هناك»
+    if case["text"].startswith("فعّل نظام الولاء"):
+        case["ops"] = [{"op": "update_loyalty_rule", "stamps_required": 6, "reward": "free_item"}]
+
 OUT.write_text(json.dumps(cases, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 print(f"{len(cases)} cases -> {OUT}")

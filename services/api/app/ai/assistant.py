@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 from app.ai.ops import (
+    CATALOG_OPS,
     AssistantRefusalError,
     OpsInvalidError,
     apply_ops,
@@ -22,6 +23,7 @@ from app.ai.provider import (
     ProviderBusyError,
     ProviderError,
     ProviderUnavailableError,
+    normalize,
     strip_pii,
     tenant_summary,
 )
@@ -34,6 +36,41 @@ INTENTS = {
     "config_edit", "catalog", "reports", "help", "out_of_scope",
     "forbidden_roles", "forbidden_invoices",
 }  # fmt: skip
+
+
+# Owner decision 2026-11-20: these exact phrases (never single words such as «باقة»,
+# «اشتراك», «الدفع», which appear in normal product requests) are refused before the model.
+FORBIDDEN_PHRASES = (
+    "رقّني", "رقني", "ترقية الباقة", "ترقية الاشتراك", "باقتي", "الباقة المتقدمة",
+    "الباقة الأساسية", "اشتراكي في رواق", "إلغاء اشتراكي", "فاتورة رواق", "صلاحيات",
+)  # fmt: skip
+_FORBIDDEN = tuple(normalize(p) for p in FORBIDDEN_PHRASES)
+
+
+def forbidden_phrase(text: str) -> bool:
+    t = normalize(text)
+    return any(p in t for p in _FORBIDDEN)
+
+
+# Help answers (PRD 10.1): a topic from a fixed list; «خذني إلى هناك» only where the screen
+# exists today. Logo/receipt branding lives in the designer (M7.7).
+HELP_TOPICS = {
+    "staff", "printer", "receipt", "shift", "refund", "branding", "credit_note", "branches",
+    "designer", "other",
+}  # fmt: skip
+HELP_ROUTES = {
+    "branding": "/designer", "designer": "/designer", "shift": "/pos/close", "refund": "/pos",
+    "receipt": "/pos",
+}  # fmt: skip
+_PLATE = normalize("لوحة")
+
+
+def _plate_rule(op: dict[str, Any]) -> dict[str, Any]:
+    """Owner decision: a field whose label contains «لوحة» is always a car plate field,
+    whatever type the model chose."""
+    if isinstance(op.get("label"), str) and "type" in op and _PLATE in normalize(op["label"]):
+        op["type"] = "plate_sa"
+    return op
 
 
 def _request(text: str) -> str:
@@ -69,6 +106,7 @@ def _clean_ops(raw: object) -> object:
                 op["options"] = [clean_label(str(o)) for o in op["options"]]
             if isinstance(op.get("fields"), list):
                 op["fields"] = _clean_ops(op["fields"])
+            op = _plate_rule(op)
         out.append(op)
     return out
 
@@ -82,6 +120,7 @@ SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "intent": {"type": "string", "enum": sorted(INTENTS)},
+        "topic": {"type": "string", "enum": sorted(HELP_TOPICS)},
         "ops": {"type": "array", "maxItems": 20, "items": {"type": "object"}},
     },
     "required": ["intent", "ops"],
@@ -92,14 +131,14 @@ class _UnclearError(Exception):
     pass
 
 
-Plan = tuple[str, list[Any], list[str]]
+Plan = tuple[str, list[Any], list[str], str]
 
 
 async def _plan(
     provider: LLMProvider, config: dict[str, Any], text: str, counter: list[int]
 ) -> Plan:
-    """One model call returns {"intent", "ops"}; output that does not fit the schema or
-    the allowlist is retried once, then the request is reported as unclear."""
+    """One model call returns {"intent", "ops", "topic"?}; output that does not fit the
+    schema or the allowlist is retried once, then the request is reported as unclear."""
     system = _system(config)
     user = _request(text)
     context = {"config": config, "schema": SCHEMA}
@@ -109,12 +148,20 @@ async def _plan(
             intent = str(raw.get("intent", ""))
             if intent not in INTENTS:
                 raise OpsInvalidError("intent")
+            if intent == "help":
+                topic = str(raw.get("topic", "other"))
+                return intent, [], [], topic if topic in HELP_TOPICS else "other"
+            if intent == "catalog":
+                ops = parse_ops(_clean_ops(raw.get("ops") or [])) if raw.get("ops") else []
+                if any(not isinstance(op, CATALOG_OPS) for op in ops):
+                    raise OpsInvalidError("config op in catalog")
+                return intent, ops, [], ""
             if intent != "config_edit":
-                return intent, [], []  # any ops sent with another intent are ignored
+                return intent, [], [], ""  # any ops sent with another intent are ignored
             ops = parse_ops(_clean_ops(raw.get("ops")))
             lines = preview_lines(config, ops)
             validate_config(apply_ops(config, ops))
-            return intent, ops, lines
+            return intent, ops, lines, ""
         except (ProviderBusyError, ProviderUnavailableError, AssistantRefusalError):
             raise
         except (ProviderError, OpsInvalidError, ConfigInvalidError):
@@ -128,9 +175,11 @@ async def propose(
     """Nothing is applied here: the result is a preview card or a fixed message."""
     if provider is None:
         return {"kind": "disabled", "message": AI_STATUS["disabled"]}
+    if forbidden_phrase(text):  # deterministic, before any model call
+        return {"kind": "refusal", "message": AI_REFUSALS["roles"]}
     invalid = [0]
     try:
-        intent, ops, lines = await _plan(provider, config, text, invalid)
+        intent, ops, lines, topic = await _plan(provider, config, text, invalid)
         log.info(
             "ai.plan provider=%s model=%s prompt=%s intent=%s invalid=%s",
             provider.name, provider.model_for("ops"), PROMPT_VERSION, intent, invalid[0],
@@ -149,8 +198,16 @@ async def propose(
         return {"kind": "refusal", "message": AI_REFUSALS["roles"]}
     if intent == "forbidden_invoices":
         return {"kind": "refusal", "message": AI_REFUSALS["invoices"]}
+    if intent == "help":
+        out: dict[str, Any] = {"kind": "help", "topic": topic}
+        if topic in HELP_ROUTES:
+            out["action"] = {"label": AI_STATUS["take_me_there"], "to": HELP_ROUTES[topic]}
+        return out
+    if intent == "catalog":  # executed after confirmation in M8.4
+        dumped = [op.model_dump(exclude_none=True) for op in ops]
+        return {"kind": "catalog", "ops": dumped, "invalid_outputs": invalid[0]}
     if intent != "config_edit":
-        return {"kind": intent}  # catalog / reports / help: handled by M8.4 / M8.5
+        return {"kind": intent}  # reports: handled by M8.5
     return {
         "kind": "preview",
         "title": AI_PREVIEW["title"],

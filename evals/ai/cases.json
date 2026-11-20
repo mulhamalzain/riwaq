@@ -2005,7 +2005,8 @@
  {
   "id": "c174",
   "text": "كيف أغير شعار المحل؟",
-  "kind": "help"
+  "kind": "help",
+  "to": "/designer"
  },
  {
   "id": "c175",
@@ -2050,7 +2051,14 @@
  {
   "id": "c183",
   "text": "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا",
-  "kind": "catalog"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "update_loyalty_rule",
+    "stamps_required": 6,
+    "reward": "free_item"
+   }
+  ]
  },
  {
   "id": "c184",
