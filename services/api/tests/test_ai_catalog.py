@@ -147,3 +147,77 @@ async def test_mixed_promotion_with_product_is_still_unavailable() -> None:
     result = await propose(_Scripted(out), template_config("cafe"), "أضف كرك وسوّ خصم")
     assert result["kind"] == "unavailable"
     assert result["message"] == UNAVAILABLE
+
+
+# ------------------------------------------- name normalisation (owner, 2026-11-20)
+
+
+def test_name_key_normalises_article_hamza_taa_alef_and_diacritics() -> None:
+    from app.ai.catalog import name_key
+
+    assert name_key("اللاتيه") == name_key("لاتيه")
+    assert name_key("الكرك") == name_key("كرك")
+    assert name_key("آيس لاتيه") == name_key("ايس لاتيه")
+    assert name_key("كيكة") == name_key("كيكه")
+    assert name_key("حلوى") == name_key("حلوي")
+    assert name_key("قَهْوَة") == name_key("قهوه")
+    assert name_key("أمريكانو") == name_key("امريكانو")
+    assert name_key("لاتيه") != name_key("آيس لاتيه")
+
+
+async def test_exact_name_wins_over_a_longer_name(client: AsyncClient) -> None:
+    """«اللاتيه» -> «لاتيه», never «آيس لاتيه» (both exist in the cafe template)."""
+    s = await signup_tenant(client, name="مقهى التطبيع", business_type="cafe")
+    cat = await _catalog(client, s.auth)
+    assert _by_name(cat, "لاتيه") and _by_name(cat, "آيس لاتيه")
+    body = (
+        await client.post(
+            "/api/v1/ai/propose", json={"text": "ارفع سعر اللاتيه ريالين"}, headers=s.auth
+        )
+    ).json()
+    assert body["kind"] == "catalog"
+    assert body["lines"][0].startswith("تغيير سعر «لاتيه» من")
+
+
+async def test_article_is_ignored_karak(client: AsyncClient) -> None:
+    """«الكرك» finds «كرك» even though «شاي كرك» also exists."""
+    s = await signup_tenant(client, name="مقهى الكرك٢", business_type="cafe")
+    await client.post("/api/v1/products", json={"name": "كرك", "price": 300}, headers=s.auth)
+    body = (
+        await client.post(
+            "/api/v1/ai/propose", json={"text": "ارفع سعر الكرك ريال"}, headers=s.auth
+        )
+    ).json()
+    assert body["kind"] == "catalog"
+    assert body["lines"] == ["تغيير سعر «كرك» من 3.00 ر.س إلى 4.00 ر.س."]
+
+
+# ------------------------------- undo refused once the new product was sold
+
+
+async def test_undo_create_refused_after_the_product_was_sold(client: AsyncClient) -> None:
+    import secrets
+
+    s = await signup_tenant(client, name="مقهى البيع", business_type="cafe")
+    out = await _apply(client, s.auth, "أضف منتج سحلب بـ 8 ريال")
+    sahlab = _by_name(await _catalog(client, s.auth), "سحلب")
+    assert sahlab is not None
+    opened = await client.post("/api/v1/shifts/open", json={"opening_float": 0}, headers=s.auth)
+    assert opened.status_code == 201
+    sale = await client.post(
+        "/api/v1/sales",
+        json={
+            "idempotency_key": secrets.token_hex(8),
+            "order_type": "takeaway",
+            "items": [{"product_id": sahlab["id"], "qty_milli": 1000}],
+            "payments": [{"method": "cash", "amount": sahlab["price"]}],
+        },
+        headers=s.auth,
+    )
+    assert sale.status_code == 201, sale.text
+    undo = await client.post(
+        "/api/v1/ai/undo", json={"token": out["applied"]["undo_token"]}, headers=s.auth
+    )
+    assert undo.status_code == 409
+    assert undo.json()["message"] == "لا يمكن التراجع لأن المنتج استُخدم في عملية بيع."
+    assert _by_name(await _catalog(client, s.auth), "سحلب") is not None

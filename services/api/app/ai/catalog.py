@@ -29,7 +29,12 @@ def money(halalas: int) -> str:
     return f"{halalas // 100}.{halalas % 100:02d} ر.س"
 
 
-def _key(name: str) -> str:
+def name_key(name: str) -> str:
+    """Comparison key for product/category names (owner rule 2026-11-20): diacritics and
+    tatweel removed, أ/إ/آ -> ا, ة -> ه, ى -> ي, and a leading «ال» dropped.
+    Matching: an exact key match wins (so «اللاتيه» -> «لاتيه», not «آيس لاتيه»); only when
+    there is no exact match is a single containing name accepted; a name that is truly
+    duplicated (two products with the same key) is refused, never guessed."""
     t = normalize(name)
     return t[2:] if t.startswith("ال") and len(t) > 4 else t
 
@@ -41,11 +46,11 @@ async def _find(db: AsyncSession, table: str, name: str) -> Any:
             text(f"select * from {table} where deleted_at is null")  # noqa: S608 (fixed names)
         )
     ).all()
-    want = _key(name)
-    exact = [r for r in rows if _key(r.name) == want]
+    want = name_key(name)
+    exact = [r for r in rows if name_key(r.name) == want]
     if len(exact) == 1:
         return exact[0]
-    near = [r for r in rows if want and (want in _key(r.name) or _key(r.name) in want)]
+    near = [r for r in rows if want and (want in name_key(r.name) or name_key(r.name) in want)]
     return near[0] if len(near) == 1 else None
 
 
@@ -136,8 +141,18 @@ async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str
     return undo
 
 
-async def undo_plan(ctx: TenantContext, undo: dict[str, Any]) -> bool:
-    """Reverse an applied plan. False if something changed meanwhile (nothing is undone)."""
+async def undo_plan(ctx: TenantContext, undo: dict[str, Any]) -> None:
+    """Reverse an applied plan, or raise CatalogRefusalError and undo nothing:
+    «sold» if a created product was already sold, «stale» if a price changed meanwhile."""
+    for pid in undo["created"]:
+        used = (
+            await ctx.db.execute(
+                text("select 1 from order_items where product_id=:id limit 1"),
+                {"id": uuid.UUID(pid)},
+            )
+        ).first()
+        if used:
+            raise CatalogRefusalError("sold")
     for step in undo["prices"]:
         current = (
             await ctx.db.execute(
@@ -145,7 +160,7 @@ async def undo_plan(ctx: TenantContext, undo: dict[str, Any]) -> bool:
             )
         ).first()
         if current is None or current.price != step["new"]:
-            return False
+            raise CatalogRefusalError("stale")
     for step in undo["prices"]:
         await ctx.db.execute(
             text("update products set price=:old, updated_at=now() where id=:id"),
@@ -161,4 +176,3 @@ async def undo_plan(ctx: TenantContext, undo: dict[str, Any]) -> bool:
         )
     await audit.record(ctx.db, tenant_id=ctx.principal.tenant_id, actor=ctx.principal.user_id,
                        action="ai.undone", entity="catalog", after=undo)  # fmt: skip
-    return True
