@@ -7,6 +7,9 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
+from app.ai.provider import LLMProvider, get_provider
+from app.ai.router import router as ai_router
+from app.ai.store import MemoryAiStore, RedisAiStore
 from app.auth.router import router as auth_router
 from app.auth.sms import DevInboxSms, DisabledSms, LogSms, SmsSender
 from app.config_engine.router import router as config_router
@@ -45,6 +48,7 @@ def create_app(
     engine: AsyncEngine | None = None,
     sms: SmsSender | None = None,
     limiter: RateLimiter | None = None,
+    ai_provider: LLMProvider | None = None,
 ) -> FastAPI:
     """Build the app. Tests inject their own engine/SMS/limiter; production builds them
     from environment settings at startup."""
@@ -59,6 +63,8 @@ def create_app(
         app.state.engine = db
         app.state.sessionmaker = async_sessionmaker(db, expire_on_commit=False)
         app.state.redis = redis
+        app.state.ai_provider = ai_provider if ai_provider is not None else get_provider()
+        app.state.ai_store = RedisAiStore(redis) if redis is not None else MemoryAiStore()
         if sms is not None:
             app.state.sms = sms
         elif conf.env == "prod":
@@ -89,6 +95,7 @@ def create_app(
     app.include_router(config_router)
     app.include_router(pos_router)
     app.include_router(zatca_router)
+    app.include_router(ai_router)
     return app
 
 

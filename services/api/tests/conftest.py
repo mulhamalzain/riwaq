@@ -12,6 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from testcontainers.postgres import PostgresContainer
 
+from app.ai.provider import FakeProvider
 from app.core.config import Settings
 from app.core.ratelimit import MemoryRateLimiter
 from app.db.bootstrap import bootstrap_database
@@ -72,7 +73,13 @@ async def client(app_engine: AsyncEngine, sms: FakeSms) -> AsyncIterator[AsyncCl
     settings = Settings(
         jwt_secret="test-secret-" + "x" * 32, env="test", master_key="test-master-key"
     )  # noqa: S106
-    app = create_app(settings=settings, engine=app_engine, sms=sms, limiter=MemoryRateLimiter())
+    app = create_app(
+        settings=settings,
+        engine=app_engine,
+        sms=sms,
+        limiter=MemoryRateLimiter(),
+        ai_provider=FakeProvider(),  # CI never calls a real model
+    )
     # ASGITransport does not run lifespan events, so run them explicitly.
     async with app.router.lifespan_context(app):
         transport = ASGITransport(app=app)
