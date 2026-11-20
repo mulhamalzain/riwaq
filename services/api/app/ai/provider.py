@@ -7,6 +7,7 @@ Two model roles: `intent` (small, cheap classifier) and `ops` (stronger, emits o
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Any, Literal, Protocol
 
@@ -35,7 +36,7 @@ class ProviderUnavailableError(ProviderError):
 class ProviderSettings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore")
 
-    ai_provider: Literal["ollama", "groq", "none"] = "ollama"
+    ai_provider: Literal["ollama", "groq", "fake", "none"] = "ollama"
     ollama_base_url: str = "http://localhost:11434/v1"
     ollama_model: str = "qwen3.5:4b"
     groq_api_key: str = ""
@@ -59,6 +60,8 @@ def get_provider(settings: ProviderSettings | None = None) -> LLMProvider | None
     """Ollama (local, default). Groq only when AI_PROVIDER=groq and its key is set.
     None means the assistant shows «المساعد غير مفعّل حاليًا.»."""
     s = settings or ProviderSettings()
+    if s.ai_provider == "fake":  # e2e stack only; never in production
+        return None if os.environ.get("ENV") == "prod" else FakeProvider()
     if s.ai_provider == "ollama":
         return OllamaProvider(
             base_url=s.ollama_base_url, model=s.ollama_model, timeout=s.ai_timeout_seconds

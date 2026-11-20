@@ -4,6 +4,7 @@ import { Button } from '@riwaq/ui';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useNavigate } from 'react-router';
+import { AssistantLauncher } from '../assistant/AssistantPanel';
 import { useSession } from '../lib/session';
 import { logout } from '../lib/tenant';
 import { useConfig } from './data';
@@ -20,6 +21,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const canSell = useSession((st) => st.me?.permissions.includes('pos.sell') ?? false);
   const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
+  const canAsk = useSession((st) => st.me?.permissions.includes('ai.use') ?? false);
   const views = new Map((config.data?.config.views ?? []).map((v) => [v.key, v]));
   const items = (config.data?.config.navigation ?? []).filter((n) => !n.hidden && views.get(n.view) && !views.get(n.view)?.hidden);
 
@@ -36,9 +38,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <header className="flex items-center justify-between gap-4 border-b border-border bg-surface px-4 py-3">
         <p className="font-display text-xl text-primary">{BRAND.nameAr}</p>
-        <Button variant="ghost" loading={busy} onClick={signOut} icon={<SignOut aria-hidden className="size-5 rtl:-scale-x-100" />}>
-          {t('auth.logout')}
-        </Button>
+        <div className="flex items-center gap-2">
+          {canAsk ? <AssistantLauncher /> : null}
+          <Button variant="ghost" loading={busy} onClick={signOut} icon={<SignOut aria-hidden className="size-5 rtl:-scale-x-100" />}>
+            {t('auth.logout')}
+          </Button>
+        </div>
       </header>
       <div className="flex flex-col md:flex-row">
         <nav aria-label={t('renderer.navLabel')} className="border-b border-border bg-surface md:min-h-[calc(100dvh-4rem)] md:w-60 md:border-b-0 md:border-e">

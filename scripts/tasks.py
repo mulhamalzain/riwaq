@@ -6,6 +6,7 @@ Each task stops at the first failing step and exits non-zero.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -123,8 +124,26 @@ def test_web() -> None:
     run([*pnpm(), "-r", "--filter", "!@riwaq/e2e", "test"])
 
 
+def _api_with_provider(provider: str | None) -> None:
+    """Recreate only the api container with AI_PROVIDER set for e2e (fake) or default."""
+    env = dict(os.environ)
+    if provider:
+        env["AI_PROVIDER_COMPOSE"] = provider
+    else:
+        env.pop("AI_PROVIDER_COMPOSE", None)
+    cmd = ["docker", "compose", "--env-file", ".env", "-f", "infra/docker-compose.yml",
+           "up", "-d", "--no-deps", "api"]  # fmt: skip
+    print("$ AI_PROVIDER_COMPOSE=" + (provider or "") + " " + " ".join(cmd), flush=True)
+    subprocess.run(cmd, cwd=ROOT, env=env, check=True)  # noqa: S603 - fixed argv
+
+
 def test_e2e() -> None:
-    run([*pnpm(), "--filter", "@riwaq/e2e", "exec", "playwright", "test"])
+    # The assistant must never call a real model in e2e (PRD 10.5): fake provider for the run.
+    _api_with_provider("fake")
+    try:
+        run([*pnpm(), "--filter", "@riwaq/e2e", "exec", "playwright", "test"])
+    finally:
+        _api_with_provider(None)
 
 
 def build() -> None:

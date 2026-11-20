@@ -22,7 +22,7 @@ from app.config_engine.models import TenantConfig
 from app.config_engine.router import _checked, _publish, _state
 from app.core.deps import TenantContext, can, require
 from app.core.errors import AppError
-from app.core.messages import AI_PREVIEW, AI_REFUSALS, AI_STATUS
+from app.core.messages import AI_PREVIEW, AI_REFUSALS, AI_STATUS, MODULE_LABELS
 from app.reports.answers import answer
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
@@ -51,6 +51,43 @@ def _store(request: Request) -> AiStore:
 
 def _key(kind: str, ctx: TenantContext, ident: str) -> str:
     return f"ai:{kind}:{ctx.principal.tenant_id}:{ident}"
+
+
+def _visible_fields(cfg: dict[str, Any], key: str) -> list[str]:
+    for e in cfg["entities"]:
+        if e["key"] == key and not e.get("deleted_at"):
+            return [
+                f["label"] for f in e["fields"] if not f.get("deleted_at") and not f.get("hidden")
+            ]
+    return []
+
+
+def _menu(cfg: dict[str, Any]) -> list[str]:
+    views = {v["key"]: v["label"] for v in cfg["views"] if not v.get("deleted_at")}
+    return [
+        views[n["view"]] for n in cfg["navigation"] if not n.get("hidden") and n["view"] in views
+    ]
+
+
+def compare(before: dict[str, Any], raw_ops: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """«قبل/بعد» for the preview card: visible fields of each touched entity, the menu, and
+    the enabled modules — computed by the server from the same operations."""
+    after = apply_ops(before, parse_ops(raw_ops))
+    out: list[dict[str, Any]] = []
+    entities = [op["entity"] for op in raw_ops if "entity" in op and op["op"] != "add_view"]
+    for key in dict.fromkeys(entities):
+        label = next((e["label"] for e in before["entities"] if e["key"] == key), key)
+        out.append({"title": label, "before": _visible_fields(before, key),
+                    "after": _visible_fields(after, key)})  # fmt: skip
+    if any(op["op"] in ("reorder", "remove_view", "add_view", "update_view", "update_nav",
+                        "add_entity") for op in raw_ops):  # fmt: skip
+        out.append({"title": AI_STATUS["menu_title"], "before": _menu(before),
+                    "after": _menu(after)})  # fmt: skip
+    if any(op["op"] == "toggle_module" for op in raw_ops):
+        out.append({"title": AI_STATUS["modules_title"],
+                    "before": [MODULE_LABELS[m] for m in before["modules"]],
+                    "after": [MODULE_LABELS[m] for m in after["modules"]]})  # fmt: skip
+    return out
 
 
 EDIT_KINDS = {"preview", "catalog", "unavailable"}
@@ -135,6 +172,7 @@ async def propose_route(body: ProposeIn, ctx: AiUser, request: Request) -> dict[
             "proposal_id": proposal_id,
         }
     if result["kind"] == "preview":
+        result["compare"] = compare(state.published, result["ops"])
         proposal_id = secrets.token_urlsafe(16)
         saved = json.dumps({"ops": result["ops"], "version": state.published_version})
         await _store(request).put(_key("p", ctx, proposal_id), saved, PROPOSAL_SECONDS)

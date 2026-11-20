@@ -110,3 +110,15 @@ async def test_text_length_is_bounded(client: AsyncClient) -> None:
     s = await signup_tenant(client, name="مقهى الطول", business_type="cafe")
     res = await _propose(client, s.auth, "أ" * 1001)
     assert res.status_code == 422
+
+
+async def test_preview_has_before_and_after(client: AsyncClient) -> None:
+    s = await signup_tenant(client, name="مقهى المقارنة", business_type="cafe")
+    body = (await _propose(client, s.auth)).json()  # hide «الباركود» from products
+    compare = body["compare"]
+    assert compare[0]["title"] == "منتج"
+    assert "الباركود" in compare[0]["before"]
+    assert "الباركود" not in compare[0]["after"]
+    modules = (await _propose(client, s.auth, "فعّل وحدة المواعيد")).json()["compare"]
+    assert modules[0]["title"] == "الوحدات المفعّلة"
+    assert "المواعيد" not in modules[0]["before"] and "المواعيد" in modules[0]["after"]

@@ -127,6 +127,8 @@ AI_STATUS: Final[dict[str, str]] = {
     "unavailable": "هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.",
     "quota": "انتهت تعديلات المساعد لهذا اليوم. تستطيع التعديل يدويًا من المصمّم في أي وقت.",
     "remaining": "المتبقي اليوم: {n} من {limit}",
+    "modules_title": "الوحدات المفعّلة",
+    "menu_title": "القائمة الجانبية",
 }
 
 # Assistant preview card lines (PRD 10.2 step 4): server templates, not model text.

@@ -54,9 +54,9 @@ async function toError(res: Response): Promise<ApiError> {
 
 export async function api<T>(
   path: string,
-  options: { method?: string; body?: unknown; retry?: boolean } = {},
+  options: { method?: string; body?: unknown; retry?: boolean; signal?: AbortSignal } = {},
 ): Promise<T> {
-  const { method = 'GET', body, retry = true } = options;
+  const { method = 'GET', body, retry = true, signal } = options;
   const token = useSession.getState().accessToken;
   let res: Response;
   try {
@@ -69,8 +69,10 @@ export async function api<T>(
         ...CSRF,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
   } catch {
+    if (signal?.aborted) throw new ApiError(0, 'ABORTED', i18n.t('assistant.cancelled'));
     throw new ApiError(0, 'NETWORK', i18n.t('errors.network'));
   }
   if (res.status === 401 && retry && token && (await refreshSession())) {

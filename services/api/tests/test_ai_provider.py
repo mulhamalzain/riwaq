@@ -332,3 +332,10 @@ async def test_out_of_scope_and_roles() -> None:
 async def test_reports_and_help_are_routed_not_edited() -> None:
     assert (await propose(FakeProvider(), cafe(), "كم بعت أمس؟"))["kind"] == "reports"
     assert (await propose(FakeProvider(), cafe(), "كيف أضيف موظف؟"))["kind"] == "help"
+
+
+def test_fake_provider_for_e2e_is_refused_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "dev")
+    assert isinstance(get_provider(ProviderSettings(ai_provider="fake")), FakeProvider)
+    monkeypatch.setenv("ENV", "prod")
+    assert get_provider(ProviderSettings(ai_provider="fake")) is None

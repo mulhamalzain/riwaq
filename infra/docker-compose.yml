@@ -35,6 +35,8 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434/v1}
       # Development stack only: CPU-only Ollama, cold load measured 61.4 s (2026-11-20).
       AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS_DEV:-120}
+      # `python scripts/tasks.py test-e2e` switches this to fake for the run, then back.
+      AI_PROVIDER: ${AI_PROVIDER_COMPOSE:-ollama}
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       migrate: { condition: service_completed_successfully }
