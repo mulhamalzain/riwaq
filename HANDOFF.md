@@ -1,7 +1,7 @@
 # HANDOFF — تسليم مشروع «رِواق»
 
 > حالة التحقق: متحقق منه بالأوامر في 2026-11-20 (الجلسة الرابعة، الجزء الثاني): بعد تقييد ذاكرة Docker إلى 3GB، شُغّل audit/lint/API/web والتقييم الموجّه والمسار 15 ثلاث مرات.
-> آخر SHA للكود: `43312b1`.
+> آخر SHA للكود: `a8a8942` (M8.4 الجزء الأول).
 
 ---
 
@@ -41,7 +41,7 @@
 كلها شُغّلت على `3b45ded` (أو على الكود نفسه قبل التزام التسليم) في 2026-11-20:
 | الحزمة | الأمر | النتيجة |
 |---|---|---|
-| API | `python scripts/tasks.py test-api` | 196 ناجح، 0 فاشل (على `43312b1`) |
+| API | `python scripts/tasks.py test-api` | 203 ناجح، 0 فاشل (على `a8a8942`) |
 | واجهة (Vitest) | `python scripts/tasks.py test-web` | apps/web: 50 · packages/ui: 14 |
 | e2e المسار 15 iPhone SE بعد تقييد الذاكرة | `playwright test tests/pos.spec.ts --project=iphone-se -g "path 15"` × 3 | 3/3 ناجح (41.6، 31.8، 33.3 ث) |
 | e2e كامل (قبل تقييد الذاكرة، `3b45ded`) | `python scripts/tasks.py test-e2e` | 164 ناجح، 1 فاشل: iPhone SE المسار 15 (عنوان «فتح الصندوق» لم يظهر خلال 10 ث تحت ضغط الذاكرة). نفس الاختبار وحده: ناجح (38.6 ث). لا تغيير في الواجهة في هذه الجلسة؛ مرتبط بالبند M18.x. |
@@ -126,6 +126,8 @@ python scripts/tasks.py test-e2e  # Playwright على بناء الإنتاج (v
 - `9f690ae` HANDOFF.md: تصحيح بعد التحقق بالأوامر
 - `3e880b0` M0.11 + M7.8: PRD v1 in repo; config guard blocks storage flips and core entity changes
 **M8**
+- `a8a8942` M8.4 (part 1): assistant API — propose, apply once, undo within 15 s
+- `6812dad` HANDOFF.md
 - `43312b1` M8.2/M8.8: deterministic rules around the model; AI_TIMEOUT_SECONDS
 - `0503dcf` HANDOFF.md
 - `17559a2` M8.2: Ollama (local) as default assistant provider; one call per request
@@ -207,10 +209,9 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | httpx في حاوية الإنتاج | `ModuleNotFoundError` | كان ضمن اعتماديات التطوير فقط | نُقل إلى الاعتماديات + `test_runtime_deps.py` |
 
 ## 6) الخطوة التالية
-1. **M8.4 (قيد البدء):** مسارات API بصلاحية `ai.use`: `POST /api/v1/ai/propose` (يحفظ الاقتراح في Redis 10 دقائق ويُسقط `invalid_outputs`)، `POST /api/v1/ai/apply` (لقطة ← نشر بمصدر `ai` ← رمز «تراجع» صالح 15 ثانية)، `POST /api/v1/ai/undo`، وتنفيذ عمليات الكتالوج بعد التأكيد. ابدأ بالاختبار.
-2. القواعد الحتمية حول النموذج في `app/ai/assistant.py`: `FORBIDDEN_PHRASES`، `_plate_rule`، `HELP_ROUTES`. لا تمنع كلمات مفردة.
-3. التشغيل الكامل للتقييم الحقيقي مرة واحدة في نهاية M8 (≈ 90 دقيقة).
-4. ثم M8.5–M8.9، ثم M2.12 وM4.10 وM7.7، ثم M9.
+1. **M8.4 الجزء الثاني:** تنفيذ عمليات الكتالوج بعد التأكيد (`create_product`، `update_price`، `create_promotion`، `update_loyalty_rule`) — حاليًا `/propose` يعيدها بنوع `catalog` بلا `proposal_id`. تحتاج قرارًا: جدول للعروض وقواعد الولاء (غير موجودين بعد؛ الولاء M12). ابدأ بالاختبار.
+2. الجزء الأول منجز (`a8a8942`): `app/ai/router.py` (`/api/v1/ai/propose|apply|undo`، صلاحية `ai.use`)، `app/ai/store.py` (Redis أو ذاكرة). التطبيق مرفوض إن كانت في المصمّم تعديلات غير منشورة.
+3. ثم M8.5 أدوات التقارير، M8.6 الحصة، M8.7 الواجهة، M8.9 المسارات 10–12 و`claude-security`، والتشغيل الكامل للتقييم مرة واحدة في النهاية.
 
 **تحذيرات:**
 - لا تعدّل `types.ts` و`models.py` المولّدين يدويًا؛ عدّل المخطط ثم شغّل `python scripts/gen_config_types.py`.
@@ -232,7 +233,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ### `.agent/state.json`
 ```json
-{ "current_item": "M8.4", "cycle": 12, "last_full_suite": "2026-11-20 audit 0 / lint / api 196 / ui 14 / web 50 / e2e full 164+1 (earlier), path15 x3 pass / ollama a5 199/204+17/18, a6 25/25+1/1", "open_items": "see checklist" }
+{ "current_item": "M8.4 part 2 (catalog ops execution)", "cycle": 13, "last_full_suite": "2026-11-20 audit 0 / lint / api 203 / ui 14 / web 50 / path15 x3 / ollama a5 199/204+17/18, a6 25/25+1/1", "open_items": "see checklist" }
 ```
 
 ### `.agent/checklist.md`
@@ -357,7 +358,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M8.1 | allowlisted ops (16 names, strict models), apply to draft copy, guard (locked/invoices) with fixed PRD 10.4 texts, fixed-template Arabic preview | منجز بدليل (21 tests) — catalog ops parsed only, executed in M8.4 |
 | M8.2 | LLMProvider: Ollama default (native /api/chat, think=false, schema format, 60 s), Groq optional, fake for CI; unreachable->«غير مفعّل»، timeout/429->«مشغول»، invalid x2->«لم أفهم» | منجز بدليل (unit + live eval a5) |
 | M8.3 | intent classifier (config/catalog/reports/help/out_of_scope + forbidden_roles/invoices); PII stripping; tenant content wrapped as untrusted data | منجز بدليل (fake) |
-| M8.4 | API: propose -> preview card -> apply (snapshot, publish source=assistant, undo 15s); catalog ops execution | مفتوح |
+| M8.4 | API: propose -> apply (snapshot, publish source=ai, undo 15s) | جزئي — config ops منجز بدليل (a8a8942, 7 tests); catalog ops execution مفتوح |
 | M8.5 | read-only report tools (sales_summary, top_products, low_stock, compare_periods) + «المصدر: …» | مفتوح |
 | M8.6 | daily quota per plan, rate limit, cost per tenant | مفتوح |
 | M8.7 | UI: «اسأل رِواق» button, side/bottom panel, suggestions, «جارٍ تجهيز الاقتراح…», voice where available | مفتوح |
