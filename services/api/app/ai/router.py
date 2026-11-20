@@ -137,8 +137,9 @@ async def undo_route(body: UndoIn, ctx: AiUser, request: Request) -> dict[str, A
         try:
             await undo_plan(ctx, record["undo"])
         except CatalogRefusalError as exc:
-            code = "AI_PRODUCT_SOLD" if exc.message == "sold" else "AI_STALE"
-            raise AppError(code, status_code=409) from exc
+            if exc.message == "sold":
+                raise AppError("AI_PRODUCT_SOLD", status_code=409) from exc
+            raise AppError("AI_STALE", status_code=409) from exc
         return {"undone": True}
     state = await _state(ctx.db, lock=True)
     if int(state.published_version) != int(record["version"]):
