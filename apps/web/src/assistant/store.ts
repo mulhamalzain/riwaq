@@ -1,6 +1,13 @@
 import { create } from 'zustand';
 import i18n from '../i18n';
 import { ApiError, api } from '../lib/api';
+import { queryClient } from '../queryClient';
+
+/** Applied or undone changes must show on the real screens at once, not after the cache expires. */
+function refreshScreens(): void {
+  void queryClient.invalidateQueries({ queryKey: ['config'] });
+  void queryClient.invalidateQueries({ queryKey: ['catalog'] });
+}
 
 /** Server answers (PRD 10.2). Every text shown comes from the server's fixed templates. */
 export interface Compare {
@@ -105,6 +112,7 @@ export const useAssistant = create<AssistantState>((set, get) => ({
         answer: null,
         applied: { token: res.undo_token, message: res.message, expiresAt: Date.now() + res.undo_seconds * 1000 },
       });
+      refreshScreens();
     } catch (err) {
       set({ status: 'error', error: message(err) });
     }
@@ -115,6 +123,7 @@ export const useAssistant = create<AssistantState>((set, get) => ({
     try {
       await api('/ai/undo', { method: 'POST', body: { token: applied.token } });
       set({ applied: null, status: 'idle', error: null });
+      refreshScreens();
     } catch (err) {
       set({ applied: null, status: 'error', error: message(err) });
     }

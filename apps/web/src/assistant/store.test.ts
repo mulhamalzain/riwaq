@@ -50,3 +50,32 @@ describe('assistant store', () => {
     expect(useAssistant.getState().answer).toEqual({ kind: 'busy', message: 'المساعد مشغول حاليًا. حاول بعد دقيقة.' });
   });
 });
+
+describe('assistant store refreshes the screens', () => {
+  it('reloads the published config and the catalog after «تطبيق» and after «تراجع»', async () => {
+    const { queryClient } = await import('../queryClient');
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const body = String(url).endsWith('/ai/apply')
+          ? { message: 'تم التطبيق.', undo_token: 'u1', undo_seconds: 15 }
+          : {};
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
+      }),
+    );
+    useAssistant.setState({ answer: { kind: 'preview', proposal_id: 'p1' } as never });
+
+    await useAssistant.getState().apply();
+    expect(useAssistant.getState().applied?.token).toBe('u1');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['config'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['catalog'] });
+
+    invalidate.mockClear();
+    await useAssistant.getState().undo();
+    expect(useAssistant.getState().applied).toBeNull();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['config'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['catalog'] });
+    invalidate.mockRestore();
+  });
+});
