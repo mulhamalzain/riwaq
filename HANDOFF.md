@@ -1,7 +1,7 @@
 # HANDOFF — تسليم مشروع «رِواق»
 
 > حالة التحقق: متحقق منه بالأوامر في 2026-11-20 (الجلسة الرابعة، الجزء الثاني): بعد تقييد ذاكرة Docker إلى 3GB، شُغّل audit/lint/API/web والتقييم الموجّه والمسار 15 ثلاث مرات.
-> آخر SHA للكود: `a8a8942` (M8.4 الجزء الأول).
+> آخر SHA للكود: `0b89596` (M8.4 مكتمل).
 
 ---
 
@@ -41,7 +41,7 @@
 كلها شُغّلت على `3b45ded` (أو على الكود نفسه قبل التزام التسليم) في 2026-11-20:
 | الحزمة | الأمر | النتيجة |
 |---|---|---|
-| API | `python scripts/tasks.py test-api` | 203 ناجح، 0 فاشل (على `a8a8942`) |
+| API | `python scripts/tasks.py test-api` | 210 ناجح، 0 فاشل (على `0b89596`) |
 | واجهة (Vitest) | `python scripts/tasks.py test-web` | apps/web: 50 · packages/ui: 14 |
 | e2e المسار 15 iPhone SE بعد تقييد الذاكرة | `playwright test tests/pos.spec.ts --project=iphone-se -g "path 15"` × 3 | 3/3 ناجح (41.6، 31.8، 33.3 ث) |
 | e2e كامل (قبل تقييد الذاكرة، `3b45ded`) | `python scripts/tasks.py test-e2e` | 164 ناجح، 1 فاشل: iPhone SE المسار 15 (عنوان «فتح الصندوق» لم يظهر خلال 10 ث تحت ضغط الذاكرة). نفس الاختبار وحده: ناجح (38.6 ث). لا تغيير في الواجهة في هذه الجلسة؛ مرتبط بالبند M18.x. |
@@ -126,6 +126,7 @@ python scripts/tasks.py test-e2e  # Playwright على بناء الإنتاج (v
 - `9f690ae` HANDOFF.md: تصحيح بعد التحقق بالأوامر
 - `3e880b0` M0.11 + M7.8: PRD v1 in repo; config guard blocks storage flips and core entity changes
 **M8**
+- `0b89596` M8.4 (part 2): catalog via assistant — create_product, update_price; promotions/loyalty later
 - `a8a8942` M8.4 (part 1): assistant API — propose, apply once, undo within 15 s
 - `6812dad` HANDOFF.md
 - `43312b1` M8.2/M8.8: deterministic rules around the model; AI_TIMEOUT_SECONDS
@@ -209,9 +210,10 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | httpx في حاوية الإنتاج | `ModuleNotFoundError` | كان ضمن اعتماديات التطوير فقط | نُقل إلى الاعتماديات + `test_runtime_deps.py` |
 
 ## 6) الخطوة التالية
-1. **M8.4 الجزء الثاني:** تنفيذ عمليات الكتالوج بعد التأكيد (`create_product`، `update_price`، `create_promotion`، `update_loyalty_rule`) — حاليًا `/propose` يعيدها بنوع `catalog` بلا `proposal_id`. تحتاج قرارًا: جدول للعروض وقواعد الولاء (غير موجودين بعد؛ الولاء M12). ابدأ بالاختبار.
-2. الجزء الأول منجز (`a8a8942`): `app/ai/router.py` (`/api/v1/ai/propose|apply|undo`، صلاحية `ai.use`)، `app/ai/store.py` (Redis أو ذاكرة). التطبيق مرفوض إن كانت في المصمّم تعديلات غير منشورة.
-3. ثم M8.5 أدوات التقارير، M8.6 الحصة، M8.7 الواجهة، M8.9 المسارات 10–12 و`claude-security`، والتشغيل الكامل للتقييم مرة واحدة في النهاية.
+1. **M8.5 أدوات التقارير للقراءة فقط** (`sales_summary`، `top_products`، `low_stock`، `compare_periods`) مع «المصدر: تقرير المبيعات {الفترة}»؛ الأرقام من الخادم فقط. ابدأ بالاختبار.
+2. M8.4 منجز (`a8a8942`، `0b89596`): `/api/v1/ai/propose|apply|undo` للإعدادات وللمنتجات والأسعار (`app/ai/catalog.py`). **العروض وقواعد الولاء** يتعرف عليها المساعد ويرد «هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.» بلا تطبيق — بندان مفتوحان M12.a وM12.b.
+3. ثم M8.6 الحصة، M8.7 الواجهة، M8.9 المسارات 10–12 و`claude-security`.
+4. **نهاية M8 (طلب المالك):** التشغيل الكامل للتقييم الحقيقي مرة واحدة + e2e الكامل بعد تقييد الذاكرة، والأرقام الحقيقية. آخر تقييم حقيقي كان قبل إضافة تعليمات الكتالوج (الإصدار ai-2026-11-20.4)، فيجب إعادته.
 
 **تحذيرات:**
 - لا تعدّل `types.ts` و`models.py` المولّدين يدويًا؛ عدّل المخطط ثم شغّل `python scripts/gen_config_types.py`.
@@ -233,7 +235,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ### `.agent/state.json`
 ```json
-{ "current_item": "M8.4 part 2 (catalog ops execution)", "cycle": 13, "last_full_suite": "2026-11-20 audit 0 / lint / api 203 / ui 14 / web 50 / path15 x3 / ollama a5 199/204+17/18, a6 25/25+1/1", "open_items": "see checklist" }
+{ "current_item": "M8.5 (report tools)", "cycle": 14, "last_full_suite": "2026-11-20 audit 0 / lint / api 210 / ui 14 / web 50 / path15 x3 / ollama a5 199/204+17/18, a6 25/25+1/1 (before catalog prompt v4)", "open_items": "see checklist" }
 ```
 
 ### `.agent/checklist.md`
@@ -358,7 +360,9 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M8.1 | allowlisted ops (16 names, strict models), apply to draft copy, guard (locked/invoices) with fixed PRD 10.4 texts, fixed-template Arabic preview | منجز بدليل (21 tests) — catalog ops parsed only, executed in M8.4 |
 | M8.2 | LLMProvider: Ollama default (native /api/chat, think=false, schema format, 60 s), Groq optional, fake for CI; unreachable->«غير مفعّل»، timeout/429->«مشغول»، invalid x2->«لم أفهم» | منجز بدليل (unit + live eval a5) |
 | M8.3 | intent classifier (config/catalog/reports/help/out_of_scope + forbidden_roles/invoices); PII stripping; tenant content wrapped as untrusted data | منجز بدليل (fake) |
-| M8.4 | API: propose -> apply (snapshot, publish source=ai, undo 15s) | جزئي — config ops منجز بدليل (a8a8942, 7 tests); catalog ops execution مفتوح |
+| M8.4 | API: propose -> apply -> undo 15s; config ops + create_product/update_price | منجز بدليل (a8a8942, 0b89596; 14 API tests) |
+| M12.a | assistant create_promotion (needs promotions module) — currently answered «هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.» | مفتوح — M12 |
+| M12.b | assistant update_loyalty_rule (needs loyalty module) — same fixed answer | مفتوح — M12 |
 | M8.5 | read-only report tools (sales_summary, top_products, low_stock, compare_periods) + «المصدر: …» | مفتوح |
 | M8.6 | daily quota per plan, rate limit, cost per tenant | مفتوح |
 | M8.7 | UI: «اسأل رِواق» button, side/bottom panel, suggestions, «جارٍ تجهيز الاقتراح…», voice where available | مفتوح |
@@ -442,6 +446,8 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 63. Help topics fixed list; button only to existing routes (/designer, /pos, /pos/close). staff/printer/branches/credit_note have no screen yet -> no button.
 64. Owner: c174 = help -> /designer; c183 = update_loyalty_rule (catalog op, returned not applied). Eval expectations updated by owner decision, recorded in build_cases.py.
 65. AI_TIMEOUT_SECONDS default 60; dev Compose 120 (measured cold 61.4 s from container).
+66. Owner 2026-11-20: catalog via assistant = products and prices only; promotions/loyalty recognised -> fixed «ستتوفر بعد تفعيل وحدة العروض والولاء», tracked as M12.a/M12.b.
+67. Product names resolved exactly, else one containing match; duplicates/ambiguity refused (no guessing). Assistant catalog apply needs ai.use only (same as config apply, PRD 10.1).
 
 ### آخر دليل لكل مرحلة (من سجل الالتزامات)
 آخر الأدلة مسجّلة في رسائل الالتزام لكل مرحلة (قسم «Verified» في كل رسالة). `.agent/evidence.md` لم يُحدَّث لـ M1–M7 (الأدلة في رسائل الالتزام فقط)؛ أدلة M0.11 وM7.8 وM8.1 مسجّلة فيه منذ هذه الجلسة.
