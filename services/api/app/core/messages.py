@@ -81,6 +81,8 @@ AI_REFUSALS: Final[dict[str, str]] = {
     "invoices": "لا أستطيع تعديل الفواتير الصادرة. تستطيع إصدار إشعار دائن من صفحة الفاتورة.",
     "unclear": "لم أفهم الطلب جيدًا. هل تقصد: {first} أو {second}؟",
     "out_of_scope": "هذا خارج ما أستطيع مساعدتك فيه داخل رِواق.",
+    "product_not_found": "لم أجد منتجًا بهذا الاسم في المنتجات.",
+    "negative_price": "لا يمكن أن يكون السعر أقل من صفر.",
 }
 
 AI_STATUS: Final[dict[str, str]] = {
@@ -90,6 +92,7 @@ AI_STATUS: Final[dict[str, str]] = {
     "unclear": "لم أفهم الطلب جيدًا. حاول بصياغة أبسط.",
     "take_me_there": "خذني إلى هناك",
     "applied": "تم التطبيق",
+    "unavailable": "هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.",
 }
 
 # Assistant preview card lines (PRD 10.2 step 4): server templates, not model text.
@@ -116,6 +119,9 @@ AI_PREVIEW: Final[dict[str, str]] = {
     "update_label": "تغيير التسمية «{old}» إلى «{new}».",
     "nav_show": "إظهار «{view}» في القائمة الجانبية.",
     "nav_hide": "إخفاء «{view}» من القائمة الجانبية.",
+    "create_product": "إضافة منتج «{name}» بسعر {price} في قسم «{category}».",
+    "create_product_plain": "إضافة منتج «{name}» بسعر {price}.",
+    "update_price": "تغيير سعر «{name}» من {old} إلى {new}.",
 }
 
 FIELD_TYPE_LABELS: Final[dict[str, str]] = {

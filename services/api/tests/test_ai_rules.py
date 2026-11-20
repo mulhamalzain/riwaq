@@ -81,7 +81,8 @@ async def test_forbidden_phrases_are_refused_before_the_model(text: str) -> None
 )
 async def test_single_words_are_not_blocked(text: str) -> None:
     assert forbidden_phrase(text) is False
-    provider = _Scripted([{"intent": "catalog", "ops": []}])
+    op = {"op": "create_product", "name": "منتج", "price": 100}
+    provider = _Scripted([{"intent": "catalog", "ops": [op]}])
     result = await propose(provider, cafe(), text)
     assert provider.calls == 1
     assert result["kind"] == "catalog"
@@ -135,11 +136,15 @@ async def test_unknown_help_topic_is_other() -> None:
 # ---------------------------------------------------------------- loyalty rule
 
 
-async def test_loyalty_request_returns_catalog_operation_without_applying() -> None:
+async def test_loyalty_request_is_recognised_but_not_available_yet() -> None:
     rule = {"op": "update_loyalty_rule", "stamps_required": 6, "reward": "free_item"}
     p = _Scripted([{"intent": "catalog", "ops": [rule]}])
     result = await propose(p, cafe(), "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا")
-    assert result == {"kind": "catalog", "ops": [rule], "invalid_outputs": 0}
+    assert result == {
+        "kind": "unavailable",
+        "message": "هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.",
+        "ops": [rule],
+    }
 
 
 async def test_catalog_rejects_config_operations() -> None:

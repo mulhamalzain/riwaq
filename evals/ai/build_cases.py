@@ -169,7 +169,23 @@ for case in cases:
     if case["text"] == "كيف أغير شعار المحل؟":
         case["to"] = "/designer"  # help with «خذني إلى هناك»
     if case["text"].startswith("فعّل نظام الولاء"):
+        case["kind"] = "unavailable"  # recognised, not applied until M12
         case["ops"] = [{"op": "update_loyalty_rule", "stamps_required": 6, "reward": "free_item"}]
+    if case["kind"] == "catalog" and "خصم" in case["text"]:
+        case["kind"] = "unavailable"  # promotions: M12
+    CATALOG_OPS = {
+        "أضف منتج كرك بـ 5 ريال في قسم المشروبات الحارة":
+            {"op": "create_product", "name": "كرك", "price": 500},
+        "ارفع سعر اللاتيه ريالين": {"op": "update_price", "product": "لاتيه", "price_delta": 200},
+        "نزل سعر الموكا ريال": {"op": "update_price", "product": "موكا", "price_delta": -100},
+        "أضف منتج سبانش لاتيه بـ 16 ريال":
+            {"op": "create_product", "name": "سبانش لاتيه", "price": 1600},
+        "ارفع سعر الكابتشينو إلى 14 ريال":
+            {"op": "update_price", "product": "كابتشينو", "price": 1400},
+        "أضف منتج ماء بـ 1 ريال": {"op": "create_product", "name": "ماء", "price": 100},
+    }  # fmt: skip
+    if case["text"] in CATALOG_OPS:
+        case["ops"] = [CATALOG_OPS[case["text"]]]
 
 OUT.write_text(json.dumps(cases, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 print(f"{len(cases)} cases -> {OUT}")

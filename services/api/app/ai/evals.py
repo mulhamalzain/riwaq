@@ -18,8 +18,9 @@ from app.config_engine.templates import template_config
 EVALS = Path(__file__).resolve().parents[4] / "evals" / "ai"
 COMPARE = (
     "op", "entity", "field", "view", "type", "module", "enabled", "required", "target",
-    "stamps_required", "reward",
+    "stamps_required", "reward", "price", "price_delta",
 )  # fmt: skip
+NAMES = ("label", "name", "product")  # compared after normalisation, without a leading «ال»
 
 
 def _canon(op: dict[str, Any]) -> dict[str, Any]:
@@ -30,6 +31,11 @@ def _canon(op: dict[str, Any]) -> dict[str, Any]:
     return op
 
 
+def _bare(text: str) -> str:
+    t = normalize(text)
+    return t[2:] if t.startswith("ال") and len(t) > 4 else t
+
+
 def ops_match(expected: list[dict[str, Any]], got: list[dict[str, Any]]) -> bool:
     got = [_canon(o) for o in got]
     if len(got) != len(expected):
@@ -38,8 +44,9 @@ def ops_match(expected: list[dict[str, Any]], got: list[dict[str, Any]]) -> bool
         for key in COMPARE:
             if key in want and want[key] != have.get(key):
                 return False
-        if "label" in want and normalize(want["label"]) != normalize(str(have.get("label", ""))):
-            return False
+        for key in NAMES:
+            if key in want and _bare(want[key]) != _bare(str(have.get(key, ""))):
+                return False
         if "keys" in want and have.get("keys", [])[: len(want["keys"])] != want["keys"]:
             return False
     return True

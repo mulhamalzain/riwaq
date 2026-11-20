@@ -14,13 +14,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from app.ai.assistant import propose
+from app.ai.catalog import CatalogRefusalError, apply_plan, resolve, undo_plan
 from app.ai.ops import AssistantRefusalError, OpsInvalidError, apply_ops, parse_ops
 from app.ai.store import AiStore
 from app.config_engine.models import TenantConfig
 from app.config_engine.router import _checked, _publish, _state
 from app.core.deps import TenantContext, require
 from app.core.errors import AppError
-from app.core.messages import AI_STATUS
+from app.core.messages import AI_PREVIEW, AI_STATUS
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
 AiUser = Annotated[TenantContext, Depends(require("ai.use"))]
@@ -55,6 +56,23 @@ async def propose_route(body: ProposeIn, ctx: AiUser, request: Request) -> dict[
     state = await _state(ctx.db)
     result = await propose(request.app.state.ai_provider, state.published, body.text)
     result.pop("invalid_outputs", None)
+    if result["kind"] == "unavailable":
+        result.pop("ops", None)  # recognised only; nothing to apply (M12)
+    if result["kind"] == "catalog":
+        try:
+            plan, lines = await resolve(ctx.db, result["ops"])
+        except CatalogRefusalError as exc:
+            return {"kind": "refusal", "message": exc.message}
+        proposal_id = secrets.token_urlsafe(16)
+        saved = json.dumps({"kind": "catalog", "plan": plan})
+        await _store(request).put(_key("p", ctx, proposal_id), saved, PROPOSAL_SECONDS)
+        return {
+            "kind": "catalog",
+            "title": AI_PREVIEW["title"],
+            "lines": lines,
+            "ops": result["ops"],
+            "proposal_id": proposal_id,
+        }
     if result["kind"] == "preview":
         proposal_id = secrets.token_urlsafe(16)
         saved = json.dumps({"ops": result["ops"], "version": state.published_version})
@@ -69,6 +87,12 @@ async def apply_route(body: ApplyIn, ctx: AiUser, request: Request) -> dict[str,
     if raw is None:
         raise AppError("NOT_FOUND", status_code=404)
     saved = json.loads(raw)
+    if saved.get("kind") == "catalog":
+        try:
+            undo = await apply_plan(ctx, saved["plan"])
+        except CatalogRefusalError as exc:
+            raise AppError("AI_STALE", status_code=409) from exc
+        return await _undo_token(request, ctx, {"kind": "catalog", "undo": undo})
     state = await _state(ctx.db, lock=True)
     if state.draft != state.published:
         raise AppError("DRAFT_PENDING", status_code=409)
@@ -81,19 +105,24 @@ async def apply_route(body: ApplyIn, ctx: AiUser, request: Request) -> dict[str,
     version = await _publish(
         ctx, candidate.model_dump(mode="json", exclude_none=True), "ai", reset_draft=True
     )
+    record = {"kind": "config", "version": version, "previous": int(state.published_version)}
+    return await _undo_token(request, ctx, record)
+
+
+async def _undo_token(
+    request: Request, ctx: TenantContext, record: dict[str, Any]
+) -> dict[str, Any]:
     token = secrets.token_urlsafe(16)
-    record = {
-        "version": version,
-        "previous": int(state.published_version),
-        "expires": time.time() + UNDO_SECONDS,
-    }
+    record = {**record, "expires": time.time() + UNDO_SECONDS}
     await _store(request).put(_key("u", ctx, token), json.dumps(record), UNDO_SECONDS + 60)
-    return {
+    out: dict[str, Any] = {
         "message": AI_STATUS["applied"],
-        "version": version,
         "undo_token": token,
         "undo_seconds": UNDO_SECONDS,
     }
+    if "version" in record:
+        out["version"] = record["version"]
+    return out
 
 
 @router.post("/undo")
@@ -104,6 +133,10 @@ async def undo_route(body: UndoIn, ctx: AiUser, request: Request) -> dict[str, A
     record = json.loads(raw)
     if time.time() > float(record["expires"]):
         raise AppError("UNDO_EXPIRED", status_code=410)
+    if record.get("kind") == "catalog":
+        if not await undo_plan(ctx, record["undo"]):
+            raise AppError("AI_STALE", status_code=409)
+        return {"undone": True}
     state = await _state(ctx.db, lock=True)
     if int(state.published_version) != int(record["version"]):
         raise AppError("AI_STALE", status_code=409)

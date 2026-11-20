@@ -182,6 +182,7 @@ ConfigOp = (
 CatalogOp = CreateProduct | UpdatePrice | CreatePromotion | UpdateLoyaltyRule
 Op = Annotated[ConfigOp | CatalogOp, Field(discriminator="op")]
 CATALOG_OPS = (CreateProduct, UpdatePrice, CreatePromotion, UpdateLoyaltyRule)
+LATER_OPS = (CreatePromotion, UpdateLoyaltyRule)  # recognised; available with M12
 _OPS = TypeAdapter(Annotated[list[Op], Field(min_length=1, max_length=MAX_OPS)])
 
 

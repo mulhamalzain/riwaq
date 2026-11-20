@@ -30,7 +30,13 @@ INTENT is exactly one of:
 For help, also return "topic": one of staff, printer, receipt, shift, refund, branding
 (logo, colours, receipt look), credit_note, branches, designer (fields and screens), other.
 
-Loyalty rule (INTENT catalog), "every N items the next one is free" ->
+Catalog operations (INTENT catalog; prices are integers in halalas = riyals x 100):
+- new product: {{"op":"create_product","name":ARABIC,"price":HALALAS,"category":ARABIC?}}
+- price change: {{"op":"update_price","product":ARABIC_NAME,"price":HALALAS}} (new price) or
+  {{"op":"update_price","product":ARABIC_NAME,"price_delta":HALALAS}} (raise +, lower -)
+  ريال = 100, ريالين = 200, نص ريال = 50
+- discount / offer: {{"op":"create_promotion","label":ARABIC,"percent":N}} or "amount":HALALAS
+- loyalty, "every N items the next one is free":
   {{"op":"update_loyalty_rule","stamps_required":N,"reward":"free_item"}}
 
 OPERATION (config_edit only), exactly one of these shapes:
@@ -84,7 +90,14 @@ Examples (keys are illustrative; always use the real keys from <tenant_data>):
 <request>رتّب القائمة: الموردين أول شيء</request>
   -> {{"intent":"config_edit","ops":[{{"op":"reorder","target":"navigation","keys":["suppliers"]}}]}}
 <request>كم طلب جانا اليوم؟</request> -> {{"intent":"reports","ops":[]}}
-<request>نزل سعر الشاي نص ريال</request> -> {{"intent":"catalog","ops":[]}}
+<request>نزل سعر الشاي نص ريال</request>
+  -> {{"intent":"catalog","ops":[{{"op":"update_price","product":"الشاي","price_delta":-50}}]}}
+<request>أضف منتج قهوة تركية بـ 9 ريال في قسم القهوة</request>
+  -> {{"intent":"catalog","ops":[{{"op":"create_product","name":"قهوة تركية","price":900,"category":"القهوة"}}]}}
+<request>خلّ سعر الشاي الأخضر 7 ريال</request>
+  -> {{"intent":"catalog","ops":[{{"op":"update_price","product":"الشاي الأخضر","price":700}}]}}
+<request>خصم 20٪ على السندويشات</request>
+  -> {{"intent":"catalog","ops":[{{"op":"create_promotion","label":"خصم السندويشات","percent":20}}]}}
 <request>كيف أضيف طابعة؟</request> -> {{"intent":"help","topic":"printer","ops":[]}}
 <request>كيف أغير ألوان الإيصال؟</request> -> {{"intent":"help","topic":"branding","ops":[]}}
 <request>كيف أضيف حقل جديد؟</request> -> {{"intent":"help","topic":"designer","ops":[]}}

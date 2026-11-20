@@ -10,6 +10,7 @@ from typing import Any
 
 from app.ai.ops import (
     CATALOG_OPS,
+    LATER_OPS,
     AssistantRefusalError,
     OpsInvalidError,
     apply_ops,
@@ -152,9 +153,11 @@ async def _plan(
                 topic = str(raw.get("topic", "other"))
                 return intent, [], [], topic if topic in HELP_TOPICS else "other"
             if intent == "catalog":
-                ops = parse_ops(_clean_ops(raw.get("ops") or [])) if raw.get("ops") else []
+                ops = parse_ops(_clean_ops(raw.get("ops")))  # at least one operation
                 if any(not isinstance(op, CATALOG_OPS) for op in ops):
                     raise OpsInvalidError("config op in catalog")
+                if any(isinstance(op, LATER_OPS) for op in ops):
+                    return "unavailable", ops, [], ""  # promotions/loyalty: M12
                 return intent, ops, [], ""
             if intent != "config_edit":
                 return intent, [], [], ""  # any ops sent with another intent are ignored
@@ -203,7 +206,10 @@ async def propose(
         if topic in HELP_ROUTES:
             out["action"] = {"label": AI_STATUS["take_me_there"], "to": HELP_ROUTES[topic]}
         return out
-    if intent == "catalog":  # executed after confirmation in M8.4
+    if intent == "unavailable":  # recognised, never applied (owner decision, M12)
+        dumped = [op.model_dump(exclude_none=True) for op in ops]
+        return {"kind": "unavailable", "message": AI_STATUS["unavailable"], "ops": dumped}
+    if intent == "catalog":  # names/prices resolved and applied by the router
         dumped = [op.model_dump(exclude_none=True) for op in ops]
         return {"kind": "catalog", "ops": dumped, "invalid_outputs": invalid[0]}
     if intent != "config_edit":

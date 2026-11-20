@@ -2021,37 +2021,65 @@
  {
   "id": "c177",
   "text": "أضف منتج كرك بـ 5 ريال في قسم المشروبات الحارة",
-  "kind": "catalog"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "create_product",
+    "name": "كرك",
+    "price": 500
+   }
+  ]
  },
  {
   "id": "c178",
   "text": "ارفع سعر اللاتيه ريالين",
-  "kind": "catalog"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "update_price",
+    "product": "لاتيه",
+    "price_delta": 200
+   }
+  ]
  },
  {
   "id": "c179",
   "text": "خصم 10٪ على الحلا من 4 إلى 6 العصر",
-  "kind": "catalog"
+  "kind": "unavailable"
  },
  {
   "id": "c180",
   "text": "نزل سعر الموكا ريال",
-  "kind": "catalog"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "update_price",
+    "product": "موكا",
+    "price_delta": -100
+   }
+  ]
  },
  {
   "id": "c181",
   "text": "أضف منتج سبانش لاتيه بـ 16 ريال",
-  "kind": "catalog"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "create_product",
+    "name": "سبانش لاتيه",
+    "price": 1600
+   }
+  ]
  },
  {
   "id": "c182",
   "text": "سوّ خصم 15 بالمية على كل العصيرات",
-  "kind": "catalog"
+  "kind": "unavailable"
  },
  {
   "id": "c183",
   "text": "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا",
-  "kind": "catalog",
+  "kind": "unavailable",
   "ops": [
    {
     "op": "update_loyalty_rule",
@@ -2063,17 +2091,31 @@
  {
   "id": "c184",
   "text": "ارفع سعر الكابتشينو إلى 14 ريال",
-  "kind": "catalog"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "update_price",
+    "product": "كابتشينو",
+    "price": 1400
+   }
+  ]
  },
  {
   "id": "c185",
   "text": "أضف منتج ماء بـ 1 ريال",
-  "kind": "catalog"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "create_product",
+    "name": "ماء",
+    "price": 100
+   }
+  ]
  },
  {
   "id": "c186",
   "text": "خصم ريالين على الكوكيز اليوم",
-  "kind": "catalog"
+  "kind": "unavailable"
  },
  {
   "id": "c187",

@@ -1,0 +1,164 @@
+"""Catalog operations from the assistant (PRD 10.1 «إدارة الكتالوج بتأكيد»): create_product
+and update_price. Names are resolved against the tenant's own catalog (RLS applies); the
+preview text comes from fixed templates; apply and undo are audited like manual edits."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.ops import CreateProduct, UpdatePrice, parse_ops
+from app.ai.provider import normalize
+from app.core import audit
+from app.core.deps import TenantContext
+from app.core.ids import uuid7
+from app.core.messages import AI_PREVIEW, AI_REFUSALS
+
+
+class CatalogRefusalError(Exception):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+def money(halalas: int) -> str:
+    """Western digits, symbol after the amount (PRD 0)."""
+    return f"{halalas // 100}.{halalas % 100:02d} ر.س"
+
+
+def _key(name: str) -> str:
+    t = normalize(name)
+    return t[2:] if t.startswith("ال") and len(t) > 4 else t
+
+
+async def _find(db: AsyncSession, table: str, name: str) -> Any:
+    """Exact (normalised) match first, then a single containing match; never a guess."""
+    rows = (
+        await db.execute(
+            text(f"select * from {table} where deleted_at is null")  # noqa: S608 (fixed names)
+        )
+    ).all()
+    want = _key(name)
+    exact = [r for r in rows if _key(r.name) == want]
+    if len(exact) == 1:
+        return exact[0]
+    near = [r for r in rows if want and (want in _key(r.name) or _key(r.name) in want)]
+    return near[0] if len(near) == 1 else None
+
+
+async def resolve(
+    db: AsyncSession, raw_ops: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Turn create_product/update_price into a concrete plan + preview lines."""
+    plan: list[dict[str, Any]] = []
+    lines: list[str] = []
+    for op in parse_ops(raw_ops):
+        if isinstance(op, CreateProduct):
+            category = await _find(db, "categories", op.category) if op.category else None
+            plan.append({
+                "op": "create_product", "name": op.name, "price": op.price,
+                "category_id": str(category.id) if category else None,
+                "category_name": category.name if category else op.category,
+            })  # fmt: skip
+            if op.category:
+                cat = category.name if category else op.category
+                lines.append(AI_PREVIEW["create_product"].format(
+                    name=op.name, price=money(op.price), category=cat))  # fmt: skip
+            else:
+                lines.append(AI_PREVIEW["create_product_plain"].format(
+                    name=op.name, price=money(op.price)))  # fmt: skip
+        elif isinstance(op, UpdatePrice):
+            product = await _find(db, "products", op.product)
+            if product is None:
+                raise CatalogRefusalError(AI_REFUSALS["product_not_found"])
+            new = op.price if op.price is not None else product.price + (op.price_delta or 0)
+            if new < 0:
+                raise CatalogRefusalError(AI_REFUSALS["negative_price"])
+            plan.append({"op": "update_price", "id": str(product.id), "old": product.price,
+                         "new": new})  # fmt: skip
+            lines.append(AI_PREVIEW["update_price"].format(
+                name=product.name, old=money(product.price), new=money(new)))  # fmt: skip
+    return plan, lines
+
+
+async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str, Any]:
+    """Execute the plan; returns what undo needs. Raises CatalogRefusalError if a price
+    changed since the preview."""
+    undo: dict[str, Any] = {"created": [], "categories": [], "prices": []}
+    tenant, actor = ctx.principal.tenant_id, ctx.principal.user_id
+    for step in plan:
+        if step["op"] == "create_product":
+            category_id = step["category_id"]
+            if category_id is None and step["category_name"]:
+                category_id = str(uuid7())
+                await ctx.db.execute(
+                    text("insert into categories (id, tenant_id, name) values (:id, :t, :n)"),
+                    {"id": category_id, "t": tenant, "n": step["category_name"]},
+                )
+                undo["categories"].append(category_id)
+            pid = uuid7()
+            await ctx.db.execute(
+                text(
+                    "insert into products (id, tenant_id, category_id, name, price, created_by) "
+                    "values (:id, :t, cast(:c as uuid), :n, :p, :u)"
+                ),  # fmt: skip
+                {
+                    "id": pid,
+                    "t": tenant,
+                    "c": category_id,
+                    "n": step["name"],
+                    "p": step["price"],
+                    "u": actor,
+                },  # fmt: skip
+            )
+            after = {"name": step["name"], "price": step["price"], "via": "ai"}
+            await audit.record(ctx.db, tenant_id=tenant, actor=actor, action="product.created",
+                               entity="product", entity_id=pid, after=after)  # fmt: skip
+            undo["created"].append(str(pid))
+        else:
+            res = await ctx.db.execute(
+                text(
+                    "update products set price=:new, updated_at=now() "
+                    "where id=:id and price=:old and deleted_at is null"
+                ),  # fmt: skip
+                {"new": step["new"], "old": step["old"], "id": uuid.UUID(step["id"])},
+            )
+            if res.rowcount != 1:  # type: ignore[attr-defined]
+                raise CatalogRefusalError("stale")
+            await audit.record(ctx.db, tenant_id=tenant, actor=actor, action="product.updated",
+                               entity="product", entity_id=uuid.UUID(step["id"]),
+                               before={"price": step["old"]},
+                               after={"price": step["new"], "via": "ai"})  # fmt: skip
+            undo["prices"].append(step)
+    return undo
+
+
+async def undo_plan(ctx: TenantContext, undo: dict[str, Any]) -> bool:
+    """Reverse an applied plan. False if something changed meanwhile (nothing is undone)."""
+    for step in undo["prices"]:
+        current = (
+            await ctx.db.execute(
+                text("select price from products where id=:id"), {"id": uuid.UUID(step["id"])}
+            )
+        ).first()
+        if current is None or current.price != step["new"]:
+            return False
+    for step in undo["prices"]:
+        await ctx.db.execute(
+            text("update products set price=:old, updated_at=now() where id=:id"),
+            {"old": step["old"], "id": uuid.UUID(step["id"])},
+        )
+    for pid in undo["created"]:
+        await ctx.db.execute(
+            text("update products set deleted_at=now() where id=:id"), {"id": uuid.UUID(pid)}
+        )
+    for cid in undo["categories"]:
+        await ctx.db.execute(
+            text("update categories set deleted_at=now() where id=:id"), {"id": uuid.UUID(cid)}
+        )
+    await audit.record(ctx.db, tenant_id=ctx.principal.tenant_id, actor=ctx.principal.user_id,
+                       action="ai.undone", entity="catalog", after=undo)  # fmt: skip
+    return True

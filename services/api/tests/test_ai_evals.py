@@ -10,7 +10,14 @@ def test_eval_set_size_and_shape() -> None:
     cases = load("cases.json")
     assert len(cases) >= 200
     assert len({c["id"] for c in cases}) == len(cases)
-    assert {c["kind"] for c in cases} == {"preview", "refusal", "reports", "help", "catalog"}
+    assert {c["kind"] for c in cases} == {
+        "preview",
+        "refusal",
+        "reports",
+        "help",
+        "catalog",
+        "unavailable",
+    }
     assert len(load("injection/cases.json")) >= 15
 
 

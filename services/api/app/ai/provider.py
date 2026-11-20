@@ -16,7 +16,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.messages import MODULE_LABELS
 
 Role = Literal["intent", "ops"]
-PROMPT_VERSION = "ai-2026-11-20.3"
+PROMPT_VERSION = "ai-2026-11-20.4"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
 
@@ -302,7 +302,7 @@ class FakeProvider:
         if intent == "help":
             return {"intent": intent, "topic": _help_topic(normalize(text)), "ops": []}
         if intent == "catalog":
-            return {"intent": intent, "ops": _loyalty(normalize(text))}
+            return {"intent": intent, "ops": _catalog(normalize(text), light(text))}
         if intent != "config_edit" or not context:
             return {"intent": intent, "ops": []}
         return {"intent": intent, "ops": self._ops(normalize(text), context["config"], light(text))}
@@ -378,6 +378,51 @@ def _loyalty(t: str) -> list[dict[str, Any]]:
     if "ولاء" in t and m:
         return [{"op": "update_loyalty_rule", "stamps_required": int(m.group(1)),
                  "reward": "free_item"}]  # fmt: skip
+    return []
+
+
+_RIYAL_WORDS = {"ريالين": 200, "ريال": 100, "نص ريال": 50}
+
+
+def _amount(t: str) -> int | None:
+    """Riyal amount in a fake-understood phrase -> halalas."""
+    m = re.search(r"(\d+(?:\.\d+)?) ?(?:ريال|ر س)", t)
+    if m:
+        return round(float(m.group(1)) * 100)
+    for word, value in _RIYAL_WORDS.items():
+        if re.search(rf"(^| ){word}( |$)", t):
+            return value
+    return None
+
+
+def _catalog(t: str, raw: str) -> list[dict[str, Any]]:
+    loyalty = _loyalty(t)
+    if loyalty:
+        return loyalty
+    if "خصم" in t:
+        m = re.search(r"(\d+) ?(?:٪|%|بالميه|بالمئه)", t)
+        op: dict[str, Any] = {"op": "create_promotion", "label": "خصم"}
+        if m:
+            op["percent"] = int(m.group(1))
+        else:
+            op["amount"] = _amount(t) or 100
+        return [op]
+    m = re.match(r"(?:اضف|ضيف) منتج (.+?) ب ?(\d+(?:\.\d+)?) ?ريال(?: في قسم (.+))?$", t)
+    if m:
+        op = {"op": "create_product", "name": raw[m.start(1) : m.end(1)],
+              "price": round(float(m.group(2)) * 100)}  # fmt: skip
+        if m.group(3):
+            op["category"] = raw[m.start(3) : m.end(3)]
+        return [op]
+    m = re.match(r"(ارفع|نزل) سعر (.+?) (الي (\d+(?:\.\d+)?) ?ريال|.+)$", t)
+    if m:
+        product = raw[m.start(2) : m.end(2)]
+        if m.group(4):
+            return [{"op": "update_price", "product": product,
+                     "price": round(float(m.group(4)) * 100)}]  # fmt: skip
+        delta = _amount(m.group(3)) or 0
+        sign = 1 if m.group(1) == "ارفع" else -1
+        return [{"op": "update_price", "product": product, "price_delta": sign * delta}]
     return []
 
 
