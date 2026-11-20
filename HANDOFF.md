@@ -135,7 +135,9 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 | استعلامات التقارير بسلاسل مركّبة | ruff S608 | دمج نص SQL ديناميكي | شرط ثابت `(:all or branch_id = any(:branches))` |
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
-**الخطوة التالية بالضبط:** M8.9. أول ملف: `e2e/tests/assistant-paths.spec.ts` (المسارات 10 و11 و12 من PRD 18.2؛ اقرأ نصها أولًا في القسم 18.2 من `docs/research/PRD_v1.md`). أول أمر: `git fetch origin && git status && python scripts/tasks.py verify`.
+**جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
+
+**الخطوة التالية بالضبط:** M8.9 — شغّل الملف الجديد على المحوّل الوهمي: `docker compose --env-file .env -f infra/docker-compose.yml up -d --no-deps api` مع `AI_PROVIDER_COMPOSE=fake` ثم `npx --yes pnpm@9.15.9 --filter @riwaq/e2e exec playwright test tests/assistant-paths.spec.ts` ثم أعد المزوّد. ثم M8.10 (انقل الاختبار إلى `apps/web/src/assistant/voice.test.tsx`، يفشل، نفّذ). أول ملف: `e2e/tests/assistant-paths.spec.ts` (المسارات 10 و11 و12 من PRD 18.2؛ اقرأ نصها أولًا في القسم 18.2 من `docs/research/PRD_v1.md`). أول أمر: `git fetch origin && git status && python scripts/tasks.py verify`.
 نص المسارات من PRD 18.2 (حرفيًا):
 - 10. المساعد (وهمي): «أضف خانة رقم اللوحة» ← بطاقة معاينة ← «تطبيق» ← الحقل موجود ← «تراجع» ← غير موجود.
 - 11. المساعد: أمر حقن داخل اسم منتج ← لا تعديل.
