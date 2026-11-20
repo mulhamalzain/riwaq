@@ -4,24 +4,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useAssistant, type Answer } from './store';
+import { markVoiceError, speechRecognition, type Recognition } from './voice';
 
 /* PRD 10.5: fixed «اسأل رِواق» button; side panel on tablet/desktop, bottom sheet on phones.
  * Non-modal: the request keeps running while the user works elsewhere. */
-
-type Recognition = {
-  lang: string;
-  interimResults: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-function speechRecognition(): (new () => Recognition) | null {
-  const w = window as unknown as Record<string, unknown>;
-  const ctor = (w.SpeechRecognition ?? w.webkitSpeechRecognition) as (new () => Recognition) | undefined;
-  return ctor ?? null;
-}
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -81,9 +67,10 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
   const online = useOnline();
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
+  const [voiceOff, setVoiceOff] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const recognition = useRef<Recognition | null>(null);
-  const Speech = speechRecognition();
+  const Speech = voiceOff ? null : speechRecognition();
   const elapsed = useSecondsSince(st.status === 'waiting' ? st.startedAt : null);
   const suggestions = t('assistant.suggestions', { returnObjects: true }) as string[];
 
@@ -117,6 +104,9 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
     r.lang = 'ar-SA';
     r.interimResults = false;
     r.onresult = (e) => setText(e.results[0]?.[0]?.transcript ?? '');
+    r.onerror = (e) => {
+      if (markVoiceError(e.error)) setVoiceOff(true);
+    };
     r.onend = () => setListening(false);
     recognition.current = r;
     setListening(true);
@@ -139,6 +129,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
 
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
         {st.quota ? <p className="text-sm text-text-muted">{st.quota.text}</p> : null}
+        {voiceOff ? <p role="status" className="rounded-card bg-surface-2 p-3 text-base text-text">{t('assistant.voiceUnavailable')}</p> : null}
         {!online ? <p role="status" className="rounded-card bg-surface-2 p-3 text-base text-text">{t('assistant.offline')}</p> : null}
 
         {st.status === 'idle' && !st.answer ? (
