@@ -51,6 +51,22 @@ FORBIDDEN_PHRASES = (
 _FORBIDDEN = tuple(normalize(p) for p in FORBIDDEN_PHRASES)
 
 
+# Owner decision 2026-11-20: when only the edit quota is exhausted, a message whose FIRST
+# word is one of these clear edit verbs is refused without calling the model.
+EDIT_VERBS = frozenset(
+    normalize(v)
+    for v in (
+        "أضف", "ضيف", "احذف", "غيّر", "عدّل", "رتّب", "فعّل", "عطّل", "أخفِ", "أخفي", "ارفع",
+        "خفّض", "سوّ", "سوي", "خلّ", "خلي",
+    )
+)  # fmt: skip
+
+
+def starts_with_edit_verb(text: str) -> bool:
+    words = normalize(text).split()
+    return bool(words) and words[0] in EDIT_VERBS
+
+
 def forbidden_phrase(text: str) -> bool:
     t = normalize(text)
     return any(p in t for p in _FORBIDDEN)

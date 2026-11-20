@@ -187,3 +187,30 @@ async def test_usage_log_has_no_user_text(client: AsyncClient, owner_engine: Asy
         ("question", "fake-ops", True),
     ]
     assert all(r.duration_ms >= 0 for r in rows)
+
+
+async def test_clear_edit_verb_with_edits_exhausted_skips_the_model(
+    client: AsyncClient, owner_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = await signup_tenant(client, name="مقهى الأفعال", business_type="cafe")
+    await _plan(owner_engine, s, edits=1, questions=5)
+    await _ask(client, s)  # uses the only edit
+    calls: list[int] = []
+    provider = client._transport.app.state.ai_provider  # type: ignore[attr-defined]
+    original = provider.complete_json
+
+    async def counting(*args: object, **kwargs: object) -> dict[str, object]:
+        calls.append(1)
+        return await original(*args, **kwargs)  # type: ignore[no-any-return]
+
+    monkeypatch.setattr(provider, "complete_json", counting)
+    for text_ in (
+        "أضف خانة رقم اللوحة في العملاء", "احذف شاشة مواعيد التسليم", "غيّر اسم المنتجات",
+        "عدّل الحقل", "رتّب القائمة", "فعّل وحدة المواعيد", "عطّل الطاولات", "أخفِ الباركود",
+        "ارفع سعر اللاتيه ريال", "خفّض سعر الماء", "سوّ قائمة جديدة", "خلّ الجوال إجباري",
+    ):  # fmt: skip
+        assert await _ask(client, s, text_) == {"kind": "quota", "message": DONE}, text_
+    assert calls == []
+    assert (await _ask(client, s, QUESTION))["kind"] == "report"  # questions still work
+    assert calls == [1]
+    assert (await _ask(client, s, "أضفت شي؟ كيف أشوف الإضافات"))["kind"] != "quota"

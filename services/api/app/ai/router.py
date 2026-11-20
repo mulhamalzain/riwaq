@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from app.ai import quota
-from app.ai.assistant import forbidden_phrase, propose
+from app.ai.assistant import forbidden_phrase, propose, starts_with_edit_verb
 from app.ai.catalog import CatalogRefusalError, apply_plan, resolve, undo_plan
 from app.ai.ops import AssistantRefusalError, OpsInvalidError, apply_ops, parse_ops
 from app.ai.store import AiStore
@@ -81,8 +81,9 @@ async def propose_route(body: ProposeIn, ctx: AiUser, request: Request) -> dict[
     tenant = ctx.principal.tenant_id
     limit = await quota.limits(ctx.db, tenant)
     used = await quota.used(ctx.db)
-    if all(used[b] >= limit[b] for b in ("edit", "question")):
-        return {"kind": "quota", "message": AI_STATUS["quota"]}
+    edits_done = used["edit"] >= limit["edit"]
+    if edits_done and (used["question"] >= limit["question"] or starts_with_edit_verb(body.text)):
+        return {"kind": "quota", "message": AI_STATUS["quota"]}  # no model call
     state = await _state(ctx.db)
     provider = request.app.state.ai_provider
     started = time.monotonic()
