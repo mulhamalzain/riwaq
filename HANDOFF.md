@@ -32,8 +32,8 @@
 | M8.6 الحصة اليومية وتحديد المعدل وسجل الاستدعاءات | منجز بدليل | `37e12a3`، `1e28dac`، 10 اختبارات؛ `app/ai/quota.py`، الترحيل `0005_ai_quota` |
 | M8.7 واجهة المساعد | منجز بدليل | `84f05fd`؛ e2e 36/36 على 6 أجهزة؛ `apps/web/src/assistant/` |
 | **M8.8 التقييم `evals/ai`** (204 أوامر + 18 حقن) | **مفتوح (جزئي)** | الوهمي 204/204 و18/18 في CI. الحقيقي الكامل (a5، على تعليمات أقدم من الحالية) 199/204 و17/18. الموجّه (a6) 25/25 و1/1. **يلزم تشغيل حقيقي كامل واحد في نهاية M8** على الإصدار `ai-2026-11-20.5`. ليس مدموجًا في بند آخر. (كان «M8.8» يُقفز في «الخطوة التالية» سابقًا لأنه مؤجل لنهاية M8 بقرار المالك.) |
-| M8.9 مسارات e2e 10 و11 و12 + `claude-security` على مسارات المساعد | مفتوح | الخطوة التالية |
-| M8.10 الميكروفون العربي | مفتوح | الكود يتحقق من وجود واجهة التعرف على الكلام فقط، لا من دعم العربية. `lang='ar-SA'` مضبوط؛ الناقص: إخفاء الزر إن فشل التعرف بالعربية فعليًا. |
+| M8.9 مسارات e2e 10 و11 و12 | منجز بدليل | `7acb9c5`؛ 18/18 على 6 أجهزة (Chromium وWebKit). المسار 10 كشف خللًا حقيقيًا: بعد «تطبيق» لا يظهر الحقل في الشاشة 60 ثانية (ذاكرة الإعدادات لا تُحدَّث)؛ أُصلح في `assistant/store.ts` باختبار كُتب أولًا. `assistant.spec.ts` 36/36 بعده. المراجعة الأمنية نُقلت إلى M8.12 حسب PRD v3. |
+| M8.10 الميكروفون العربي | منجز بدليل | `a2a59f5`؛ `assistant/voice.ts`؛ Vitest 7/7 (كُتب أولًا، وفحص الطفرة: 4 تفشل بدون المنطق)؛ e2e `assistant-voice.spec.ts` 12/12 على 6 أجهزة؛ verify: API 233، web 60، ui 14. |
 | M8.11 e2e كامل بعد إصلاح اختبار الإلغاء | مفتوح | آخر تشغيل كامل 200/201؛ الفاشل أُصلح ونجح 3/3 وحده و36/36 لملفه؛ **لم يُعد e2e الكامل بعد الإصلاح** — يُعاد في نهاية M8. |
 | M8.12 اختبارات store في الواجهة | مسجّل | `apps/web/src/assistant/store.test.ts` **كُتبت بعد الكود** (مخالفة لقاعدة الاختبار أولًا). |
 
@@ -133,6 +133,10 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 | تقييم Ollama مع Docker يعمل (قبل التقييد) | 8 مهلات من 18 | 266 MB حرة | إيقاف Docker أثناء التقييم ثم تقييده بـ 3GB |
 | قواعد الأنواع بكلمات إنجليزية | 4/10 | النموذج الصغير لا يربط «لوحة» بـ plate | قواعد بكلمات عربية ثم قاعدة حتمية في الخادم |
 | استعلامات التقارير بسلاسل مركّبة | ruff S608 | دمج نص SQL ديناميكي | شرط ثابت `(:all or branch_id = any(:branches))` |
+
+**جلسة 2026-11-20 (الثانية):** M8.9 منجز (`7acb9c5`) وM8.10 منجز (`a2a59f5`). verify على `a2a59f5`: lint 0، audit 0، API 233، web 60، ui 14. حاوية api أُعيدت إلى `AI_PROVIDER=ollama`. ملاحظة خارج النطاق (لم تُلمس): في الوضع الداكن أزرار الاقتراحات في لوحة المساعد تبدو منخفضة التباين — تُفحص في M8.12/M7.7.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M8.12 المراجعة الأمنية لمسارات المساعد `/api/v1/ai/*` و`/api/v1/reports/*` ومسارات المصمّم (الحقن، الحارس، العزل، الصلاحيات، الحصة، رفع الملفات) بمهارة `claude-security` على الكود المحلي فقط. أول ملف: `services/api/app/ai/router.py`. أول أمر: `git fetch origin && git status`. ثم M8.8 (تقييم حقيقي كامل) ثم M8.11 (e2e كامل) — بعد أن يغلق المالك البرامج الثقيلة.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -245,7 +249,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
 ```json
-{ "current_item": "M8.9 (e2e paths 10-12 + claude-security on assistant routes)", "cycle": 18, "last_full_suite": "2026-11-20 on 84f05fd: verify lint 0 / audit 0 / API 233 / web 52 / ui 14; full e2e 200/201 (WebKit cancel test fixed after: 3/3 alone, assistant file 36/36); real eval a5 199/204 + 17/18 (older prompt), a6 25/25 + 1/1", "open_items": "M7.7, M7.8 (full scan), M8.8 (real full run), M8.9, M8.10, M8.11, M12.a, M12.b, M18.x, M0..M6 open rows, M9-M18" }
+{ "current_item": "M8.12 (security review; M8.9 7acb9c5 and M8.10 a2a59f5 done)", "cycle": 18, "last_full_suite": "2026-11-20 on 84f05fd: verify lint 0 / audit 0 / API 233 / web 52 / ui 14; full e2e 200/201 (WebKit cancel test fixed after: 3/3 alone, assistant file 36/36); real eval a5 199/204 + 17/18 (older prompt), a6 25/25 + 1/1", "open_items": "M7.7, M7.8 (full scan), M8.8 (real full run), M8.9, M8.10, M8.11, M12.a, M12.b, M18.x, M0..M6 open rows, M9-M18" }
 ```
 
 ### `.agent/checklist.md`
