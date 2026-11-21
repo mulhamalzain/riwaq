@@ -175,6 +175,9 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 حالة تقييم c174 في `evals/ai` حُدّثت إلى `/designer?panel=logo` (طلب PRD v3 أن يفتح الزر شاشة الشعار مباشرة).
 **M7.7 (المرحلة ب) اكتملت ببنودها a–g.**
 
+**مشكلة جهاز معروفة (2026-11-22):** فشل الدفع مرتين ثم نجح الثالث على نفس الكود (`c7b7053`): اختبار `pos/receipt.test.tsx` داخل التشغيل المتوازي الكامل أعطى «Cannot find module/package 'react'» من ملفات مكتبة الأيقونات رغم وجود الملفات؛ ينجح وحده 3/3. السبب: فتح آلاف ملفات الأيقونات بالتوازي مع ذاكرة منخفضة (حرّ 178MB) وفحص مكافح الفيروسات؛ المرة الأولى كانت مع بناء Docker متزامن. **القاعدة:** لا تشغّل بناء Docker أو e2e أثناء خطاف الدفع، وأغلق البرامج الثقيلة. إن تكرر كثيرًا: قلّل عمّال Vitest في الخطاف فقط مع تسجيل الدليل.
+**الخطوة التالية بالضبط (تحل محل ما سبق):** المرحلة أ لم تُغلق: **M8.8** (التقييم الحقيقي ~90 دقيقة) ثم **M8.11** (e2e كامل) — بعد أن يؤكد المالك إغلاق البرامج الثقيلة. الأوامر: `cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama > ../../.agent/evals-ollama-a7-full.log 2>&1` (خلفية)، ثم `python scripts/tasks.py test-e2e > .agent/e2e-full-m8.log 2>&1`. ينتظر أيضًا إذن المالك لإصلاح زر «اسأل رِواق» العائم الذي يغطي «دفع» على 1440×900. بعد إغلاق أ: **M9** حسب PRD v3.
+
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
 
@@ -286,7 +289,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
 ```json
-{ "current_item": "M8.12 (security review; M8.9 7acb9c5 and M8.10 a2a59f5 done)", "cycle": 18, "last_full_suite": "2026-11-20 on 84f05fd: verify lint 0 / audit 0 / API 233 / web 52 / ui 14; full e2e 200/201 (WebKit cancel test fixed after: 3/3 alone, assistant file 36/36); real eval a5 199/204 + 17/18 (older prompt), a6 25/25 + 1/1", "open_items": "M7.7, M7.8 (full scan), M8.8 (real full run), M8.9, M8.10, M8.11, M12.a, M12.b, M18.x, M0..M6 open rows, M9-M18" }
+{ "current_item": "M8.8 then M8.11 (wait for owner to close heavy apps); M7.7 a-g done c7b7053", "cycle": 18, "last_full_suite": "2026-11-20 on 84f05fd: verify lint 0 / audit 0 / API 233 / web 52 / ui 14; full e2e 200/201 (WebKit cancel test fixed after: 3/3 alone, assistant file 36/36); real eval a5 199/204 + 17/18 (older prompt), a6 25/25 + 1/1", "open_items": "M7.7, M7.8 (full scan), M8.8 (real full run), M8.9, M8.10, M8.11, M12.a, M12.b, M18.x, M0..M6 open rows, M9-M18" }
 ```
 
 ### `.agent/checklist.md`
