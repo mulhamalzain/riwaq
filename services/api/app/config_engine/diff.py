@@ -100,4 +100,6 @@ def describe_changes(old: TenantConfig, new: TenantConfig) -> list[str]:
         out.append("تعديل شكل الإيصال")
     if old.storefront != new.storefront:
         out.append("تعديل ألوان المنيو وترتيبه")
+    if old.home != new.home:
+        out.append("تعديل مؤشرات الرئيسية")
     return out

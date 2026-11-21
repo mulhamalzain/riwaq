@@ -49,6 +49,14 @@
         "section_order": { "type": "array", "maxItems": 200, "items": { "type": "string", "minLength": 1, "maxLength": 64 } }
       }
     },
+    "home": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Home metrics chosen and ordered in the designer (PRD 9.4). Each metric is shown only to roles allowed to see it.",
+      "properties": {
+        "metrics": { "type": "array", "maxItems": 4, "uniqueItems": true, "items": { "type": "string", "enum": ["sales_today", "compare_yesterday", "top_products", "low_stock"] } }
+      }
+    },
     "labels": {
       "type": "object",
       "description": "Display-only renames of built-in labels (never used on official invoices).",

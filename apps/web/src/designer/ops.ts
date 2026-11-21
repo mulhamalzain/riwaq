@@ -257,3 +257,30 @@ export function moveMenuSection(cfg: TenantConfig, shown: string[], id: string, 
   order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, id);
   return setStorefront(cfg, { section_order: order });
 }
+
+export type HomeMetricKey = 'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock';
+/** Default home metrics and order (same as the server's HOME_DEFAULT). */
+export const HOME_METRICS: HomeMetricKey[] = ['sales_today', 'compare_yesterday', 'top_products', 'low_stock'];
+
+function shownMetrics(cfg: TenantConfig): HomeMetricKey[] {
+  const m = cfg.home?.metrics as HomeMetricKey[] | undefined;
+  return m?.length ? [...m] : [...HOME_METRICS];
+}
+
+function withMetrics(cfg: TenantConfig, metrics: HomeMetricKey[]): TenantConfig {
+  const next = clone(cfg);
+  next.home = { ...next.home, metrics: metrics as NonNullable<TenantConfig['home']>['metrics'] }; // generated type is a fixed-length tuple
+  return next;
+}
+
+/** Shows or hides a home metric (M7.7d); a shown metric is added at the end. */
+export function toggleMetric(cfg: TenantConfig, key: HomeMetricKey, on: boolean): TenantConfig {
+  const current = shownMetrics(cfg).filter((k) => k !== key);
+  return withMetrics(cfg, on ? [...current, key] : current);
+}
+
+export function moveMetric(cfg: TenantConfig, key: HomeMetricKey, toIndex: number): TenantConfig {
+  const order = shownMetrics(cfg).filter((k) => k !== key);
+  order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, key);
+  return withMetrics(cfg, order);
+}

@@ -108,6 +108,32 @@ export interface TenantConfig {
     section_order?: string[];
   };
   /**
+   * Home metrics chosen and ordered in the designer (PRD 9.4). Each metric is shown only to roles allowed to see it.
+   */
+  home?: {
+    /**
+     * @maxItems 4
+     */
+    metrics?:
+      | []
+      | ['sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock']
+      | [
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock',
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock'
+        ]
+      | [
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock',
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock',
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock'
+        ]
+      | [
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock',
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock',
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock',
+          'sales_today' | 'compare_yesterday' | 'top_products' | 'low_stock'
+        ];
+  };
+  /**
    * Display-only renames of built-in labels (never used on official invoices).
    */
   labels?: {

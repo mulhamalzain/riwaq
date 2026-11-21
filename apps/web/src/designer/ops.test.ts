@@ -11,6 +11,7 @@ import {
   moveCategory,
   moveMenuSection,
   moveField,
+  moveMetric,
   moveNav,
   recycleBin,
   restoreField,
@@ -18,6 +19,7 @@ import {
   setPos,
   setReceipt,
   setStorefront,
+  toggleMetric,
   toggleFieldHidden,
   updateField,
 } from './ops';
@@ -138,5 +140,17 @@ describe('public menu operations (M7.7c)', () => {
 
   it('moves a menu section from the order shown', () => {
     expect(moveMenuSection(base, ['a', 'b', 'c'], 'b', 0).storefront?.section_order).toEqual(['b', 'a', 'c']);
+  });
+});
+
+describe('home metrics operations (M7.7d)', () => {
+  it('starts from all metrics, hides and shows one, and keeps the order', () => {
+    const a = toggleMetric(base, 'compare_yesterday', false);
+    expect(a.home?.metrics).toEqual(['sales_today', 'top_products', 'low_stock']);
+    expect(toggleMetric(a, 'compare_yesterday', true).home?.metrics).toEqual(['sales_today', 'top_products', 'low_stock', 'compare_yesterday']);
+  });
+
+  it('moves a metric', () => {
+    expect(moveMetric(base, 'low_stock', 0).home?.metrics).toEqual(['low_stock', 'sales_today', 'compare_yesterday', 'top_products']);
   });
 });

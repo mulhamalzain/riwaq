@@ -48,6 +48,17 @@ class Storefront(BaseModel):
     ] = None
 
 
+class Home(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    metrics: Annotated[
+        list[Literal['sales_today', 'compare_yesterday', 'top_products', 'low_stock']]
+        | None,
+        Field(max_length=4),
+    ] = None
+
+
 LabelsAdditionalProperty = TypeAliasType(
     "LabelsAdditionalProperty", Annotated[str, Field(max_length=60, min_length=1)]
 )
@@ -271,6 +282,12 @@ class TenantConfig(BaseModel):
         Storefront | None,
         Field(
             description='Public menu look chosen in the designer (PRD 9.4); used by the public menu (M13). The brand colour is auto-corrected for contrast where it is shown.'
+        ),
+    ] = None
+    home: Annotated[
+        Home | None,
+        Field(
+            description='Home metrics chosen and ordered in the designer (PRD 9.4). Each metric is shown only to roles allowed to see it.'
         ),
     ] = None
     labels: Annotated[

@@ -7,13 +7,21 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from app.core.deps import TenantContext, require
+from app.config_engine.router import published_config
+from app.core.deps import TenantContext, can, member, require
 from app.core.messages import AI_REPORT
 from app.pos.router import resolve_branch
-from app.reports.service import period_bounds, sales_summary
+from app.reports.service import (
+    compare_periods,
+    low_stock,
+    period_bounds,
+    sales_summary,
+    top_products,
+)
 
 router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
 Financial = Annotated[TenantContext, Depends(require("reports.financial"))]
+Member = Annotated[TenantContext, Depends(member())]
 PeriodParam = Literal["today", "yesterday", "this_week", "last_week", "this_month", "last_month"]
 
 
@@ -34,3 +42,41 @@ async def sales_report(
         "label": label,
         "source": AI_REPORT["source_sales"].format(label=label),
     }
+
+
+HOME_DEFAULT = ["sales_today", "compare_yesterday", "top_products", "low_stock"]
+# Money needs reports.financial; product rankings reports.view; stock inventory.view.
+HOME_PERMISSION = {
+    "sales_today": "reports.financial",
+    "compare_yesterday": "reports.financial",
+    "top_products": "reports.view",
+    "low_stock": "inventory.view",
+}
+
+
+@router.get("/home")
+async def home_metrics(ctx: Member) -> dict[str, Any]:
+    """M7.7d: the metrics chosen in the designer, in order, limited to what the role may see."""
+    home = (await published_config(ctx.db)).home
+    chosen = [str(getattr(m, "value", m)) for m in (home.metrics if home and home.metrics else [])]
+    branches = list(ctx.principal.branch_ids)
+    out: list[dict[str, Any]] = []
+    for key in chosen or HOME_DEFAULT:
+        if not can(ctx.principal, HOME_PERMISSION[key]):
+            continue
+        if key == "sales_today":
+            start, end, label = period_bounds("today")
+            out.append(
+                {"key": key, "label": label, **await sales_summary(ctx.db, start, end, branches)}
+            )
+        elif key == "compare_yesterday":
+            cmp = await compare_periods(ctx.db, "today", "yesterday", branches)
+            out.append({"key": key, **cmp})
+        elif key == "top_products":
+            start, end, _ = period_bounds("today")
+            out.append(
+                {"key": key, "items": (await top_products(ctx.db, start, end, branches))[:3]}
+            )
+        else:
+            out.append({"key": key, "items": (await low_stock(ctx.db, branches))[:5]})
+    return {"metrics": out}
