@@ -24,6 +24,19 @@ class Pos(BaseModel):
     ] = None
 
 
+class Receipt(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    show_branch: bool | None = None
+    show_cr_number: bool | None = None
+    show_payments: bool | None = None
+    footer: Annotated[str | None, Field(max_length=120)] = None
+    review_url: Annotated[
+        str | None, Field(max_length=200, pattern='^https://[^ <>"]+$')
+    ] = None
+
+
 LabelsAdditionalProperty = TypeAliasType(
     "LabelsAdditionalProperty", Annotated[str, Field(max_length=60, min_length=1)]
 )
@@ -235,6 +248,12 @@ class TenantConfig(BaseModel):
         Pos | None,
         Field(
             description='Cashier layout chosen in the designer (PRD 9.4). Optional; missing keys use defaults.'
+        ),
+    ] = None
+    receipt: Annotated[
+        Receipt | None,
+        Field(
+            description='Receipt layout chosen in the designer (PRD 9.4). Legal fields (VAT number, invoice number, totals, e-invoice QR) are always printed and are not options here.'
         ),
     ] = None
     labels: Annotated[

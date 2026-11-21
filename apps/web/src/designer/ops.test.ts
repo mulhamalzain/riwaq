@@ -15,6 +15,7 @@ import {
   restoreField,
   restoreView,
   setPos,
+  setReceipt,
   toggleFieldHidden,
   updateField,
 } from './ops';
@@ -108,5 +109,20 @@ describe('cashier layout operations (M7.7a)', () => {
     const next = moveCategory(base, ['a', 'b', 'c'], 'c', 0);
     expect(next.pos?.category_order).toEqual(['c', 'a', 'b']);
     expect(moveCategory(next, ['c', 'a', 'b'], 'c', 2).pos?.category_order).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('receipt layout operations (M7.7b)', () => {
+  it('sets options and drops empty texts', () => {
+    const a = setReceipt(base, { show_branch: false, footer: 'شكرًا لكم' });
+    expect(a.receipt).toEqual({ show_branch: false, footer: 'شكرًا لكم' });
+    expect(setReceipt(a, { footer: '  ' }).receipt).toEqual({ show_branch: false });
+  });
+
+  it('accepts only an https review link', () => {
+    expect(setReceipt(base, { review_url: 'https://example.com/r' }).receipt?.review_url).toBe('https://example.com/r');
+    expect(() => setReceipt(base, { review_url: 'http://example.com' })).toThrow(DesignerError);
+    expect(() => setReceipt(base, { review_url: 'javascript:alert(1)' })).toThrow(DesignerError);
+    expect(setReceipt(base, { review_url: '' }).receipt).toEqual({});
   });
 });

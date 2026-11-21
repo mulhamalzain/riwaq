@@ -4,21 +4,28 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
 import { useSession } from '../lib/session';
+import { useConfig } from '../renderer/data';
 import { formatDateTime, formatHijri } from '../renderer/format';
 import type { Invoice, Sale } from './api';
+import { receiptLayout, type ReceiptLayout } from './layout';
 
 const METHODS = ['cash', 'card', 'transfer'] as const;
 
-function InvoiceView({ invoice, payments }: { invoice: Invoice; payments?: Sale['payments'] }) {
+export function InvoiceView({ invoice, payments, layout = receiptLayout(undefined), reviewQrSvg }: {
+  invoice: Invoice;
+  payments?: Sale['payments'];
+  layout?: ReceiptLayout;
+  reviewQrSvg?: string;
+}) {
   const { t } = useTranslation();
   const credit = invoice.kind === 'credit_note';
   return (
     <article className="receipt mx-auto flex w-full max-w-sm flex-col gap-3 rounded-card border border-border bg-surface p-5 text-sm text-text">
       <header className="flex flex-col items-center gap-1 text-center">
         <p className="font-display text-xl">{invoice.seller.name}</p>
-        <p className="text-text-muted">{invoice.seller.branch}</p>
+        {layout.showBranch ? <p className="text-text-muted">{invoice.seller.branch}</p> : null}
         {invoice.seller.vat_number ? <p>{t('pos.vatNumber')}: <span className="tabular" dir="ltr">{invoice.seller.vat_number}</span></p> : null}
-        {invoice.seller.cr_number ? <p>{t('pos.crNumber')}: <span className="tabular" dir="ltr">{invoice.seller.cr_number}</span></p> : null}
+        {layout.showCrNumber && invoice.seller.cr_number ? <p>{t('pos.crNumber')}: <span className="tabular" dir="ltr">{invoice.seller.cr_number}</span></p> : null}
         <h2 className="mt-2 text-lg font-semibold">{credit ? t('pos.creditNoteTitle') : t('pos.receiptTitle')}</h2>
         <p>{t('pos.invoiceNo')}: <span className="tabular">{invoice.number}</span></p>
         <p className="tabular">{formatDateTime(invoice.issued_at)}</p>
@@ -43,7 +50,7 @@ function InvoiceView({ invoice, payments }: { invoice: Invoice; payments?: Sale[
         <div className="flex justify-between"><dt>{t('pos.subtotal')}</dt><dd><Money halalas={invoice.net} /></dd></div>
         <div className="flex justify-between"><dt>{t('pos.vat')}</dt><dd><Money halalas={invoice.vat} /></dd></div>
         <div className="flex justify-between text-base font-semibold"><dt>{t('pos.total')}</dt><dd><Money halalas={invoice.gross} /></dd></div>
-        {(payments ?? []).map((p, i) => (
+        {(layout.showPayments ? payments ?? [] : []).map((p, i) => (
           <div key={i} className="flex justify-between text-text-muted">
             <dt>{t(`pos.${p.method}`)}</dt>
             <dd className="flex gap-3"><Money halalas={p.tendered ?? p.amount} />{p.change ? <span>{t('pos.change')}: <Money halalas={p.change} /></span> : null}</dd>
@@ -55,6 +62,15 @@ function InvoiceView({ invoice, payments }: { invoice: Invoice; payments?: Sale[
         // Server-generated SVG (segno) from the signed TLV payload; contains no user markup.
         <div role="img" aria-label={t('zatca.qr')} className="mx-auto w-40 [&_svg]:h-auto [&_svg]:w-full"
           dangerouslySetInnerHTML={{ __html: invoice.zatca.qr_svg }} />
+      ) : null}
+      {layout.footer ? <p className="text-center">{layout.footer}</p> : null}
+      {reviewQrSvg ? (
+        // M7.7b: server-generated SVG (segno) of the owner's https review link; contains no user markup.
+        <div className="flex flex-col items-center gap-1">
+          <div role="img" aria-label={t('pos.reviewQr')} className="w-28 [&_svg]:h-auto [&_svg]:w-full"
+            dangerouslySetInnerHTML={{ __html: reviewQrSvg }} />
+          <p className="text-text-muted">{t('pos.reviewQr')}</p>
+        </div>
       ) : null}
     </article>
   );
@@ -115,12 +131,14 @@ export function Receipt({ sale, onNewSale }: { sale: Sale; onNewSale: () => void
   const canRefund = useSession((s) => s.me?.permissions.includes('pos.refund') ?? false);
   const [refunding, setRefunding] = useState(false);
   const [creditNote, setCreditNote] = useState<Invoice | null>(null);
+  const layout = receiptLayout(useConfig().data?.config);
 
   return (
     <main className="flex flex-col gap-4 p-4">
       <h1 className="sr-only">{creditNote ? t('pos.creditNoteTitle') : t('pos.receiptTitle')}</h1>
       <p role="status" className="text-center text-success">{creditNote ? t('pos.refunded') : t('pos.sold')}</p>
-      <InvoiceView invoice={creditNote ?? sale.invoice} payments={creditNote ? undefined : sale.payments} />
+      <InvoiceView invoice={creditNote ?? sale.invoice} payments={creditNote ? undefined : sale.payments}
+        layout={layout} reviewQrSvg={creditNote ? undefined : sale.review_qr_svg} />
       {refunding && !creditNote ? (
         <RefundForm sale={sale} onDone={(note) => { setCreditNote(note); setRefunding(false); }} />
       ) : null}

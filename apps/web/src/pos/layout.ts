@@ -29,3 +29,21 @@ export function orderCategories<T extends { id: string }>(categories: T[], order
     .sort((a, b) => a.r - b.r)
     .map((x) => x.c);
 }
+
+/** Receipt layout (M7.7b). Legal fields (VAT number, invoice number, totals, e-invoice QR) are not options. */
+export interface ReceiptLayout {
+  showBranch: boolean;
+  showCrNumber: boolean;
+  showPayments: boolean;
+  footer: string;
+}
+
+export function receiptLayout(cfg: TenantConfig | undefined): ReceiptLayout {
+  const r = cfg?.receipt;
+  return {
+    showBranch: r?.show_branch ?? true,
+    showCrNumber: r?.show_cr_number ?? true,
+    showPayments: r?.show_payments ?? true,
+    footer: r?.footer ?? '',
+  };
+}

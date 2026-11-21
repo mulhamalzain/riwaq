@@ -225,3 +225,18 @@ export function moveCategory(cfg: TenantConfig, shown: string[], id: string, toI
   order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, id);
   return setPos(cfg, { category_order: order });
 }
+
+type ReceiptOptions = NonNullable<TenantConfig['receipt']>;
+const REVIEW_URL = /^https:\/\/[^ <>"]+$/;
+
+/** Receipt options (M7.7b). Empty texts are removed; the review link must be https. */
+export function setReceipt(cfg: TenantConfig, patch: Partial<ReceiptOptions>): TenantConfig {
+  const next = clone(cfg);
+  const receipt: ReceiptOptions = { ...next.receipt, ...patch };
+  for (const key of ['footer', 'review_url'] as const) {
+    if (!receipt[key]?.trim()) delete receipt[key]; // kept as typed, so spaces between words survive
+  }
+  if (receipt.review_url && !REVIEW_URL.test(receipt.review_url)) throw new DesignerError('designer.receipt.badUrl');
+  next.receipt = receipt;
+  return next;
+}

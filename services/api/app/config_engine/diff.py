@@ -96,4 +96,6 @@ def describe_changes(old: TenantConfig, new: TenantConfig) -> list[str]:
         out.append(f"إيقاف وحدة «{MODULE_NAMES[module]}»")
     if old.pos != new.pos:
         out.append("تعديل إعدادات الكاشير")
+    if old.receipt != new.receipt:
+        out.append("تعديل شكل الإيصال")
     return out

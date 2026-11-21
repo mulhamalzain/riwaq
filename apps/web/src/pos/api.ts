@@ -62,6 +62,8 @@ export interface Sale {
   items: { id: string; name: string; qty_milli: number; refunded_qty_milli: number; gross: number }[];
   payments: { method: 'cash' | 'card' | 'transfer'; amount: number; tendered: number | null; change: number | null }[];
   invoice: Invoice;
+  /** M7.7b: QR of the owner's review link, when set in the designer. */
+  review_qr_svg?: string;
 }
 
 export interface ShiftReport {

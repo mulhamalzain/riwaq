@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config_engine.router import published_config
 from app.config_engine.templates import template_catalog
 from app.core import audit
 from app.core.deps import TenantContext, can, member, require
@@ -327,6 +328,17 @@ async def sale_payload(db: AsyncSession, order_id: uuid.UUID) -> dict[str, Any]:
             text("select * from invoices where order_id=:o and kind='simplified'"), {"o": order_id}
         )
     ).first()
+    out = await _sale_body(db, order, items, pays, inv)
+    receipt = (await published_config(db)).receipt
+    if receipt is not None and receipt.review_url:
+        # M7.7b: the owner's review link as a QR on the receipt (never the e-invoice QR).
+        out["review_qr_svg"] = qr_svg(receipt.review_url)
+    return out
+
+
+async def _sale_body(
+    db: AsyncSession, order: Any, items: Any, pays: Any, inv: Any
+) -> dict[str, Any]:
     return {
         "id": str(order.id),
         "status": order.status,

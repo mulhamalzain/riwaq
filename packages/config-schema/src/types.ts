@@ -88,6 +88,16 @@ export interface TenantConfig {
     payment_methods?: ['cash' | 'card' | 'transfer', ...('cash' | 'card' | 'transfer')[]];
   };
   /**
+   * Receipt layout chosen in the designer (PRD 9.4). Legal fields (VAT number, invoice number, totals, e-invoice QR) are always printed and are not options here.
+   */
+  receipt?: {
+    show_branch?: boolean;
+    show_cr_number?: boolean;
+    show_payments?: boolean;
+    footer?: string;
+    review_url?: string;
+  };
+  /**
    * Display-only renames of built-in labels (never used on official invoices).
    */
   labels?: {
