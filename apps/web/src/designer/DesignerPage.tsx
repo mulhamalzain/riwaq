@@ -14,6 +14,7 @@ import {
   DesignerError, addField, addView, deleteField, deleteView, duplicateField, moveField, moveNav,
   recycleBin, restoreField, restoreView, toggleFieldHidden, toggleViewHidden, updateField,
 } from './ops';
+import { MenuPanel } from './MenuPanel';
 import { PosPanel } from './PosPanel';
 import { ReceiptPanel } from './ReceiptPanel';
 import { useDesigner } from './store';
@@ -253,6 +254,7 @@ export function DesignerPage() {
           </Card>
           <PosPanel config={config} run={run} />
           <ReceiptPanel config={config} run={run} />
+          <MenuPanel config={config} run={run} />
           <Card className="flex flex-col gap-2">
             <h2 className="text-lg font-semibold text-text">{t('designer.bin')}</h2>
             <p className="text-sm text-text-muted">{t('designer.binHint')}</p>

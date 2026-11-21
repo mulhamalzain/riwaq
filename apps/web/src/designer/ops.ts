@@ -240,3 +240,20 @@ export function setReceipt(cfg: TenantConfig, patch: Partial<ReceiptOptions>): T
   next.receipt = receipt;
   return next;
 }
+
+type StorefrontOptions = NonNullable<TenantConfig['storefront']>;
+
+/** Public menu options (M7.7c). The colour is kept as chosen; contrast correction happens where it is shown. */
+export function setStorefront(cfg: TenantConfig, patch: Partial<StorefrontOptions>): TenantConfig {
+  const brand = patch.brand_color;
+  if (brand !== undefined && !/^#[0-9A-Fa-f]{6}$/.test(brand)) throw new DesignerError('designer.menu.badColor');
+  const next = clone(cfg);
+  next.storefront = { ...next.storefront, ...patch, ...(brand ? { brand_color: brand.toUpperCase() } : {}) };
+  return next;
+}
+
+export function moveMenuSection(cfg: TenantConfig, shown: string[], id: string, toIndex: number): TenantConfig {
+  const order = shown.filter((c) => c !== id);
+  order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, id);
+  return setStorefront(cfg, { section_order: order });
+}

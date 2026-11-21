@@ -40,6 +40,15 @@
         "review_url": { "type": "string", "maxLength": 200, "pattern": "^https://[^ <>\"]+$" }
       }
     },
+    "storefront": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Public menu look chosen in the designer (PRD 9.4); used by the public menu (M13). The brand colour is auto-corrected for contrast where it is shown.",
+      "properties": {
+        "brand_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "section_order": { "type": "array", "maxItems": 200, "items": { "type": "string", "minLength": 1, "maxLength": 64 } }
+      }
+    },
     "labels": {
       "type": "object",
       "description": "Display-only renames of built-in labels (never used on official invoices).",

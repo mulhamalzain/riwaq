@@ -9,6 +9,7 @@ import {
   deleteView,
   duplicateField,
   moveCategory,
+  moveMenuSection,
   moveField,
   moveNav,
   recycleBin,
@@ -16,6 +17,7 @@ import {
   restoreView,
   setPos,
   setReceipt,
+  setStorefront,
   toggleFieldHidden,
   updateField,
 } from './ops';
@@ -124,5 +126,17 @@ describe('receipt layout operations (M7.7b)', () => {
     expect(() => setReceipt(base, { review_url: 'http://example.com' })).toThrow(DesignerError);
     expect(() => setReceipt(base, { review_url: 'javascript:alert(1)' })).toThrow(DesignerError);
     expect(setReceipt(base, { review_url: '' }).receipt).toEqual({});
+  });
+});
+
+describe('public menu operations (M7.7c)', () => {
+  it('stores the brand colour in upper case and refuses anything that is not #RRGGBB', () => {
+    expect(setStorefront(base, { brand_color: '#f5d90a' }).storefront).toEqual({ brand_color: '#F5D90A' });
+    expect(() => setStorefront(base, { brand_color: 'red' })).toThrow(DesignerError);
+    expect(() => setStorefront(base, { brand_color: '#FFF' })).toThrow(DesignerError);
+  });
+
+  it('moves a menu section from the order shown', () => {
+    expect(moveMenuSection(base, ['a', 'b', 'c'], 'b', 0).storefront?.section_order).toEqual(['b', 'a', 'c']);
   });
 });

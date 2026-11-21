@@ -98,6 +98,16 @@ export interface TenantConfig {
     review_url?: string;
   };
   /**
+   * Public menu look chosen in the designer (PRD 9.4); used by the public menu (M13). The brand colour is auto-corrected for contrast where it is shown.
+   */
+  storefront?: {
+    brand_color?: string;
+    /**
+     * @maxItems 200
+     */
+    section_order?: string[];
+  };
+  /**
    * Display-only renames of built-in labels (never used on official invoices).
    */
   labels?: {

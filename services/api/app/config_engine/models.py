@@ -37,6 +37,17 @@ class Receipt(BaseModel):
     ] = None
 
 
+class Storefront(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    brand_color: Annotated[str | None, Field(pattern='^#[0-9A-Fa-f]{6}$')] = None
+    section_order: Annotated[
+        list[Annotated[str, StringConstraints(min_length=1, max_length=64)]] | None,
+        Field(max_length=200),
+    ] = None
+
+
 LabelsAdditionalProperty = TypeAliasType(
     "LabelsAdditionalProperty", Annotated[str, Field(max_length=60, min_length=1)]
 )
@@ -254,6 +265,12 @@ class TenantConfig(BaseModel):
         Receipt | None,
         Field(
             description='Receipt layout chosen in the designer (PRD 9.4). Legal fields (VAT number, invoice number, totals, e-invoice QR) are always printed and are not options here.'
+        ),
+    ] = None
+    storefront: Annotated[
+        Storefront | None,
+        Field(
+            description='Public menu look chosen in the designer (PRD 9.4); used by the public menu (M13). The brand colour is auto-corrected for contrast where it is shown.'
         ),
     ] = None
     labels: Annotated[
