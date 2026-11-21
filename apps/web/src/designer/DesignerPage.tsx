@@ -16,6 +16,7 @@ import {
 } from './ops';
 import { HomePanel } from './HomePanel';
 import { MenuPanel } from './MenuPanel';
+import { ModulesPanel } from './ModulesPanel';
 import { PosPanel } from './PosPanel';
 import { ReceiptPanel } from './ReceiptPanel';
 import { useDesigner } from './store';
@@ -257,6 +258,7 @@ export function DesignerPage() {
           <ReceiptPanel config={config} run={run} />
           <MenuPanel config={config} run={run} />
           <HomePanel config={config} run={run} />
+          <ModulesPanel config={config} run={run} />
           <Card className="flex flex-col gap-2">
             <h2 className="text-lg font-semibold text-text">{t('designer.bin')}</h2>
             <p className="text-sm text-text-muted">{t('designer.binHint')}</p>

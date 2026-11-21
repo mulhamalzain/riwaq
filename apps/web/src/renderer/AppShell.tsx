@@ -7,6 +7,7 @@ import { NavLink, useNavigate } from 'react-router';
 import { AssistantLauncher } from '../assistant/AssistantPanel';
 import { useSession } from '../lib/session';
 import { logout } from '../lib/tenant';
+import { moduleOn } from '../lib/modules';
 import { useConfig } from './data';
 import { NavIcon } from './icons';
 
@@ -22,6 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const canSell = useSession((st) => st.me?.permissions.includes('pos.sell') ?? false);
   const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
   const canAsk = useSession((st) => st.me?.permissions.includes('ai.use') ?? false);
+  const showPos = canSell && moduleOn(config.data?.config, 'pos'); // M7.7e: module off hides the link
   const views = new Map((config.data?.config.views ?? []).map((v) => [v.key, v]));
   const items = (config.data?.config.navigation ?? []).filter((n) => !n.hidden && views.get(n.view) && !views.get(n.view)?.hidden);
 
@@ -55,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {t('nav.home')}
               </NavLink>
             </li>
-            {canSell ? (
+            {showPos ? (
               <li className="shrink-0">
                 <NavLink to="/pos" className={LINK}>
                   <NavIcon name="cash" className="size-5" />

@@ -20,6 +20,7 @@ import {
   setReceipt,
   setStorefront,
   toggleMetric,
+  toggleModule,
   toggleFieldHidden,
   updateField,
 } from './ops';
@@ -152,5 +153,15 @@ describe('home metrics operations (M7.7d)', () => {
 
   it('moves a metric', () => {
     expect(moveMetric(base, 'low_stock', 0).home?.metrics).toEqual(['low_stock', 'sales_today', 'compare_yesterday', 'top_products']);
+  });
+});
+
+describe('module operations (M7.7e)', () => {
+  it('turns a module off and on without touching the others', () => {
+    const off = toggleModule(base, 'pos', false);
+    expect(off.modules).not.toContain('pos');
+    expect(off.modules.length).toBe(base.modules.length - 1);
+    expect(toggleModule(off, 'pos', true).modules).toContain('pos');
+    expect(toggleModule(base, 'pos', true).modules).toEqual(base.modules); // already on: unchanged
   });
 });

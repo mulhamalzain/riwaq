@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError, api } from '../lib/api';
+import { moduleOn } from '../lib/modules';
 import { useConfig } from '../renderer/data';
 import { parseRiyals } from '../renderer/format';
 import { useCatalog, useCurrentShift, useRefreshPos, type Catalog, type Sale } from './api';
@@ -61,6 +62,23 @@ const GRID: Record<CardSize, { list: string; card: string; name: string }> = {
   medium: { list: 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4', card: 'min-h-24', name: 'text-base' },
   large: { list: 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3', card: 'min-h-32', name: 'text-lg' },
 };
+
+/** M7.7e: the cashier module was turned off in the designer. */
+function ModuleOff() {
+  const { t } = useTranslation();
+  const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
+  return (
+    <main className="mx-auto flex max-w-sm flex-col gap-4 px-4 py-10">
+      <h1 className="text-2xl text-text">{t('pos.title')}</h1>
+      <p role="status" className="text-text">{t('pos.moduleOff')}</p>
+      {canDesign ? (
+        <Link to="/designer" className="inline-flex min-h-11 items-center self-start rounded-button bg-primary px-4 font-medium text-on-primary hover:bg-primary-pressed">
+          {t('pos.openDesigner')}
+        </Link>
+      ) : null}
+    </main>
+  );
+}
 
 function ProductGrid({ catalog }: { catalog: Catalog }) {
   const { t } = useTranslation();
@@ -160,6 +178,7 @@ export function PosPage() {
   const tenantId = useSession((st) => st.me?.tenant.id ?? '');
   const [sale, setSale] = useState<Sale | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const posOn = moduleOn(useConfig().data?.config, 'pos'); // offline without config: stays on
   const inclusive = catalog.data?.prices_include_vat ?? true;
   const total = useMemo(
     () => computeTotals(lines.map((l) => ({ unitPrice: l.product.price, qtyMilli: l.qtyMilli, taxBp: l.product.tax_bp })), inclusive).gross,
@@ -169,6 +188,7 @@ export function PosPage() {
   if (catalog.isPending || shift.isPending) {
     return <div className="p-6" aria-busy="true"><Skeleton className="h-10 w-1/3" /><Skeleton className="mt-4 h-60" /></div>;
   }
+  if (!posOn) return <ModuleOff />;
   if (!shift.data?.shift) return <OpenShift onOpened={() => void refresh()} />;
   if (!catalog.data) return null;
 

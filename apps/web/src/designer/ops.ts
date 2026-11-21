@@ -284,3 +284,14 @@ export function moveMetric(cfg: TenantConfig, key: HomeMetricKey, toIndex: numbe
   order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, key);
   return withMetrics(cfg, order);
 }
+
+type ModuleKey = TenantConfig['modules'][number];
+
+/** Turns a whole module on or off (M7.7e). */
+export function toggleModule(cfg: TenantConfig, key: ModuleKey, on: boolean): TenantConfig {
+  const has = cfg.modules.includes(key);
+  if (has === on) return cfg;
+  const next = clone(cfg);
+  next.modules = on ? [...next.modules, key] : next.modules.filter((m) => m !== key);
+  return next;
+}

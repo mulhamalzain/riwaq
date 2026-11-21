@@ -5,6 +5,7 @@ from typing import Final
 MESSAGES: Final[dict[str, str]] = {
     "OK": "النظام يعمل.",
     "NOT_FOUND": "غير موجود.",
+    "MODULE_OFF": "وحدة الكاشير متوقفة. فعّلها من المصمّم.",
     "PERMISSION_DENIED": "ليس لديك صلاحية لهذا الإجراء.",
     "SESSION_EXPIRED": "انتهت الجلسة. سجّل الدخول مرة أخرى.",
     "UNEXPECTED": "حدث خطأ غير متوقع. حاول مرة أخرى، وإن تكرر تواصل مع الدعم.",

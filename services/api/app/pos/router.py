@@ -820,6 +820,10 @@ async def create_sale(
         response.status_code = 200
         return await sale_payload(ctx.db, existing.id)
     occurred = body.occurred_at
+    # M7.7e: cashier module off -> no new sales. Offline sales (occurred_at set) were already
+    # paid for at the counter, so they are always accepted on sync.
+    if occurred is None and "pos" not in (await published_config(ctx.db)).modules:
+        raise AppError("MODULE_OFF", status_code=409)
     if occurred is not None:
         now = datetime.now(UTC)
         if (
