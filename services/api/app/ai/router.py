@@ -186,6 +186,11 @@ async def apply_route(body: ApplyIn, ctx: AiUser, request: Request) -> dict[str,
     if raw is None:
         raise AppError("NOT_FOUND", status_code=404)
     saved = json.loads(raw)
+    # M8.12: the assistant never grants more than the role has. Applying needs the same
+    # permission as doing the change by hand (prices: catalog.edit; screens: builder.publish).
+    needed = "catalog.edit" if saved.get("kind") == "catalog" else "builder.publish"
+    if not can(ctx.principal, needed):
+        raise AppError("PERMISSION_DENIED", status_code=403)
     if saved.get("kind") == "catalog":
         try:
             undo = await apply_plan(ctx, saved["plan"])

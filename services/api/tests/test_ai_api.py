@@ -122,3 +122,53 @@ async def test_preview_has_before_and_after(client: AsyncClient) -> None:
     modules = (await _propose(client, s.auth, "فعّل وحدة المواعيد")).json()["compare"]
     assert modules[0]["title"] == "الوحدات المفعّلة"
     assert "المواعيد" not in modules[0]["before"] and "المواعيد" in modules[0]["after"]
+
+
+async def _staff_auth(client: AsyncClient, sms, owner, role_key: str) -> dict[str, str]:  # type: ignore[no-untyped-def]
+    from tests.api_helpers import login_with_otp, new_phone
+
+    phone = new_phone()
+    res = await client.post(
+        "/api/v1/staff",
+        json={"phone": phone, "display_name": "موظف", "role_key": role_key},
+        headers=owner.auth,
+    )
+    assert res.status_code == 201
+    staff = await login_with_otp(client, sms, phone)
+    token = (
+        await client.post(
+            "/api/v1/auth/select-tenant", json={"tenant_id": owner.tenant_id}, headers=staff.auth
+        )
+    ).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def test_apply_needs_the_same_permission_as_doing_it_by_hand(
+    client: AsyncClient, sms
+) -> None:  # type: ignore[no-untyped-def]
+    """M8.12: «تطبيق» must not bypass roles. A manager (no builder.publish) cannot publish
+    screens through the assistant; a role with only ai.use cannot change prices."""
+    owner = await signup_tenant(client, name="مقهى الأدوار", business_type="cafe")
+    manager = await _staff_auth(client, sms, owner, "manager")
+    proposal = (await _propose(client, manager)).json()["proposal_id"]
+    res = await client.post("/api/v1/ai/apply", json={"proposal_id": proposal}, headers=manager)
+    assert res.status_code == 403
+    assert res.json() == {"code": "PERMISSION_DENIED", "message": "ليس لديك صلاحية لهذا الإجراء."}
+    versions = (await client.get("/api/v1/config/versions", headers=owner.auth)).json()["items"]
+    assert [v["source"] for v in versions] == ["template"]
+
+    res = await client.post(
+        "/api/v1/roles",
+        json={"key": "helper", "name": "مساعد", "permissions": ["ai.use", "reports.view"]},
+        headers=owner.auth,
+    )
+    assert res.status_code == 201
+    helper = await _staff_auth(client, sms, owner, "helper")
+    proposal = (await _propose(client, helper, "ارفع سعر اللاتيه ريالين")).json()["proposal_id"]
+    res = await client.post("/api/v1/ai/apply", json={"proposal_id": proposal}, headers=helper)
+    assert res.status_code == 403
+
+    # The owner (every permission) still applies normally.
+    proposal = (await _propose(client, owner.auth)).json()["proposal_id"]
+    res = await client.post("/api/v1/ai/apply", json={"proposal_id": proposal}, headers=owner.auth)
+    assert res.status_code == 200
