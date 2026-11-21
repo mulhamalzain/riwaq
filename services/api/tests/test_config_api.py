@@ -305,3 +305,36 @@ async def test_recycle_bin_items_older_than_30_days_are_purged(client: AsyncClie
     remaining = {f["key"] for f in _entity(saved, "external_order")["fields"]}
     assert "notes" not in remaining
     assert "contact_phone" in remaining
+
+
+async def test_cashier_layout_is_part_of_the_config(client: AsyncClient) -> None:
+    """M7.7a (PRD 9.4): cashier layout lives in the published config (draft -> publish)."""
+    s = await signup_tenant(client, name="مقهى الكاشير", business_type="cafe")
+    cfg, version = await _draft(client, s)
+    assert "pos" not in cfg  # optional: older configs keep working
+    cfg["pos"] = {
+        "card_size": "large",
+        "category_order": ["c2", "c1"],
+        "payment_methods": ["card", "cash"],
+    }
+    res = await _save(client, s, cfg, version)
+    assert res.status_code == 200, res.text
+    diff = (await client.get("/api/v1/config/diff", headers=s.auth)).json()["changes"]
+    assert "تعديل إعدادات الكاشير" in diff
+    res = await client.post(
+        "/api/v1/config/publish", json={"draft_version": version + 1}, headers=s.auth
+    )
+    assert res.status_code == 200
+    published = (await client.get("/api/v1/config", headers=s.auth)).json()["config"]
+    assert published["pos"] == cfg["pos"]
+
+    for bad in (
+        {"card_size": "huge"},
+        {"payment_methods": []},
+        {"payment_methods": ["cash", "cash"]},
+        {"payment_methods": ["bitcoin"]},
+        {"other": 1},
+    ):
+        cfg2, v2 = await _draft(client, s)
+        cfg2["pos"] = bad
+        assert (await _save(client, s, cfg2, v2)).status_code == 422, bad

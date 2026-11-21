@@ -7,10 +7,10 @@ import type { Sale } from './api';
 import { useCart } from './cart';
 import { useSession } from '../lib/session';
 import { enqueueSale, isNetworkError } from '../offline/outbox';
+import { useConfig } from '../renderer/data';
+import { posLayout, type PayMethod } from './layout';
 
-const METHODS = ['cash', 'card', 'transfer'] as const;
-
-type Method = 'cash' | 'card' | 'transfer';
+type Method = PayMethod;
 const QUICK = [1000, 5000, 10000, 50000]; // 10, 50, 100, 500 riyals
 
 /** Payment: cash defaults to the exact amount so a simple sale is three taps (PRD 1.4). */
@@ -23,7 +23,8 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
   const tenantId = useSession((s) => s.me?.tenant.id ?? '');
   const { t } = useTranslation();
   const { lines, idempotencyKey, reset } = useCart();
-  const [method, setMethod] = useState<Method>('cash');
+  const methods = posLayout(useConfig().data?.config).paymentMethods; // M7.7a: chosen in the designer
+  const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
   const [tenderedText, setTenderedText] = useState(halalasToInput(total));
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -73,8 +74,8 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
         <h2 className="text-lg font-semibold text-text">{t('pos.due')}</h2>
         <span className="font-display text-4xl text-text"><Money halalas={total} /></span>
       </div>
-      <div role="radiogroup" aria-label={t('pos.method')} className="grid grid-cols-3 gap-2">
-        {METHODS.map((m) => (
+      <div role="radiogroup" aria-label={t('pos.method')} className={`grid gap-2 ${methods.length === 1 ? 'grid-cols-1' : methods.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+        {methods.map((m) => (
           <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}
             className="min-h-14 rounded-button border border-border-input text-base text-text aria-checked:border-primary aria-checked:bg-primary-tint aria-checked:text-primary">
             {t(`pos.${m}`)}

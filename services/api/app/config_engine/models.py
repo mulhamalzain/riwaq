@@ -9,6 +9,21 @@ from typing import Annotated, Any, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from typing_extensions import TypeAliasType
 
+
+class Pos(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    card_size: Literal['small', 'medium', 'large'] | None = None
+    category_order: Annotated[
+        list[Annotated[str, StringConstraints(min_length=1, max_length=64)]] | None,
+        Field(max_length=200),
+    ] = None
+    payment_methods: Annotated[
+        list[Literal['cash', 'card', 'transfer']] | None, Field(min_length=1)
+    ] = None
+
+
 LabelsAdditionalProperty = TypeAliasType(
     "LabelsAdditionalProperty", Annotated[str, Field(max_length=60, min_length=1)]
 )
@@ -216,6 +231,12 @@ class TenantConfig(BaseModel):
     entities: Annotated[list[Entity], Field(max_length=50)]
     views: Annotated[list[View], Field(max_length=40)]
     navigation: Annotated[list[NavItem], Field(max_length=40)]
+    pos: Annotated[
+        Pos | None,
+        Field(
+            description='Cashier layout chosen in the designer (PRD 9.4). Optional; missing keys use defaults.'
+        ),
+    ] = None
     labels: Annotated[
         dict[str, LabelsAdditionalProperty] | None,
         Field(

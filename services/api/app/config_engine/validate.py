@@ -33,6 +33,7 @@ MESSAGES: dict[str, str] = {
     "DUPLICATE_ENTITY": "يوجد كيان بنفس الرمز: {key}.",
     "DUPLICATE_FIELD": "يوجد حقل بنفس الرمز في {entity}: {key}.",
     "DUPLICATE_VIEW": "توجد شاشة بنفس الرمز: {key}.",
+    "DUPLICATE_PAYMENT": "طريقة الدفع مكررة في إعدادات الكاشير.",
     "UNKNOWN_ENTITY": "الشاشة «{view}» مرتبطة بكيان غير موجود.",
     "UNKNOWN_FIELD": "الشاشة «{view}» تستخدم حقلًا غير موجود.",
     "UNKNOWN_VIEW": "القائمة تشير إلى شاشة غير موجودة.",
@@ -111,6 +112,10 @@ def _semantic(cfg: TenantConfig) -> list[Problem]:
 
     for key in _duplicates([v.key for v in cfg.views]):
         out.append(_problem("DUPLICATE_VIEW", f"views.{key}", key=key))
+    if cfg.pos is not None and cfg.pos.payment_methods is not None:
+        methods = [str(getattr(m, "value", m)) for m in cfg.pos.payment_methods]
+        if _duplicates(methods):
+            out.append(_problem("DUPLICATE_PAYMENT", "pos.payment_methods"))
     views = {v.key: v for v in live(cfg.views)}
     for view in views.values():
         target = entities.get(view.entity)

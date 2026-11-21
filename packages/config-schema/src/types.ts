@@ -74,6 +74,20 @@ export interface TenantConfig {
    */
   navigation: NavItem[];
   /**
+   * Cashier layout chosen in the designer (PRD 9.4). Optional; missing keys use defaults.
+   */
+  pos?: {
+    card_size?: 'small' | 'medium' | 'large';
+    /**
+     * @maxItems 200
+     */
+    category_order?: string[];
+    /**
+     * @minItems 1
+     */
+    payment_methods?: ['cash' | 'card' | 'transfer', ...('cash' | 'card' | 'transfer')[]];
+  };
+  /**
    * Display-only renames of built-in labels (never used on official invoices).
    */
   labels?: {

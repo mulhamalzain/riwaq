@@ -4,9 +4,11 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError, api } from '../lib/api';
+import { useConfig } from '../renderer/data';
 import { parseRiyals } from '../renderer/format';
 import { useCatalog, useCurrentShift, useRefreshPos, type Catalog, type Sale } from './api';
 import { useCart } from './cart';
+import { orderCategories, posLayout, type CardSize } from './layout';
 import { computeTotals } from './money';
 import { PaymentPanel } from './PaymentPanel';
 import { Receipt } from './Receipt';
@@ -53,8 +55,18 @@ function OpenShift({ onOpened }: { onOpened: () => void }) {
   );
 }
 
+/** Card size from the designer (M7.7a). Every size keeps cashier touch targets large (PRD 6). */
+const GRID: Record<CardSize, { list: string; card: string; name: string }> = {
+  small: { list: 'grid-cols-3 sm:grid-cols-4 xl:grid-cols-6', card: 'min-h-20', name: 'text-sm' },
+  medium: { list: 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4', card: 'min-h-24', name: 'text-base' },
+  large: { list: 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3', card: 'min-h-32', name: 'text-lg' },
+};
+
 function ProductGrid({ catalog }: { catalog: Catalog }) {
   const { t } = useTranslation();
+  const layout = posLayout(useConfig().data?.config);
+  const grid = GRID[layout.cardSize];
+  const categories = orderCategories(catalog.categories, layout.categoryOrder);
   const add = useCart((s) => s.add);
   const [category, setCategory] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -71,7 +83,7 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
           className="min-h-11 w-full rounded-field border border-border-input bg-surface ps-10 pe-3 text-base text-text" />
       </label>
       <div role="group" aria-label={t('pos.search')} className="flex gap-2 overflow-x-auto pb-1">
-        {[{ id: null, name: t('pos.all') }, ...catalog.categories].map((c) => (
+        {[{ id: null, name: t('pos.all') }, ...categories].map((c) => (
           <button key={c.id ?? 'all'} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}
             className="min-h-11 shrink-0 rounded-full border border-border px-4 text-sm text-text aria-pressed:border-primary aria-pressed:bg-primary-tint aria-pressed:text-primary">
             {c.name}
@@ -83,12 +95,12 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
       ) : visible.length === 0 ? (
         <p className="py-8 text-center text-text-muted">{t('pos.noResults')}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        <ul data-card-size={layout.cardSize} className={`grid gap-3 ${grid.list}`}>
           {visible.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => add(p)}
-                className="flex min-h-24 w-full flex-col items-start justify-between gap-2 rounded-card border border-border bg-surface p-3 text-start shadow-1 transition-transform duration-[var(--dur-press)] ease-riwaq hover:border-primary active:scale-[.98]">
-                <span className="text-base font-medium text-text">{p.name}</span>
+                className={`flex ${grid.card} w-full flex-col items-start justify-between gap-2 rounded-card border border-border bg-surface p-3 text-start shadow-1 transition-transform duration-[var(--dur-press)] ease-riwaq hover:border-primary active:scale-[.98]`}>
+                <span className={`${grid.name} font-medium text-text`}>{p.name}</span>
                 <Money halalas={p.price} className="text-text-muted" />
               </button>
             </li>

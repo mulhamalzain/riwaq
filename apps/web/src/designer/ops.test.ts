@@ -8,11 +8,13 @@ import {
   deleteField,
   deleteView,
   duplicateField,
+  moveCategory,
   moveField,
   moveNav,
   recycleBin,
   restoreField,
   restoreView,
+  setPos,
   toggleFieldHidden,
   updateField,
 } from './ops';
@@ -87,5 +89,24 @@ describe('designer operations', () => {
     expect(restoreView(cfg, 'external_calendar').navigation.map((n) => n.view)).toContain('external_calendar');
     const moved = moveNav(base, 'external_board', 0);
     expect(moved.navigation[0]?.view).toBe('external_board');
+  });
+});
+
+describe('cashier layout operations (M7.7a)', () => {
+  it('sets cashier options without mutating and keeps other options', () => {
+    const a = setPos(base, { card_size: 'small' });
+    const b = setPos(a, { payment_methods: ['cash'] });
+    expect(base.pos).toBeUndefined();
+    expect(b.pos).toEqual({ card_size: 'small', payment_methods: ['cash'] });
+  });
+
+  it('refuses to hide every payment method', () => {
+    expect(() => setPos(base, { payment_methods: [] as unknown as ['cash'] })).toThrow(DesignerError);
+  });
+
+  it('moves a category, starting from the order shown on the cashier', () => {
+    const next = moveCategory(base, ['a', 'b', 'c'], 'c', 0);
+    expect(next.pos?.category_order).toEqual(['c', 'a', 'b']);
+    expect(moveCategory(next, ['c', 'a', 'b'], 'c', 2).pos?.category_order).toEqual(['a', 'b', 'c']);
   });
 });

@@ -94,4 +94,6 @@ def describe_changes(old: TenantConfig, new: TenantConfig) -> list[str]:
         out.append(f"تفعيل وحدة «{MODULE_NAMES[module]}»")
     for module in sorted(set(old.modules) - set(new.modules)):
         out.append(f"إيقاف وحدة «{MODULE_NAMES[module]}»")
+    if old.pos != new.pos:
+        out.append("تعديل إعدادات الكاشير")
     return out

@@ -208,3 +208,20 @@ export function recycleBin(cfg: TenantConfig): BinItem[] {
   const views = cfg.views.filter((v) => v.deleted_at).map((v) => ({ kind: 'view' as const, key: v.key, entity: v.entity, label: v.label, deletedAt: v.deleted_at as string }));
   return [...fields, ...views].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 }
+
+type PosOptions = NonNullable<TenantConfig['pos']>;
+
+/** Cashier options (M7.7a). At least one payment method must stay visible. */
+export function setPos(cfg: TenantConfig, patch: Partial<PosOptions>): TenantConfig {
+  if (patch.payment_methods && patch.payment_methods.length === 0) throw new DesignerError('designer.pos.needOneMethod');
+  const next = clone(cfg);
+  next.pos = { ...next.pos, ...patch };
+  return next;
+}
+
+/** Moves a category starting from the order the cashier shows now (keyboard and buttons, PRD 9.4). */
+export function moveCategory(cfg: TenantConfig, shown: string[], id: string, toIndex: number): TenantConfig {
+  const order = shown.filter((c) => c !== id);
+  order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, id);
+  return setPos(cfg, { category_order: order });
+}
