@@ -1,8 +1,10 @@
 import type { TenantConfig } from '@riwaq/config-schema';
 import { describe, expect, it } from 'vitest';
 import cafe from '../../../../templates/cafe.json';
+import gallery from '../../../../templates/gallery.json';
 import {
   DesignerError,
+  addFromGallery,
   addField,
   addView,
   deleteField,
@@ -165,3 +167,22 @@ describe('module operations (M7.7e)', () => {
     expect(toggleModule(base, 'pos', true).modules).toEqual(base.modules); // already on: unchanged
   });
 });
+
+describe('ready-made screens gallery (M7.7f)', () => {
+  it('adds the entity, its screens and menu links; adding twice never collides', () => {
+    const queue = gallery.items.find((i) => i.id === 'car_queue')!;
+    const once = addFromGallery(base, queue as never);
+    const twice = addFromGallery(once, queue as never);
+    const added = twice.entities.slice(base.entities.length);
+    expect(added).toHaveLength(2);
+    expect(new Set(added.map((e) => e.key)).size).toBe(2);
+    const views = twice.views.slice(base.views.length);
+    expect(views).toHaveLength(4);
+    expect(new Set(twice.views.map((v) => v.key)).size).toBe(twice.views.length);
+    expect(views.every((v) => added.some((e) => e.key === v.entity))).toBe(true);
+    // Forms are reached from their list or board, so only non-form screens go in the menu.
+    expect(twice.navigation.length - base.navigation.length).toBe(2);
+    expect(base.entities).toHaveLength(cafeEntities); // input untouched
+  });
+});
+const cafeEntities = (cafe.config as unknown as TenantConfig).entities.length;

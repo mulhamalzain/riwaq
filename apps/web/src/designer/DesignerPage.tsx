@@ -14,6 +14,7 @@ import {
   DesignerError, addField, addView, deleteField, deleteView, duplicateField, moveField, moveNav,
   recycleBin, restoreField, restoreView, toggleFieldHidden, toggleViewHidden, updateField,
 } from './ops';
+import { GalleryPanel } from './GalleryPanel';
 import { HomePanel } from './HomePanel';
 import { MenuPanel } from './MenuPanel';
 import { ModulesPanel } from './ModulesPanel';
@@ -254,6 +255,7 @@ export function DesignerPage() {
               <Button type="submit" variant="secondary">{t('designer.addScreen')}</Button>
             </form>
           </Card>
+          <GalleryPanel run={run} />
           <PosPanel config={config} run={run} />
           <ReceiptPanel config={config} run={run} />
           <MenuPanel config={config} run={run} />

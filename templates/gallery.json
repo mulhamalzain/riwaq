@@ -1,0 +1,99 @@
+{
+  "description": "Ready-made screens for the designer gallery (PRD 9.4, M7.7f). Each item adds one records entity with its screens. Keys are made unique when added.",
+  "items": [
+    {
+      "id": "measurements",
+      "title": "مقاسات العميل",
+      "summary": "احفظ مقاسات كل عميل لتفصيل الثياب.",
+      "entity": {
+        "key": "measurement", "label": "مقاس", "label_plural": "مقاسات العملاء", "storage": "records", "title_field": "customer_name",
+        "fields": [
+          { "key": "customer_name", "label": "اسم العميل", "type": "short_text", "required": true, "searchable": true, "max_length": 120, "show_in": ["list", "detail"] },
+          { "key": "phone", "label": "رقم الجوال", "type": "phone", "show_in": ["list", "detail"] },
+          { "key": "length", "label": "الطول بالسنتيمتر", "type": "number", "min": 0, "show_in": ["list", "detail"] },
+          { "key": "shoulder", "label": "الكتف بالسنتيمتر", "type": "number", "min": 0, "show_in": ["detail"] },
+          { "key": "chest", "label": "الصدر بالسنتيمتر", "type": "number", "min": 0, "show_in": ["detail"] },
+          { "key": "sleeve", "label": "الكم بالسنتيمتر", "type": "number", "min": 0, "show_in": ["detail"] },
+          { "key": "notes", "label": "ملاحظات", "type": "long_text", "show_in": ["detail"] }
+        ]
+      },
+      "views": [
+        { "key": "measurements", "label": "مقاسات العملاء", "type": "list", "columns": ["customer_name", "phone", "length"] },
+        { "key": "measurement_form", "label": "مقاس جديد", "type": "form", "sections": [{ "key": "main", "label": "بيانات المقاس", "fields": ["customer_name", "phone", "length", "shoulder", "chest", "sleeve", "notes"] }] }
+      ]
+    },
+    {
+      "id": "car_queue",
+      "title": "طابور السيارات",
+      "summary": "تابع كل سيارة من الانتظار حتى تصبح جاهزة.",
+      "entity": {
+        "key": "car_visit", "label": "سيارة", "label_plural": "طابور السيارات", "storage": "records", "title_field": "plate",
+        "fields": [
+          { "key": "plate", "label": "رقم اللوحة", "type": "plate_sa", "required": true, "searchable": true, "show_in": ["list", "detail"] },
+          { "key": "phone", "label": "رقم الجوال", "type": "phone", "show_in": ["list", "detail"] },
+          { "key": "stage", "label": "المرحلة", "type": "select", "required": true, "default": "waiting", "show_in": ["list", "detail"],
+            "options": [{ "value": "waiting", "label": "في الانتظار" }, { "value": "washing", "label": "قيد الغسيل" }, { "value": "ready", "label": "جاهزة" }] }
+        ]
+      },
+      "views": [
+        { "key": "car_board", "label": "طابور السيارات", "type": "kanban", "stage_field": "stage" },
+        { "key": "car_form", "label": "سيارة جديدة", "type": "form", "sections": [{ "key": "main", "label": "بيانات السيارة", "fields": ["plate", "phone", "stage"] }] }
+      ]
+    },
+    {
+      "id": "chair_booking",
+      "title": "حجز كرسي",
+      "summary": "مواعيد الحلاقة على تقويم واضح.",
+      "entity": {
+        "key": "chair_booking", "label": "حجز", "label_plural": "حجوزات الكراسي", "storage": "records", "title_field": "customer_name",
+        "fields": [
+          { "key": "customer_name", "label": "اسم العميل", "type": "short_text", "required": true, "searchable": true, "max_length": 120, "show_in": ["list", "detail"] },
+          { "key": "phone", "label": "رقم الجوال", "type": "phone", "show_in": ["list", "detail"] },
+          { "key": "starts_at", "label": "الموعد", "type": "datetime", "required": true, "show_in": ["list", "detail"] }
+        ]
+      },
+      "views": [
+        { "key": "chair_calendar", "label": "مواعيد الكراسي", "type": "calendar", "date_field": "starts_at" },
+        { "key": "chair_form", "label": "حجز جديد", "type": "form", "sections": [{ "key": "main", "label": "بيانات الحجز", "fields": ["customer_name", "phone", "starts_at"] }] }
+      ]
+    },
+    {
+      "id": "deliveries",
+      "title": "طلبات التوصيل",
+      "summary": "تابع طلبات التوصيل حتى تصل إلى العميل.",
+      "entity": {
+        "key": "delivery", "label": "طلب توصيل", "label_plural": "طلبات التوصيل", "storage": "records", "title_field": "customer_name",
+        "fields": [
+          { "key": "customer_name", "label": "اسم العميل", "type": "short_text", "required": true, "searchable": true, "max_length": 120, "show_in": ["list", "detail"] },
+          { "key": "phone", "label": "رقم الجوال", "type": "phone", "required": true, "show_in": ["list", "detail"] },
+          { "key": "address", "label": "العنوان", "type": "long_text", "required": true, "show_in": ["detail"] },
+          { "key": "amount", "label": "المبلغ", "type": "money", "min": 0, "show_in": ["list", "detail"] },
+          { "key": "stage", "label": "الحالة", "type": "select", "required": true, "default": "new", "show_in": ["list", "detail"],
+            "options": [{ "value": "new", "label": "جديد" }, { "value": "on_way", "label": "في الطريق" }, { "value": "delivered", "label": "وصل" }] }
+        ]
+      },
+      "views": [
+        { "key": "delivery_board", "label": "طلبات التوصيل", "type": "kanban", "stage_field": "stage" },
+        { "key": "delivery_form", "label": "طلب توصيل جديد", "type": "form", "sections": [{ "key": "main", "label": "بيانات الطلب", "fields": ["customer_name", "phone", "address", "amount", "stage"] }] }
+      ]
+    },
+    {
+      "id": "expiry",
+      "title": "متابعة الصلاحية",
+      "summary": "اعرف ما تنتهي صلاحيته قريبًا قبل أن يتلف.",
+      "entity": {
+        "key": "expiry_item", "label": "صنف", "label_plural": "متابعة الصلاحية", "storage": "records", "title_field": "item_name",
+        "fields": [
+          { "key": "item_name", "label": "اسم الصنف", "type": "short_text", "required": true, "searchable": true, "max_length": 120, "show_in": ["list", "detail"] },
+          { "key": "quantity", "label": "الكمية", "type": "number", "min": 0, "show_in": ["list", "detail"] },
+          { "key": "expires_on", "label": "تاريخ الانتهاء", "type": "date", "required": true, "show_in": ["list", "detail"] }
+        ]
+      },
+      "views": [
+        { "key": "expiry_list", "label": "متابعة الصلاحية", "type": "list", "columns": ["item_name", "quantity", "expires_on"] },
+        { "key": "expiry_calendar", "label": "تقويم الصلاحية", "type": "calendar", "date_field": "expires_on" },
+        { "key": "expiry_form", "label": "صنف جديد", "type": "form", "sections": [{ "key": "main", "label": "بيانات الصنف", "fields": ["item_name", "quantity", "expires_on"] }] }
+      ]
+    }
+  ]
+}

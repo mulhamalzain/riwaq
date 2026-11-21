@@ -295,3 +295,30 @@ export function toggleModule(cfg: TenantConfig, key: ModuleKey, on: boolean): Te
   next.modules = on ? [...next.modules, key] : next.modules.filter((m) => m !== key);
   return next;
 }
+
+/** One ready-made screen from templates/gallery.json (M7.7f). */
+export interface GalleryItem {
+  id: string;
+  title: string;
+  summary: string;
+  entity: Entity;
+  views: Omit<View, 'entity'>[];
+}
+
+/** Adds a ready-made screen to the draft: its entity, screens and menu links, with fresh keys
+ * when the gallery keys are taken (the same item can be added twice). */
+export function addFromGallery(cfg: TenantConfig, item: GalleryItem): TenantConfig {
+  const next = clone(cfg);
+  const liveViews = next.views.filter((v) => !v.deleted_at).length;
+  if (liveViews + item.views.length > 40 || next.entities.length >= 50) throw new DesignerError('designer.errors.limit');
+  const entityKeys = next.entities.map((e) => e.key);
+  const entityKey = entityKeys.includes(item.entity.key) ? newKey(item.entity.key, entityKeys) : item.entity.key;
+  next.entities.push({ ...clone(item.entity), key: entityKey });
+  for (const view of item.views) {
+    const viewKeys = next.views.map((v) => v.key);
+    const key = viewKeys.includes(view.key) ? newKey(view.key, viewKeys) : view.key;
+    next.views.push({ ...clone(view), key, entity: entityKey } as View);
+    if (view.type !== 'form') next.navigation.push({ view: key, icon: view.type === 'kanban' ? 'kanban' : view.type === 'calendar' ? 'calendar' : 'list' });
+  }
+  return next;
+}
