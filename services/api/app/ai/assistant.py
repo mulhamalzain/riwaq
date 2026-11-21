@@ -79,7 +79,8 @@ HELP_TOPICS = {
     "designer", "other",
 }  # fmt: skip
 HELP_ROUTES = {
-    "branding": "/designer", "designer": "/designer", "shift": "/pos/close", "refund": "/pos",
+    "branding": "/designer?panel=logo", "designer": "/designer",
+    "shift": "/pos/close", "refund": "/pos",
     "receipt": "/pos",
 }  # fmt: skip
 _PLATE = normalize("لوحة")

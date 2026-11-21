@@ -64,11 +64,12 @@ export async function api<T>(
       method,
       credentials: 'same-origin',
       headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        // FormData (file uploads): the browser sets the multipart content type and boundary.
+        ...(body === undefined || body instanceof FormData ? {} : { 'content-type': 'application/json' }),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...CSRF,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
       signal,
     });
   } catch {
@@ -81,4 +82,22 @@ export async function api<T>(
   if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** GET a file with the session (e.g. the shop logo). null when there is none (404). */
+export async function apiBlob(path: string, retry = true): Promise<Blob | null> {
+  const token = useSession.getState().accessToken;
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      credentials: 'same-origin',
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...CSRF },
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK', i18n.t('errors.network'));
+  }
+  if (res.status === 401 && retry && token && (await refreshSession())) return apiBlob(path, false);
+  if (res.status === 404) return null;
+  if (!res.ok) throw await toError(res);
+  return res.blob();
 }

@@ -12,12 +12,14 @@ from app.ai.router import router as ai_router
 from app.ai.store import MemoryAiStore, RedisAiStore
 from app.auth.router import router as auth_router
 from app.auth.sms import DevInboxSms, DisabledSms, LogSms, SmsSender
+from app.branding.router import router as branding_router
 from app.config_engine.router import router as config_router
 from app.core.config import Settings
 from app.core.deps import public
 from app.core.errors import AppError, install_error_handlers
 from app.core.messages import message
 from app.core.ratelimit import RateLimiter, RedisRateLimiter
+from app.core.storage import MemoryStorage, S3Storage
 from app.pos.router import router as pos_router
 from app.reports.router import router as reports_router
 from app.tenancy.router import router as tenancy_router
@@ -66,6 +68,12 @@ def create_app(
         app.state.redis = redis
         app.state.ai_provider = ai_provider if ai_provider is not None else get_provider()
         app.state.ai_store = RedisAiStore(redis) if redis is not None else MemoryAiStore()
+        # Files: S3 (SeaweedFS in Compose) when configured; memory in tests.
+        app.state.storage = (
+            S3Storage(conf.s3_endpoint, conf.s3_access_key, conf.s3_secret_key, conf.s3_bucket)
+            if conf.s3_endpoint and conf.env != "test"
+            else MemoryStorage()
+        )
         if sms is not None:
             app.state.sms = sms
         elif conf.env == "prod":
@@ -98,6 +106,7 @@ def create_app(
     app.include_router(zatca_router)
     app.include_router(ai_router)
     app.include_router(reports_router)
+    app.include_router(branding_router)
     return app
 
 

@@ -16,11 +16,13 @@ import {
 } from './ops';
 import { GalleryPanel } from './GalleryPanel';
 import { HomePanel } from './HomePanel';
+import { LogoPanel } from './LogoPanel';
 import { MenuPanel } from './MenuPanel';
 import { ModulesPanel } from './ModulesPanel';
 import { PosPanel } from './PosPanel';
 import { ReceiptPanel } from './ReceiptPanel';
 import { useDesigner } from './store';
+import { useSearchParams } from 'react-router';
 
 const FIELD_TYPES: FieldType[] = [
   'short_text', 'long_text', 'number', 'money', 'percent', 'date', 'time', 'datetime', 'select', 'multiselect',
@@ -73,6 +75,7 @@ export function DesignerPage() {
   const [viewType, setViewType] = useState<View['type']>('list');
   const [viewName, setViewName] = useState('');
   const [changes, setChanges] = useState<string[]>([]);
+  const [params] = useSearchParams(); // ?panel=logo from the assistant's «خذني إلى هناك»
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   const draft = useQuery({ queryKey: ['designer-draft'], queryFn: () => api<Draft>('/config/draft'), refetchOnWindowFocus: false });
@@ -255,6 +258,7 @@ export function DesignerPage() {
               <Button type="submit" variant="secondary">{t('designer.addScreen')}</Button>
             </form>
           </Card>
+          <LogoPanel focus={params.get('panel') === 'logo'} />
           <GalleryPanel run={run} />
           <PosPanel config={config} run={run} />
           <ReceiptPanel config={config} run={run} />

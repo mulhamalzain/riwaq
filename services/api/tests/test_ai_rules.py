@@ -119,7 +119,7 @@ async def test_help_has_take_me_there_button_when_the_screen_exists() -> None:
     assert result == {
         "kind": "help",
         "topic": "branding",
-        "action": {"label": "خذني إلى هناك", "to": "/designer"},
+        "action": {"label": "خذني إلى هناك", "to": "/designer?panel=logo"},
     }
 
 

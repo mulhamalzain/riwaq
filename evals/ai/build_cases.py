@@ -167,7 +167,7 @@ for text in (
 # Owner decisions 2026-11-20 (written here, not derived from any provider):
 for case in cases:
     if case["text"] == "كيف أغير شعار المحل؟":
-        case["to"] = "/designer"  # help with «خذني إلى هناك»
+        case["to"] = "/designer?panel=logo"  # «خذني إلى هناك» opens the logo screen (M7.7g)
     if case["text"].startswith("فعّل نظام الولاء"):
         case["kind"] = "unavailable"  # recognised, not applied until M12
         case["ops"] = [{"op": "update_loyalty_rule", "stamps_required": 6, "reward": "free_item"}]

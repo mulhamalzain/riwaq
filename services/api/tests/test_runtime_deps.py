@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 
 API = Path(__file__).resolve().parents[1]
-DIST_TO_MODULE = {"pyjwt": "jwt", "argon2-cffi": "argon2", "uvicorn": "uvicorn"}
+DIST_TO_MODULE = {"pyjwt": "jwt", "argon2-cffi": "argon2", "uvicorn": "uvicorn", "pillow": "PIL"}
 
 
 def _runtime_modules() -> set[str]:

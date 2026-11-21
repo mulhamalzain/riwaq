@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "prod"] = "dev"
     database_url: str = ""
     redis_url: str = ""
+    s3_endpoint: str = ""
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_bucket: str = "riwaq"
     jwt_secret: str = Field(min_length=32)
     access_ttl_seconds: int = 15 * 60
     refresh_ttl_days: int = 30

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
 import { useSession } from '../lib/session';
+import { useLogoUrl } from '../lib/logo';
 import { useConfig } from '../renderer/data';
 import { formatDateTime, formatHijri } from '../renderer/format';
 import type { Invoice, Sale } from './api';
@@ -11,17 +12,19 @@ import { receiptLayout, type ReceiptLayout } from './layout';
 
 const METHODS = ['cash', 'card', 'transfer'] as const;
 
-export function InvoiceView({ invoice, payments, layout = receiptLayout(undefined), reviewQrSvg }: {
+export function InvoiceView({ invoice, payments, layout = receiptLayout(undefined), reviewQrSvg, logoUrl }: {
   invoice: Invoice;
   payments?: Sale['payments'];
   layout?: ReceiptLayout;
   reviewQrSvg?: string;
+  logoUrl?: string | null;
 }) {
   const { t } = useTranslation();
   const credit = invoice.kind === 'credit_note';
   return (
     <article className="receipt mx-auto flex w-full max-w-sm flex-col gap-3 rounded-card border border-border bg-surface p-5 text-sm text-text">
       <header className="flex flex-col items-center gap-1 text-center">
+        {logoUrl ? <img src={logoUrl} alt={t('designer.logo.alt')} className="mb-1 h-16 w-auto max-w-40 object-contain" /> : null}
         <p className="font-display text-xl">{invoice.seller.name}</p>
         {layout.showBranch ? <p className="text-text-muted">{invoice.seller.branch}</p> : null}
         {invoice.seller.vat_number ? <p>{t('pos.vatNumber')}: <span className="tabular" dir="ltr">{invoice.seller.vat_number}</span></p> : null}
@@ -132,13 +135,14 @@ export function Receipt({ sale, onNewSale }: { sale: Sale; onNewSale: () => void
   const [refunding, setRefunding] = useState(false);
   const [creditNote, setCreditNote] = useState<Invoice | null>(null);
   const layout = receiptLayout(useConfig().data?.config);
+  const logoUrl = useLogoUrl();
 
   return (
     <main className="flex flex-col gap-4 p-4">
       <h1 className="sr-only">{creditNote ? t('pos.creditNoteTitle') : t('pos.receiptTitle')}</h1>
       <p role="status" className="text-center text-success">{creditNote ? t('pos.refunded') : t('pos.sold')}</p>
       <InvoiceView invoice={creditNote ?? sale.invoice} payments={creditNote ? undefined : sale.payments}
-        layout={layout} reviewQrSvg={creditNote ? undefined : sale.review_qr_svg} />
+        layout={layout} reviewQrSvg={creditNote ? undefined : sale.review_qr_svg} logoUrl={logoUrl} />
       {refunding && !creditNote ? (
         <RefundForm sale={sale} onDone={(note) => { setCreditNote(note); setRefunding(false); }} />
       ) : null}
