@@ -38,7 +38,7 @@ function Body({ metric }: { metric: HomeMetric }) {
         <ol aria-label={title} className="flex flex-col gap-1">
           {metric.items.map((item) => (
             <li key={item.name} className="flex justify-between gap-3 text-text">
-              <span className="truncate">{item.name}</span>
+              <span className="wrap-break-word">{item.name}</span>
               <span className="tabular text-text-muted">{t('home.metrics.qty', { qty: qty(item.qty_milli) })}</span>
             </li>
           ))}

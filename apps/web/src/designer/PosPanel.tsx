@@ -10,7 +10,7 @@ const SIZES: CardSize[] = ['small', 'medium', 'large'];
 
 /** «الكاشير» in the designer (M7.7a, PRD 9.4): card size, payment methods shown, category order.
  * Changes go to the draft like every other designer change (undo, preview, publish). */
-export function PosPanel({ config, run }: { config: TenantConfig; run: (change: (cfg: TenantConfig) => TenantConfig) => void }) {
+export function PosPanel({ config, run }: { config: TenantConfig; run: (change: (cfg: TenantConfig) => TenantConfig) => boolean }) {
   const { t } = useTranslation();
   const layout = posLayout(config);
   const catalog = useCatalog();
@@ -56,7 +56,7 @@ export function PosPanel({ config, run }: { config: TenantConfig; run: (change: 
           <ol className="flex flex-col gap-1">
             {categories.map((cat, i) => (
               <li key={cat.id} className="flex items-center gap-1">
-                <span className="flex-1 truncate text-text">{cat.name}</span>
+                <span className="min-w-0 flex-1 text-text wrap-break-word">{cat.name}</span>
                 <IconButton label={t('designer.moveUp', { name: cat.name })} icon={<ArrowUp aria-hidden className="size-4" />} disabled={i === 0}
                   onClick={() => run((c) => moveCategory(c, ids, cat.id, i - 1))} />
                 <IconButton label={t('designer.moveDown', { name: cat.name })} icon={<ArrowDown aria-hidden className="size-4" />} disabled={i === categories.length - 1}

@@ -20,6 +20,8 @@ from app.core.errors import AppError, install_error_handlers
 from app.core.messages import message
 from app.core.ratelimit import RateLimiter, RedisRateLimiter
 from app.core.storage import MemoryStorage, S3Storage
+from app.coredata.router import router as coredata_router
+from app.media.router import router as media_router
 from app.pos.router import router as pos_router
 from app.reports.router import router as reports_router
 from app.tenancy.router import router as tenancy_router
@@ -107,6 +109,8 @@ def create_app(
     app.include_router(ai_router)
     app.include_router(reports_router)
     app.include_router(branding_router)
+    app.include_router(coredata_router)
+    app.include_router(media_router)
     return app
 
 

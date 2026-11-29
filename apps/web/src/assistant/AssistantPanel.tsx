@@ -3,6 +3,7 @@ import { Button, IconButton } from '@riwaq/ui';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { useSession } from '../lib/session';
 import { useAssistant, type Answer } from './store';
 import { markVoiceError, speechRecognition, type Recognition } from './voice';
 
@@ -41,12 +42,11 @@ export function AssistantLauncher() {
   const launcher = useRef<HTMLButtonElement>(null);
   return (
     <>
-      {/* Phones: compact button in the header, so it never covers bottom bars such as the
-          cashier's «دفع». Tablet/desktop: floating at the bottom end (PRD 10.5). */}
+      {/* In the header on every size (owner rule: nothing floats over the cashier's buttons). */}
       <Button
         ref={launcher}
         variant="secondary"
-        className="md:fixed md:bottom-4 md:end-4 md:z-30 md:shadow-2"
+        className="shrink-0"
         aria-expanded={open}
         aria-controls="assistant-panel"
         aria-label={t('assistant.open')}
@@ -72,7 +72,8 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
   const recognition = useRef<Recognition | null>(null);
   const Speech = voiceOff ? null : speechRecognition();
   const elapsed = useSecondsSince(st.status === 'waiting' ? st.startedAt : null);
-  const suggestions = t('assistant.suggestions', { returnObjects: true }) as string[];
+  // Examples fit the shop's business type and only use what is built (templates/profiles.json).
+  const suggestions = useSession((s) => s.me?.profile?.ask) ?? [];
 
   useEffect(() => {
     input.current?.focus();
@@ -177,7 +178,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
           rows={2}
           maxLength={1000}
           value={text}
-          placeholder={t('assistant.placeholder')}
+          placeholder={suggestions[0] ? t('assistant.placeholder', { example: suggestions[0] }) : undefined}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) submit(e);

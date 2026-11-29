@@ -1,6 +1,7 @@
 import { Card, EmptyState, ReceiptIllustration, Skeleton } from '@riwaq/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { AppShell } from '../renderer/AppShell';
@@ -21,6 +22,9 @@ function noSalesYet(metrics: HomeMetric[]): boolean {
 export function HomePage() {
   const { t } = useTranslation();
   const me = useSession((s) => s.me);
+  const canSell = useSession((s) => s.me?.permissions.includes('pos.sell') ?? false);
+  const navigate = useNavigate();
+  const openPos = () => navigate('/pos');
   const home = useQuery({ queryKey: ['home-metrics'], queryFn: () => api<{ metrics: HomeMetric[] }>('/reports/home'), enabled: !!me });
   if (!me) return null;
   const metrics = home.data?.metrics ?? [];
@@ -38,7 +42,7 @@ export function HomePage() {
           <p role="status" className="text-text">{t('home.metrics.error')}</p>
         ) : noSalesYet(metrics) ? (
           <>
-            <Card><EmptyState illustration={<ReceiptIllustration />} text={t('home.empty')} /></Card>
+            <Card><EmptyState illustration={<ReceiptIllustration />} text={t('home.empty')} {...(canSell ? { actionLabel: t('home.openPos'), onAction: openPos } : {})} /></Card>
             {metrics.some((m) => !SALES_METRICS.has(m.key)) ? <HomeMetrics metrics={metrics.filter((m) => !SALES_METRICS.has(m.key))} /> : null}
           </>
         ) : metrics.length > 0 ? (

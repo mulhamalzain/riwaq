@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner } from './auth-helpers';
 
 // PRD 18.2 #13 / 15.1: 20 sales without internet -> reconnect -> each sale arrives exactly
 // once (idempotency keys), totals and counts match.
@@ -8,7 +8,7 @@ test('path 13: 20 offline sales sync once each after reconnecting @api', async (
   // WebKit needs ~60s for the same steps (passes with more time); this test only gets 3x.
   test.slow();
   await signupOwner(page, 'مقهى بلا إنترنت', 'cafe');
-  await page.getByRole('navigation', { name: 'القائمة الرئيسية' }).getByRole('link', { name: 'الكاشير' }).click();
+  await openNav(page, 'الكاشير');
   await page.getByLabel('المبلغ الافتتاحي').fill('0');
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();
   const status = page.getByRole('status', { name: 'حالة الاتصال' });

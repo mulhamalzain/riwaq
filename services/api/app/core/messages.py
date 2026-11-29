@@ -5,8 +5,11 @@ from typing import Final
 MESSAGES: Final[dict[str, str]] = {
     "OK": "النظام يعمل.",
     "NOT_FOUND": "غير موجود.",
+    "LIST_NOT_EMPTY": "القائمة فيها عناصر بالفعل. عدّلها أو أضف إليها.",
     "MODULE_OFF": "وحدة الكاشير متوقفة. فعّلها من المصمّم.",
     "LOGO_INVALID": "الملف ليس صورة صالحة. اختر صورة للشعار من جهازك.",
+    "IMAGE_INVALID": "الملف ليس صورة صالحة. اختر صورة من جهازك.",
+    "IMAGE_TOO_BIG": "حجم الصورة أكبر من 5 ميجابايت. اختر صورة أصغر.",
     "LOGO_TOO_BIG": "حجم الصورة أكبر من 5 ميجابايت. اختر صورة أصغر.",
     "PERMISSION_DENIED": "ليس لديك صلاحية لهذا الإجراء.",
     "SESSION_EXPIRED": "انتهت الجلسة. سجّل الدخول مرة أخرى.",
@@ -158,8 +161,8 @@ AI_PREVIEW: Final[dict[str, str]] = {
     "update_label": "تغيير التسمية «{old}» إلى «{new}».",
     "nav_show": "إظهار «{view}» في القائمة الجانبية.",
     "nav_hide": "إخفاء «{view}» من القائمة الجانبية.",
-    "create_product": "إضافة منتج «{name}» بسعر {price} في قسم «{category}».",
-    "create_product_plain": "إضافة منتج «{name}» بسعر {price}.",
+    "create_product": "إضافة {noun} «{name}» بسعر {price} في قسم «{category}».",
+    "create_product_plain": "إضافة {noun} «{name}» بسعر {price}.",
     "update_price": "تغيير سعر «{name}» من {old} إلى {new}.",
 }
 
@@ -218,3 +221,11 @@ MODULE_LABELS: Final[dict[str, str]] = {
 def message(code: str, **params: object) -> str:
     template = MESSAGES.get(code, MESSAGES["UNEXPECTED"])
     return template.format(**params) if params else template
+
+
+# Payment method names shown to people (invoices list).
+PAYMENT_LABELS: Final[dict[str, str]] = {
+    "cash": "نقدًا",
+    "card": "مدى أو بطاقة",
+    "transfer": "تحويل",
+}

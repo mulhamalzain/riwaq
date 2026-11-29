@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner, showAllLinks } from './auth-helpers';
 import { latinWords, settle, visibleStrings } from './helpers';
 
 // PRD 9 / 11.2: the cafe template's screens are drawn from config; a custom entity
@@ -8,17 +8,18 @@ import { latinWords, settle, visibleStrings } from './helpers';
 test('cafe: config-driven screens, create, move on the board, calendar @api', async ({ page }) => {
   await signupOwner(page, 'مقهى الإعدادات', 'cafe');
   const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
+  await showAllLinks(page);
   for (const label of ['الرئيسية', 'المنتجات', 'العملاء', 'الفواتير', 'لوحة الطلبات الخارجية', 'الطلبات الخارجية', 'مواعيد التسليم']) {
     await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
   }
 
-  // Core entity: honest empty state until the cashier milestone provides data.
-  await nav.getByRole('link', { name: 'المنتجات' }).click();
+  await openNav(page, 'المنتجات');
   await expect(page.getByRole('heading', { level: 1, name: 'المنتجات' })).toBeVisible();
-  await expect(page.getByText('تظهر البيانات هنا بعد تفعيل هذه الوحدة.')).toBeVisible();
+  // UX-1.1: the products screen shows the shop's real products (it used to be a dead end).
+  await expect(page.getByRole('link', { name: 'لاتيه', exact: true })).toBeVisible();
 
   // Custom entity: create through the generated form.
-  await nav.getByRole('link', { name: 'الطلبات الخارجية', exact: true }).click();
+  await openNav(page, 'الطلبات الخارجية');
   await expect(page.getByText('لا توجد عناصر بعد.')).toBeVisible();
   await page.getByRole('link', { name: 'طلب خارجي جديد' }).click();
   await page.getByRole('button', { name: 'حفظ' }).click();
@@ -37,14 +38,14 @@ test('cafe: config-driven screens, create, move on the board, calendar @api', as
   await expect(table.getByText('جديد')).toBeVisible();
 
   // Stage board: move with the accessible button.
-  await nav.getByRole('link', { name: 'لوحة الطلبات الخارجية' }).click();
+  await openNav(page, 'لوحة الطلبات الخارجية');
   const fresh = page.getByRole('region', { name: 'جديد' });
   await expect(fresh.getByText('شركة الأفق')).toBeVisible();
   await fresh.getByRole('button', { name: 'نقل إلى «قيد التجهيز»' }).click();
   await expect(page.getByRole('region', { name: 'قيد التجهيز' }).getByText('شركة الأفق')).toBeVisible();
 
   // Calendar: shows on its Riyadh day.
-  await nav.getByRole('link', { name: 'مواعيد التسليم' }).click();
+  await openNav(page, 'مواعيد التسليم');
   await page.getByRole('button', { name: 'الشهر التالي' }).click();
   for (let i = 0; i < 24; i++) {
     if (await page.getByRole('heading', { name: /ديسمبر 2026/ }).isVisible()) break;

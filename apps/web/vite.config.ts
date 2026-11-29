@@ -36,5 +36,7 @@ export default defineConfig({
   ],
   server: { port: 5173, proxy: { '/api': 'http://127.0.0.1:8000' } },
   preview: { port: 4173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8000' } },
-  test: { environment: 'jsdom', setupFiles: ['./src/test-setup.ts'], css: false },
+  // Two workers: the icon library opens thousands of files, and with one worker per core this
+  // 7.4 GB Windows machine sometimes fails to open them («Cannot find module», 4 times by 2026-11-29).
+  test: { environment: 'jsdom', setupFiles: ['./src/test-setup.ts'], css: false, maxWorkers: 2 },
 });

@@ -106,6 +106,8 @@ Examples (keys are illustrative; always use the real keys from <tenant_data>):
   -> {{"intent":"catalog","ops":[{{"op":"update_price","product":"الشاي","price_delta":-50}}]}}
 <request>أضف منتج قهوة تركية بـ 9 ريال في قسم القهوة</request>
   -> {{"intent":"catalog","ops":[{{"op":"create_product","name":"قهوة تركية","price":900,"category":"القهوة"}}]}}
+<request>أضف خدمة تنظيف بشرة بـ 60 ريال</request>
+  -> {{"intent":"catalog","ops":[{{"op":"create_product","name":"تنظيف بشرة","price":6000}}]}}
 <request>خلّ سعر الشاي الأخضر 7 ريال</request>
   -> {{"intent":"catalog","ops":[{{"op":"update_price","product":"الشاي الأخضر","price":700}}]}}
 <request>خصم 20٪ على السندويشات</request>

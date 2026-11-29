@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner, openDesignerTab } from './auth-helpers';
 
 // M7.7b (PRD 9.4): the owner shapes the receipt in the designer; legal fields always stay.
 test.use({ serviceWorkers: 'block' });
@@ -7,8 +7,8 @@ test.use({ serviceWorkers: 'block' });
 test('designer receipt settings: hidden branch, footer message and review QR @api', async ({ page }) => {
   test.slow(); // sign-up + designer publish + shift + sale
   await signupOwner(page, 'مقهى الإيصال', 'cafe');
-  const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
-  await nav.getByRole('link', { name: 'المصمّم' }).click();
+  await openNav(page, 'المصمّم');
+  await openDesignerTab(page, 'الكاشير والإيصال');
   const panel = page.getByRole('region', { name: 'الإيصال' });
   await panel.getByRole('checkbox', { name: 'اسم الفرع' }).uncheck();
   await panel.getByLabel('رسالة أسفل الإيصال').fill('شكرًا لزيارتكم');
@@ -25,7 +25,7 @@ test('designer receipt settings: hidden branch, footer message and review QR @ap
   await dialog.getByRole('button', { name: 'نشر التغييرات' }).click();
   await expect(page.getByText('نُشرت التغييرات')).toBeVisible();
 
-  await nav.getByRole('link', { name: 'الكاشير' }).click();
+  await openNav(page, 'الكاشير');
   await page.getByLabel('المبلغ الافتتاحي').fill('100');
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();
   await page.getByRole('button', { name: /^لاتيه/ }).click();

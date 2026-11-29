@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BUILT_MODULES, moduleOn } from '../lib/modules';
 import { toggleModule } from './ops';
 
-type Run = (change: (cfg: TenantConfig) => TenantConfig) => void;
+type Run = (change: (cfg: TenantConfig) => TenantConfig) => boolean;
 
 /** «الوحدات» in the designer (M7.7e, PRD 9.4): turn whole modules on or off. */
 export function ModulesPanel({ config, run }: { config: TenantConfig; run: Run }) {

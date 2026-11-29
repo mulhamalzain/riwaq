@@ -1,31 +1,39 @@
-import { SignOut } from '@phosphor-icons/react';
+import { CaretDown, DotsThree, Plus, SignOut, Storefront } from '@phosphor-icons/react';
 import { BRAND } from '@riwaq/brand';
-import { Button } from '@riwaq/ui';
-import { useState, type ReactNode } from 'react';
+import { Menu } from '@riwaq/ui';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useNavigate } from 'react-router';
+import { NavLink, useLocation, useNavigate } from 'react-router';
 import { AssistantLauncher } from '../assistant/AssistantPanel';
-import { useSession } from '../lib/session';
-import { logout } from '../lib/tenant';
+import { useAssistant } from '../assistant/store';
 import { moduleOn } from '../lib/modules';
+import { useSession } from '../lib/session';
+import { enterTenant, logout } from '../lib/tenant';
 import { useConfig } from './data';
 import { NavIcon } from './icons';
 
 const LINK =
-  'flex min-h-11 items-center gap-3 rounded-button px-3 text-base text-text hover:bg-surface-2 aria-[current=page]:bg-primary-tint aria-[current=page]:text-primary';
+  'flex min-h-11 items-center gap-3 rounded-button px-3 py-2 text-base text-text hover:bg-surface-2 aria-[current=page]:bg-primary-tint aria-[current=page]:text-primary';
+/** Phone bottom bar: icon above a short name, equal widths, nothing cut off. */
+const TAB =
+  'max-md:min-h-14 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-1 max-md:text-center max-md:text-xs max-md:leading-tight';
+const BOTTOM_TABS = 4;
 
-/** Signed-in layout: header + navigation drawn from the published config (PRD 9.1). */
-export function AppShell({ children }: { children: ReactNode }) {
+/** Shop name and business type, always visible; opens the list of the person's shops. */
+function ShopMenu() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const config = useConfig();
+  const me = useSession((s) => s.me);
   const [busy, setBusy] = useState(false);
-  const canSell = useSession((st) => st.me?.permissions.includes('pos.sell') ?? false);
-  const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
-  const canAsk = useSession((st) => st.me?.permissions.includes('ai.use') ?? false);
-  const showPos = canSell && moduleOn(config.data?.config, 'pos'); // M7.7e: module off hides the link
-  const views = new Map((config.data?.config.views ?? []).map((v) => [v.key, v]));
-  const items = (config.data?.config.navigation ?? []).filter((n) => !n.hidden && views.get(n.view) && !views.get(n.view)?.hidden);
+  if (!me) return null;
+
+  async function enter(id: string) {
+    if (id === me?.tenant.id) return;
+    setBusy(true);
+    await enterTenant(id);
+    // A full load: nothing from the other shop (cart, assistant, lists) may stay in memory.
+    window.location.assign('/home');
+  }
 
   async function signOut() {
     setBusy(true);
@@ -37,53 +45,108 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh">
-      <header className="flex items-center justify-between gap-4 border-b border-border bg-surface px-4 py-3">
-        <p className="font-display text-xl text-primary">{BRAND.nameAr}</p>
-        <div className="flex items-center gap-2">
-          {canAsk ? <AssistantLauncher /> : null}
-          <Button variant="ghost" loading={busy} onClick={signOut} icon={<SignOut aria-hidden className="size-5 rtl:-scale-x-100" />}>
-            {t('auth.logout')}
-          </Button>
+    <Menu
+      label={t('shell.shopMenu', { name: me.tenant.name })}
+      align="start"
+      className="inline-flex min-h-11 items-center gap-2 rounded-button border border-border px-3 py-1 text-start text-text hover:bg-surface-2"
+      trigger={
+        <>
+          <Storefront aria-hidden className="size-5 shrink-0 text-primary" />
+          <span className="flex flex-col">
+            <span className="text-sm font-semibold wrap-break-word">{me.tenant.name}</span>
+            <span className="text-xs text-text-muted">{me.tenant.business_type_name}</span>
+          </span>
+          <CaretDown aria-hidden className="size-4 shrink-0" />
+        </>
+      }
+      items={[
+        ...me.tenants.map((s) => ({
+          label: t('shell.shop', { name: s.name, type: s.business_type_name }),
+          icon: <Storefront aria-hidden className="size-5 shrink-0" />,
+          current: s.id === me.tenant.id,
+          disabled: busy,
+          onSelect: () => void enter(s.id),
+        })),
+        { label: t('shell.newShop'), icon: <Plus aria-hidden className="size-5 shrink-0" />, onSelect: () => navigate('/onboarding') },
+        { label: t('auth.logout'), icon: <SignOut aria-hidden className="size-5 shrink-0 rtl:-scale-x-100" />, disabled: busy, onSelect: () => void signOut() },
+      ]}
+    />
+  );
+}
+
+/** Signed-in layout: header + navigation drawn from the published config (PRD 9.1). */
+export function AppShell({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const config = useConfig();
+  const [more, setMore] = useState<string | null>(null); // path on which «المزيد» is open
+  const canSell = useSession((st) => st.me?.permissions.includes('pos.sell') ?? false);
+  const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
+  const canAsk = useSession((st) => st.me?.permissions.includes('ai.use') ?? false);
+  const assistantOpen = useAssistant((s) => s.open) && canAsk;
+  const showPos = canSell && moduleOn(config.data?.config, 'pos'); // M7.7e: module off hides the link
+  const views = new Map((config.data?.config.views ?? []).map((v) => [v.key, v]));
+  const items = (config.data?.config.navigation ?? []).filter((n) => !n.hidden && views.get(n.view) && !views.get(n.view)?.hidden);
+  const moreOpen = more === location.pathname;
+
+  useEffect(() => {
+    // Phones: the assistant is a bottom sheet; going to another screen closes it so it never
+    // covers that screen's buttons (the request itself keeps running).
+    if (window.matchMedia?.('(max-width: 47.99rem)').matches) useAssistant.getState().setOpen(false);
+  }, [location.pathname]);
+
+  const links = [
+    { to: '/home', icon: 'home', label: t('nav.home') },
+    ...(showPos ? [{ to: '/pos', icon: 'cash', label: t('nav.pos') }] : []),
+    ...items.map((n) => ({ to: `/app/${n.view}`, icon: n.icon, label: views.get(n.view)?.label ?? '' })),
+    ...(canDesign ? [{ to: '/designer', icon: 'designer', label: t('nav.designer') }] : []),
+  ];
+  const tabs = links.length > BOTTOM_TABS + 1 ? links.slice(0, BOTTOM_TABS) : links;
+  const rest = links.slice(tabs.length);
+
+  const link = (l: (typeof links)[number], tab: boolean) => (
+    <NavLink to={l.to} end={l.to === '/pos' || l.to === '/home'} className={tab ? `${LINK} ${TAB}` : LINK}>
+      <NavIcon name={l.icon} className="size-5 shrink-0" />
+      <span className="wrap-break-word">{l.label}</span>
+    </NavLink>
+  );
+
+  return (
+    // The desktop assistant panel sits beside the page, never over it (cashier buttons stay free).
+    <div className={`flex min-h-dvh flex-col ${assistantOpen ? 'md:pe-96' : ''}`}>
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+          <p className="font-display text-xl text-primary">{BRAND.nameAr}</p>
+          <ShopMenu />
         </div>
+        {canAsk ? <AssistantLauncher /> : null}
       </header>
-      <div className="flex flex-col md:flex-row">
-        <nav aria-label={t('renderer.navLabel')} className="border-b border-border bg-surface md:min-h-[calc(100dvh-4rem)] md:w-60 md:border-b-0 md:border-e">
-          {/* On phones this strip scrolls sideways; links inside are focusable, so it is reachable. */}
-          <ul className="flex gap-1 overflow-x-auto p-2 md:flex-col">
-            <li className="shrink-0">
-              <NavLink to="/home" end className={LINK}>
-                <NavIcon name="home" className="size-5" />
-                {t('nav.home')}
-              </NavLink>
-            </li>
-            {showPos ? (
-              <li className="shrink-0">
-                <NavLink to="/pos" className={LINK}>
-                  <NavIcon name="cash" className="size-5" />
-                  {t('nav.pos')}
-                </NavLink>
+      <div className="flex flex-1 flex-col md:flex-row">
+        <nav aria-label={t('renderer.navLabel')}
+          className="border-border bg-surface max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t md:w-60 md:shrink-0 md:border-e">
+          {rest.length ? (
+            <div id="nav-more" className={`max-md:border-b max-md:border-border max-md:p-2 md:hidden ${moreOpen ? '' : 'hidden'}`}>
+              <ul className="flex max-h-[60dvh] flex-col gap-1 overflow-y-auto">
+                {moreOpen ? rest.map((l) => <li key={l.to}>{link(l, false)}</li>) : null}
+              </ul>
+            </div>
+          ) : null}
+          <ul className="flex p-1 md:flex-col md:gap-1 md:p-2">
+            {tabs.map((l) => <li key={l.to} className="max-md:flex-1">{link(l, true)}</li>)}
+            {rest.length ? (
+              <li className="max-md:flex-1 md:hidden">
+                <button type="button" aria-expanded={moreOpen} aria-controls="nav-more" className={`${LINK} ${TAB} w-full`}
+                  onClick={() => setMore(moreOpen ? null : location.pathname)}>
+                  <DotsThree aria-hidden className="size-5 shrink-0" />
+                  <span>{t('shell.more')}</span>
+                </button>
               </li>
             ) : null}
-            {canDesign ? (
-              <li className="shrink-0">
-                <NavLink to="/designer" className={LINK}>
-                  <NavIcon name="designer" className="size-5" />
-                  {t('nav.designer')}
-                </NavLink>
-              </li>
-            ) : null}
-            {items.map((item) => (
-              <li key={item.view} className="shrink-0">
-                <NavLink to={`/app/${item.view}`} className={LINK}>
-                  <NavIcon name={item.icon} className="size-5" />
-                  {views.get(item.view)?.label}
-                </NavLink>
-              </li>
-            ))}
+            {rest.map((l) => <li key={l.to} className="max-md:hidden">{link(l, false)}</li>)}
           </ul>
         </nav>
-        <div className="min-w-0 flex-1">{children}</div>
+        {/* Room for the phone bottom bar. */}
+        <div className="min-w-0 flex-1 max-md:pb-20">{children}</div>
       </div>
     </div>
   );

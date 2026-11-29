@@ -122,6 +122,8 @@ async def low_stock(
             "left join stock_ledger l on l.product_id = p.id "
             "and (:all or l.branch_id = any(cast(:branches as uuid[]))) "
             "where p.deleted_at is null and p.track_stock "
+            "and exists (select 1 from stock_ledger r "
+            "  where r.product_id = p.id and r.qty_milli > 0) "
             "group by p.id, p.name having coalesce(sum(l.qty_milli), 0) <= :t "
             "order by qty, p.name limit 20"
         ),

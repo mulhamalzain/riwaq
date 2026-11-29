@@ -10,7 +10,11 @@ export interface Membership {
 
 export interface Me {
   user: { id: string; display_name: string; phone: string | null; email: string | null };
-  tenant: { id: string; name: string; business_type: string };
+  tenant: { id: string; name: string; business_type: string; business_type_name: string };
+  /** Every shop this person belongs to (the header's switcher). */
+  tenants: { id: string; name: string; business_type: string; business_type_name: string }[];
+  /** What fits this business type (templates/profiles.json). */
+  profile: { kind: 'product' | 'service'; screens: string[]; ask: string[] };
   role: { key: string; name: string };
   permissions: string[];
 }

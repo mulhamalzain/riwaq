@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner, showAllLinks, menuAction } from './auth-helpers';
 
 async function openDesigner(page: Page): Promise<void> {
-  await page.getByRole('navigation', { name: 'القائمة الرئيسية' }).getByRole('link', { name: 'المصمّم' }).click();
+  await openNav(page, 'المصمّم');
   await expect(page.getByRole('heading', { level: 1, name: 'المصمّم' })).toBeVisible();
 }
 
@@ -16,18 +16,20 @@ test('path 8: designer edits, publishes, and restores a version @api', async ({ 
   const canvas = page.getByRole('region', { name: 'المعاينة' });
 
   await library.getByRole('button', { name: 'طلب خارجي' }).click();
-  await canvas.getByLabel('نوع الحقل').selectOption('plate_sa');
-  await canvas.getByLabel('اسم الحقل').fill('رقم اللوحة');
-  await canvas.getByRole('button', { name: '+ حقل' }).click();
-  await expect(canvas.getByRole('button', { name: /^رقم اللوحة/ })).toBeVisible();
+  await library.getByText('المزيد').click();
+  await library.getByRole('radio', { name: 'رقم لوحة سيارة' }).click();
+  await library.getByLabel('اسم الحقل').fill('رقم اللوحة');
+  await library.getByRole('button', { name: '+ حقل' }).click();
+  await expect(library.getByRole('button', { name: /^رقم اللوحة/ })).toBeVisible();
 
-  await library.getByLabel('نوع الشاشة').selectOption('kanban');
-  await library.getByLabel('اسم الشاشة').fill('لوحة التجهيز');
-  await library.getByRole('button', { name: '+ شاشة' }).click();
-  await expect(library.getByText('لوحة التجهيز')).toBeVisible();
+  const screens = page.getByRole('region', { name: 'الشاشات' });
+  await screens.getByLabel('نوع الشاشة').selectOption('kanban');
+  await screens.getByLabel('اسم الشاشة').fill('لوحة التجهيز');
+  await screens.getByRole('button', { name: '+ شاشة' }).click();
+  await expect(screens.getByText('لوحة التجهيز')).toBeVisible();
 
-  await canvas.getByRole('button', { name: 'تحريك رقم اللوحة للأعلى' }).click();
-  await canvas.getByRole('listitem').filter({ hasText: 'ملاحظات' }).getByRole('button', { name: 'إخفاء' }).click();
+  await menuAction(page, 'رقم اللوحة', 'تحريك رقم اللوحة للأعلى');
+  await menuAction(page, 'ملاحظات', 'إخفاء');
   // Live preview of the form as a cashier would see it.
   await expect(canvas.getByLabel('رقم اللوحة', { exact: true })).toBeVisible();
   await expect(canvas.getByLabel('ملاحظات', { exact: true })).toHaveCount(0);
@@ -40,15 +42,18 @@ test('path 8: designer edits, publishes, and restores a version @api', async ({ 
   await expect(page.getByText('نُشرت التغييرات')).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
+  await showAllLinks(page);
   await expect(nav.getByRole('link', { name: 'لوحة التجهيز' })).toBeVisible();
   await page.goto('/app/external_form');
   await expect(page.getByLabel('رقم اللوحة')).toBeVisible();
 
   // Restore the template version (1): the new field and screen disappear.
   await openDesigner(page);
-  await library.getByRole('listitem').filter({ hasText: 'النسخة 1 ·' }).getByRole('button', { name: 'استعادة هذه النسخة' }).click();
+  await page.getByRole('tab', { name: 'متقدم' }).click();
+  await page.getByRole('region', { name: 'النسخ السابقة' }).getByRole('listitem').filter({ hasText: 'النسخة 1 ·' }).getByRole('button', { name: 'استعادة هذه النسخة' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'استعادة' }).click();
   await expect(page.getByText('تمت الاستعادة')).toBeVisible();
+  await showAllLinks(page);
   await expect(nav.getByRole('link', { name: 'لوحة التجهيز' })).toHaveCount(0);
   await page.goto('/app/external_form');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -60,8 +65,8 @@ test('path 9: deleting the VAT number field is refused @api', async ({ page }) =
   await signupOwner(page, 'مقهى الحقول النظامية', 'cafe');
   await openDesigner(page);
   await page.getByRole('region', { name: 'العناصر' }).getByRole('button', { name: 'فاتورة' }).click();
-  const canvas = page.getByRole('region', { name: 'المعاينة' });
-  await canvas.getByRole('listitem').filter({ hasText: 'الرقم الضريبي' }).getByRole('button', { name: 'حذف' }).click();
+  const canvas = page.getByRole('region', { name: 'العناصر' });
+  await menuAction(page, 'الرقم الضريبي', 'حذف');
   await expect(page.getByRole('alert')).toContainText('هذا الحقل مطلوب نظاميًا ولا يمكن حذفه. تستطيع إخفاءه من هذه الشاشة فقط.');
   await expect(canvas.getByRole('button', { name: /^الرقم الضريبي/ })).toBeVisible();
 });

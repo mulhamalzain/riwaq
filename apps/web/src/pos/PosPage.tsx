@@ -1,11 +1,13 @@
 import { MagnifyingGlass, Minus, Plus, Trash } from '@phosphor-icons/react';
-import { Button, Card, EmptyState, IconButton, Money, Skeleton, TextField } from '@riwaq/ui';
+import { Button, Card, IconButton, Money, Skeleton, TextField } from '@riwaq/ui';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError, api } from '../lib/api';
 import { moduleOn } from '../lib/modules';
-import { useConfig } from '../renderer/data';
+import { useConfig, useItemWords } from '../renderer/data';
+import { MediaImage } from '../renderer/media';
+import { StarterItems } from '../renderer/StarterItems';
 import { parseRiyals } from '../renderer/format';
 import { useCatalog, useCurrentShift, useRefreshPos, type Catalog, type Sale } from './api';
 import { useCart } from './cart';
@@ -84,6 +86,8 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
   const { t } = useTranslation();
   const layout = posLayout(useConfig().data?.config);
   const grid = GRID[layout.cardSize];
+  const canAdd = useSession((s) => s.me?.permissions.includes('catalog.edit') ?? false);
+  const words = useItemWords();
   const categories = orderCategories(catalog.categories, layout.categoryOrder);
   const add = useCart((s) => s.add);
   const [category, setCategory] = useState<string | null>(null);
@@ -95,12 +99,12 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
   return (
     <section aria-label={t('pos.title')} className="flex min-w-0 flex-col gap-3">
       <label className="relative block">
-        <span className="sr-only">{t('pos.search')}</span>
+        <span className="sr-only">{t('pos.search', words)}</span>
         <MagnifyingGlass aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-text-muted" />
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('pos.search')}
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('pos.search', words)}
           className="min-h-11 w-full rounded-field border border-border-input bg-surface ps-10 pe-3 text-base text-text" />
       </label>
-      <div role="group" aria-label={t('pos.search')} className="flex gap-2 overflow-x-auto pb-1">
+      <div role="group" aria-label={t('pos.search', words)} className="flex gap-2 overflow-x-auto pb-1">
         {[{ id: null, name: t('pos.all') }, ...categories].map((c) => (
           <button key={c.id ?? 'all'} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}
             className="min-h-11 shrink-0 rounded-full border border-border px-4 text-sm text-text aria-pressed:border-primary aria-pressed:bg-primary-tint aria-pressed:text-primary">
@@ -109,7 +113,17 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
         ))}
       </div>
       {catalog.products.length === 0 ? (
-        <Card><EmptyState text={t('pos.noProducts')} /></Card>
+        <Card className="flex flex-col items-center gap-4 p-8 text-center">
+          <p className="text-text-muted">{t(canAdd ? 'pos.noProducts' : 'pos.noProductsAsk', words)}</p>
+          {canAdd ? (
+            <>
+              <Link to="/app/products/new" className="inline-flex min-h-14 items-center rounded-button bg-primary px-6 font-medium text-on-primary hover:bg-primary-pressed">
+                {t('renderer.addNamed', { name: words.item })}
+              </Link>
+              <StarterItems />
+            </>
+          ) : null}
+        </Card>
       ) : visible.length === 0 ? (
         <p className="py-8 text-center text-text-muted">{t('pos.noResults')}</p>
       ) : (
@@ -118,6 +132,7 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
             <li key={p.id}>
               <button type="button" onClick={() => add(p)}
                 className={`flex ${grid.card} w-full flex-col items-start justify-between gap-2 rounded-card border border-border bg-surface p-3 text-start shadow-1 transition-transform duration-[var(--dur-press)] ease-riwaq hover:border-primary active:scale-[.98]`}>
+                <MediaImage id={p.image} alt="" className="h-20 w-full rounded-field object-cover" />
                 <span className={`${grid.name} font-medium text-text`}>{p.name}</span>
                 <Money halalas={p.price} className="text-text-muted" />
               </button>
@@ -143,7 +158,7 @@ function CartPanel({ inclusive, onPay }: { inclusive: boolean; onPay: () => void
           {lines.map(({ product, qtyMilli }) => (
             <li key={product.id} className="flex items-center gap-2 py-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base text-text">{product.name}</p>
+                <p className="wrap-break-word text-base text-text">{product.name}</p>
                 <Money halalas={Math.round((product.price * qtyMilli) / 1000)} className="text-sm text-text-muted" />
               </div>
               <IconButton label={t('pos.decrease', { name: product.name })} icon={<Minus aria-hidden className="size-4" />} onClick={() => change(product.id, -1000)} />
@@ -226,7 +241,7 @@ export function PosPage() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[62fr_38fr]">
         <ProductGrid catalog={catalog.data} />
-        <div className={`${cartOpen ? 'fixed inset-0 z-20 bg-bg p-4' : 'hidden'} lg:static lg:block lg:p-0`}>
+        <div className={`${cartOpen ? 'fixed inset-0 z-40 overflow-y-auto bg-bg p-4' : 'hidden'} lg:static lg:block lg:p-0`}>
           {mode === 'pay' ? (
             <PaymentPanel
               total={total}
@@ -254,7 +269,7 @@ export function PosPage() {
       {/* Phone: fixed cart bar (PRD 13.2). The summary opens the cart; «دفع» goes straight to
           payment so a one-product sale stays at three taps on phones too (PRD 1.4). */}
       {lines.length > 0 && !cartOpen ? (
-        <div className="fixed inset-x-4 bottom-4 z-10 flex min-h-14 items-stretch overflow-hidden rounded-button bg-primary text-on-primary shadow-2 lg:hidden">
+        <div className="fixed inset-x-4 bottom-4 z-10 flex min-h-14 max-md:bottom-18 items-stretch overflow-hidden rounded-button bg-primary text-on-primary shadow-2 lg:hidden">
           <button type="button" onClick={() => setCartOpen(true)}
             aria-label={t('pos.openCart', { items: t('pos.items', { count: lines.length }) })}
             className="flex flex-1 items-center justify-between gap-3 px-4">

@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query
 
 from app.config_engine.router import published_config
+from app.config_engine.templates import is_service
 from app.core.deps import TenantContext, can, member, require
 from app.core.messages import AI_REPORT
 from app.pos.router import resolve_branch
@@ -57,11 +58,13 @@ HOME_PERMISSION = {
 @router.get("/home")
 async def home_metrics(ctx: Member) -> dict[str, Any]:
     """M7.7d: the metrics chosen in the designer, in order, limited to what the role may see."""
-    home = (await published_config(ctx.db)).home
+    config = await published_config(ctx.db)
+    home = config.home
     chosen = [str(getattr(m, "value", m)) for m in (home.metrics if home and home.metrics else [])]
     branches = list(ctx.principal.branch_ids)
     out: list[dict[str, Any]] = []
-    for key in chosen or HOME_DEFAULT:
+    stock = not is_service(config.business_type)  # services have no stock to run out of
+    for key in chosen or [k for k in HOME_DEFAULT if stock or k != "low_stock"]:
         if not can(ctx.principal, HOME_PERMISSION[key]):
             continue
         if key == "sales_today":

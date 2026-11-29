@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { receiptLayout } from '../pos/layout';
 import { setReceipt } from './ops';
 
-type Run = (change: (cfg: TenantConfig) => TenantConfig) => void;
+type Run = (change: (cfg: TenantConfig) => TenantConfig) => boolean;
 
 /** «الإيصال» in the designer (M7.7b, PRD 9.4). Legal fields are always printed and not listed here. */
 export function ReceiptPanel({ config, run }: { config: TenantConfig; run: Run }) {

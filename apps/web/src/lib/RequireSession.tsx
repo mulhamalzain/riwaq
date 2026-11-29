@@ -1,6 +1,6 @@
-import { Skeleton } from '@riwaq/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { Splash } from '../Splash';
 import { refreshSession } from './api';
 import { useSession } from './session';
 import { loadMe } from './tenant';
@@ -42,12 +42,7 @@ export function RequireSession({ need, children }: { need: Need; children: React
   }, []);
 
   if (state === 'checking') {
-    return (
-      <div className="mx-auto flex max-w-sm flex-col gap-3 px-4 py-12" aria-busy="true">
-        <Skeleton className="h-8 w-1/2" />
-        <Skeleton className="h-40" />
-      </div>
-    );
+    return <Splash />;
   }
   if (state === 'anonymous') return <Navigate to="/login" replace />;
   if (state === 'no-tenant') return <Navigate to="/onboarding" replace />;

@@ -1,22 +1,18 @@
-import { Button, SelectField, TextField, type SelectGroup } from '@riwaq/ui';
+import { Button, TextField } from '@riwaq/ui';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
-import businessTypes from '../../../../../templates/business_types.json';
+import { Link, useNavigate } from 'react-router';
 import { ApiError, api } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { loadMe } from '../../lib/tenant';
 import { AuthLayout } from './AuthLayout';
-
-const GROUPS: SelectGroup[] = businessTypes.groups.map((g) => ({
-  label: g.name,
-  options: g.types.map((type) => ({ value: type.key, label: type.name })),
-}));
+import { BusinessTypePicker } from './BusinessTypePicker';
 
 export function OnboardingPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const setAccessToken = useSession((s) => s.setAccessToken);
+  const hasShop = useSession((s) => s.me !== null);
   const [name, setName] = useState('');
   const [type, setType] = useState('');
   const [errors, setErrors] = useState<{ name?: string; type?: string; form?: string }>({});
@@ -38,7 +34,9 @@ export function OnboardingPage() {
       });
       setAccessToken(res.access_token);
       await loadMe();
-      navigate('/home', { replace: true });
+      // Adding a second shop: start clean, nothing of the first one stays in memory.
+      if (hasShop) window.location.assign('/home');
+      else navigate('/home', { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors({ name: err.fields.name, type: err.fields.business_type, form: err.message });
@@ -51,7 +49,7 @@ export function OnboardingPage() {
   }
 
   return (
-    <AuthLayout title={t('onboarding.title')} intro={t('onboarding.intro')}>
+    <AuthLayout wide title={t('onboarding.title')} intro={t('onboarding.intro')}>
       <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
         <TextField
           label={t('onboarding.name')}
@@ -62,21 +60,15 @@ export function OnboardingPage() {
           onChange={(e) => setName(e.target.value)}
           error={errors.name}
         />
-        <SelectField
-          label={t('onboarding.type')}
-          placeholder={t('onboarding.typePlaceholder')}
-          groups={GROUPS}
-          required
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-          error={errors.type}
-        />
+        <p aria-hidden className="text-base font-medium text-text">{t('onboarding.type')}</p>
+        <BusinessTypePicker value={type} onChange={setType} error={errors.type} />
         {errors.form && !errors.name && !errors.type ? (
           <p role="alert" className="text-sm text-danger">{errors.form}</p>
         ) : null}
         <Button type="submit" size="lg" loading={busy}>
           {t('onboarding.submit')}
         </Button>
+        {hasShop ? <Link to="/home" className="inline-flex min-h-11 items-center justify-center text-primary underline">{t('onboarding.cancel')}</Link> : null}
       </form>
     </AuthLayout>
   );

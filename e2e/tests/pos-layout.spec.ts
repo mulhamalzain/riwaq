@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner, openDesignerTab } from './auth-helpers';
 
 // M7.7a (PRD 9.4): the owner shapes the cashier in the designer; after «نشر» the cashier follows.
 test.use({ serviceWorkers: 'block' });
@@ -7,10 +7,10 @@ test.use({ serviceWorkers: 'block' });
 test('designer cashier settings: card size, payment methods and category order @api', async ({ page }) => {
   test.slow(); // sign-up + designer publish + shift + checkout
   await signupOwner(page, 'مقهى الترتيب', 'cafe');
-  const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
-  await nav.getByRole('link', { name: 'المصمّم' }).click();
+  await openNav(page, 'المصمّم');
   await expect(page.getByRole('heading', { level: 1, name: 'المصمّم' })).toBeVisible();
 
+  await openDesignerTab(page, 'الكاشير والإيصال');
   const panel = page.getByRole('region', { name: 'الكاشير' });
   await panel.getByRole('radio', { name: 'كبير' }).click();
   await expect(panel.getByRole('radio', { name: 'كبير' })).toBeChecked();
@@ -25,7 +25,7 @@ test('designer cashier settings: card size, payment methods and category order @
   await dialog.getByRole('button', { name: 'نشر التغييرات' }).click();
   await expect(page.getByText('نُشرت التغييرات')).toBeVisible();
 
-  await nav.getByRole('link', { name: 'الكاشير' }).click();
+  await openNav(page, 'الكاشير');
   await page.getByLabel('المبلغ الافتتاحي').fill('100');
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();
   const chips = page.getByRole('group', { name: 'بحث عن منتج' }).getByRole('button');

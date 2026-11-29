@@ -1,10 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner } from './auth-helpers';
 import { latinWords, visibleStrings } from './helpers';
 
 async function openShift(page: Page, amount: string): Promise<void> {
-  await page.getByRole('navigation', { name: 'القائمة الرئيسية' }).getByRole('link', { name: 'الكاشير' }).click();
+  await openNav(page, 'الكاشير');
   await expect(page.getByRole('heading', { name: 'فتح الصندوق' })).toBeVisible();
   await page.getByLabel('المبلغ الافتتاحي').fill(amount);
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();

@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config_engine.router import published_config
-from app.config_engine.templates import template_catalog
+from app.config_engine.templates import is_service, template_catalog
 from app.core import audit
 from app.core.deps import TenantContext, can, member, require
 from app.core.errors import AppError
@@ -376,6 +376,7 @@ async def seed_catalog(
 ) -> None:
     """Sample catalog from the template (PRD 11.1), flagged so it can be removed at once."""
     data = template_catalog(business_type)
+    service = is_service(business_type)
     ids: dict[str, uuid.UUID] = {}
     for sort, cat in enumerate(data.get("categories", [])):
         ids[cat["key"]] = uuid7()
@@ -386,9 +387,9 @@ async def seed_catalog(
     for sort, p in enumerate(data.get("products", [])):
         await db.execute(
             text(
-                "insert into products (id, tenant_id, category_id, name, price, tax_bp, "
-                "is_sample, sort, "
-                "created_by) values (:id, :t, :c, :n, :p, :tax, true, :s, :u)"
+                "insert into products (id, tenant_id, category_id, name, price, tax_bp, kind, "
+                "track_stock, is_sample, sort, created_by) "
+                "values (:id, :t, :c, :n, :p, :tax, :k, :ts, true, :s, :u)"
             ),
             {
                 "id": uuid7(),
@@ -397,6 +398,8 @@ async def seed_catalog(
                 "n": p["name"],
                 "p": p["price"],
                 "tax": p.get("tax_bp", 1500),
+                "k": "service" if service else "item",
+                "ts": not service,  # services have no stock to run out of
                 "s": sort,
                 "u": actor,
             },
@@ -415,6 +418,7 @@ def _product(row: Any) -> dict[str, Any]:
         "barcode": row.barcode,
         "available": row.available,
         "is_sample": row.is_sample,
+        "image": row.attrs.get("image"),
     }
 
 
@@ -455,7 +459,7 @@ async def _check_category(db: AsyncSession, category_id: uuid.UUID | None) -> No
         raise AppError("NOT_FOUND", status_code=404)
 
 
-async def _barcode_free(
+async def barcode_free(
     db: AsyncSession, barcode: str | None, except_id: uuid.UUID | None = None
 ) -> None:
     if not barcode:
@@ -476,7 +480,7 @@ async def _barcode_free(
 @router.post("/products", status_code=201)
 async def create_product(body: ProductIn, ctx: CatalogEditor) -> dict[str, Any]:
     await _check_category(ctx.db, body.category_id)
-    await _barcode_free(ctx.db, body.barcode)
+    await barcode_free(ctx.db, body.barcode)
     pid = uuid7()
     await ctx.db.execute(
         text(
@@ -534,7 +538,7 @@ async def update_product(
     if "category_id" in changes:
         await _check_category(ctx.db, body.category_id)
     if "barcode" in changes:
-        await _barcode_free(ctx.db, body.barcode, product_id)
+        await barcode_free(ctx.db, body.barcode, product_id)
     for column, value in changes.items():  # column names come from the schema, not the client
         await ctx.db.execute(
             text(f"update products set {column}=:v, updated_at=now() where id=:id"),  # noqa: S608

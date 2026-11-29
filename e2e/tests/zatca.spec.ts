@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner } from './auth-helpers';
 
 // PRD 14: VAT number -> signed simplified invoice with QR on the receipt; the home card
 // never claims ZATCA approval (PRD 2.2).
@@ -16,7 +16,7 @@ test('VAT number enables signed invoices with a QR on the receipt @api', async (
   await expect(card).toContainText('قيد الاعتماد');
   await expect(page.getByText('متوافق مع الهيئة')).toHaveCount(0);
 
-  await page.getByRole('navigation', { name: 'القائمة الرئيسية' }).getByRole('link', { name: 'الكاشير' }).click();
+  await openNav(page, 'الكاشير');
   await page.getByLabel('المبلغ الافتتاحي').fill('0');
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();
   await page.getByRole('button', { name: /^لاتيه/ }).click();

@@ -2,6 +2,7 @@ import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './queryClient';
+import { Splash } from './Splash';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './i18n';
 import './styles.css';
@@ -54,7 +55,7 @@ if (root) {
     <StrictMode>
       <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Suspense>
+        <Suspense fallback={<Splash />}>
           <Routes>
             <Route path="/" element={<App />} />
             <Route path="/login" element={<LoginPage />} />
@@ -85,6 +86,7 @@ if (root) {
                 </RequireSession>
               }
             />
+            <Route path="/app/:viewKey/:recordId" element={<RequireSession need="tenant"><ViewPage /></RequireSession>} />
             {DesignPage ? <Route path="/_design" element={<DesignPage />} /> : null}
           </Routes>
         </Suspense>

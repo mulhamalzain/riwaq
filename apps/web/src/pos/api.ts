@@ -5,6 +5,8 @@ import { isNetworkError, recall, remember } from '../offline/outbox';
 
 export interface Product {
   id: string;
+  /** Uploaded image id (media). */
+  image?: string | null;
   name: string;
   price: number;
   tax_bp: number;

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.ops import CreateProduct, UpdatePrice, parse_ops
 from app.ai.provider import normalize
+from app.config_engine.templates import is_service
 from app.core import audit
 from app.core.deps import TenantContext
 from app.core.ids import uuid7
@@ -54,12 +55,25 @@ async def _find(db: AsyncSession, table: str, name: str) -> Any:
     return near[0] if len(near) == 1 else None
 
 
+async def _sells_services(db: AsyncSession) -> bool:
+    kind = (
+        await db.execute(
+            text(
+                "select business_type from tenants "
+                "where id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+            )
+        )
+    ).scalar_one()
+    return is_service(kind)
+
+
 async def resolve(
     db: AsyncSession, raw_ops: list[dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Turn create_product/update_price into a concrete plan + preview lines."""
     plan: list[dict[str, Any]] = []
     lines: list[str] = []
+    noun = "خدمة" if await _sells_services(db) else "منتج"
     for op in parse_ops(raw_ops):
         if isinstance(op, CreateProduct):
             category = await _find(db, "categories", op.category) if op.category else None
@@ -71,10 +85,10 @@ async def resolve(
             if op.category:
                 cat = category.name if category else op.category
                 lines.append(AI_PREVIEW["create_product"].format(
-                    name=op.name, price=money(op.price), category=cat))  # fmt: skip
+                    noun=noun, name=op.name, price=money(op.price), category=cat))  # fmt: skip
             else:
                 lines.append(AI_PREVIEW["create_product_plain"].format(
-                    name=op.name, price=money(op.price)))  # fmt: skip
+                    noun=noun, name=op.name, price=money(op.price)))  # fmt: skip
         elif isinstance(op, UpdatePrice):
             product = await _find(db, "products", op.product)
             if product is None:
@@ -94,6 +108,7 @@ async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str
     changed since the preview."""
     undo: dict[str, Any] = {"created": [], "categories": [], "prices": []}
     tenant, actor = ctx.principal.tenant_id, ctx.principal.user_id
+    service = await _sells_services(ctx.db)
     for step in plan:
         if step["op"] == "create_product":
             category_id = step["category_id"]
@@ -107,8 +122,9 @@ async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str
             pid = uuid7()
             await ctx.db.execute(
                 text(
-                    "insert into products (id, tenant_id, category_id, name, price, created_by) "
-                    "values (:id, :t, cast(:c as uuid), :n, :p, :u)"
+                    "insert into products (id, tenant_id, category_id, name, price, kind, "
+                    "track_stock, created_by) "
+                    "values (:id, :t, cast(:c as uuid), :n, :p, :k, :ts, :u)"
                 ),  # fmt: skip
                 {
                     "id": pid,
@@ -116,6 +132,8 @@ async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str
                     "c": category_id,
                     "n": step["name"],
                     "p": step["price"],
+                    "k": "service" if service else "item",
+                    "ts": not service,
                     "u": actor,
                 },  # fmt: skip
             )

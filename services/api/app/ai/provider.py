@@ -17,7 +17,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.messages import MODULE_LABELS
 
 Role = Literal["intent", "ops"]
-PROMPT_VERSION = "ai-2026-11-20.5"
+PROMPT_VERSION = "ai-2026-11-29.6"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
 
@@ -323,7 +323,9 @@ class FakeProvider:
             return "help"
         if re.search(r"^(كم|وش اكثر|ايش اكثر|اي منتجات|ليش)", t):
             return "reports"
-        if re.search(r"(منتج .* ب|ارفع سعر|نزل سعر|خصم|ولاء|اشتراك .* ب|طريقه الدفع)", t):
+        if re.search(r"(?:منتج|خدمه) .* ب ?\d", t) or re.search(
+            r"(ارفع سعر|نزل سعر|خصم|ولاء|اشتراك .* ب|طريقه الدفع)", t
+        ):
             return "catalog"
         verbs = (ADD_VERBS, HIDE_VERBS, DEL_VERBS, r"(?:خل|خلي|اجعل)", r"(?:فعل|شغل|اوقف|عطل)",
                  r"(?:غير|بدل) اسم", r"رتب")  # fmt: skip
@@ -424,7 +426,7 @@ def _catalog(t: str, raw: str) -> list[dict[str, Any]]:
         else:
             op["amount"] = _amount(t) or 100
         return [op]
-    m = re.match(r"(?:اضف|ضيف) منتج (.+?) ب ?(\d+(?:\.\d+)?) ?ريال(?: في قسم (.+))?$", t)
+    m = re.match(r"(?:اضف|ضيف) (?:منتج|خدمه) (.+?) ب ?(\d+(?:\.\d+)?) ?ريال(?: في قسم (.+))?$", t)
     if m:
         op = {"op": "create_product", "name": raw[m.start(1) : m.end(1)],
               "price": round(float(m.group(2)) * 100)}  # fmt: skip

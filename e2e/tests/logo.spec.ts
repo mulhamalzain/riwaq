@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner } from './auth-helpers';
 
 // M7.7g (PRD 9.4): logo screen, logo on the receipt, and the assistant's «خذني إلى هناك»
 // opening the logo screen directly. Uploads go to the real S3 store of the Compose stack.
@@ -14,7 +14,6 @@ const PNG = Buffer.from(
 test('logo upload shows on the receipt; the assistant opens the logo screen @api', async ({ page }) => {
   test.slow(); // sign-up + upload + shift + sale + assistant
   await signupOwner(page, 'مقهى الشعار', 'cafe');
-  const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
 
   await page.getByRole('button', { name: 'اسأل رِواق' }).click();
   const assistant = page.getByRole('dialog', { name: 'مساعد رِواق' });
@@ -30,8 +29,7 @@ test('logo upload shows on the receipt; the assistant opens the logo screen @api
   await expect(panel.getByRole('status')).toHaveText('حُفظ الشعار.');
   await expect(panel.getByRole('img', { name: 'شعار المحل' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'إغلاق المساعد' }).click(); // the panel stays open while you work
-  await nav.getByRole('link', { name: 'الكاشير' }).click();
+  await openNav(page, 'الكاشير');
   await page.getByLabel('المبلغ الافتتاحي').fill('100');
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();
   await page.getByRole('button', { name: /^لاتيه/ }).click();

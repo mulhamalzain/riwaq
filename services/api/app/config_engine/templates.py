@@ -30,15 +30,64 @@ def _load(name: str) -> dict[str, Any]:
     return data
 
 
-def template_config(business_type: str) -> dict[str, Any]:
-    name = business_type if (templates_dir() / f"{business_type}.json").exists() else "_base"
-    config: dict[str, Any] = copy.deepcopy(_load(name)["config"])
-    config["business_type"] = business_type
+@lru_cache(maxsize=1)
+def business_types() -> dict[str, str]:
+    """Business type key -> Arabic name (templates/business_types.json)."""
+    return {t["key"]: t["name"] for g in _load("business_types")["groups"] for t in g["types"]}
+
+
+def profile(business_type: str) -> dict[str, Any]:
+    """What this business type sees: wording, starter items, screens, examples (UX-1)."""
+    types: dict[str, Any] = _load("profiles")["types"]
+    return dict(types.get(business_type) or types["other"])
+
+
+def is_service(business_type: str) -> bool:
+    return bool(profile(business_type)["kind"] == "service")
+
+
+def _own_template(business_type: str) -> str:
+    """The type's own full template if it has one (M9 adds more), else the base."""
+    known = business_type in business_types()
+    has_file = (templates_dir() / f"{business_type}.json").exists()
+    return business_type if known and has_file else "_base"
+
+
+# Wording of the product entity for businesses that sell services (barber, tailor, gym ...).
+_SERVICE_WORDS = {
+    "منتج": "خدمة",
+    "المنتجات": "الخدمات",
+    "اسم المنتج": "اسم الخدمة",
+    "رمز المنتج": "رمز الخدمة",
+}
+
+
+def service_words(config: dict[str, Any]) -> dict[str, Any]:
+    """Replace the default product wording with service wording. Labels the owner already
+    changed are left alone (only exact defaults match)."""
+    for entity in config["entities"]:
+        if entity["key"] != "product":
+            continue
+        for part in (entity, *entity["fields"]):
+            for attr in ("label", "label_plural"):
+                if part.get(attr) in _SERVICE_WORDS:
+                    part[attr] = _SERVICE_WORDS[part[attr]]
+    for view in config["views"]:
+        if view["entity"] == "product" and view["label"] in _SERVICE_WORDS:
+            view["label"] = _SERVICE_WORDS[view["label"]]
     return config
 
 
+def template_config(business_type: str) -> dict[str, Any]:
+    config: dict[str, Any] = copy.deepcopy(_load(_own_template(business_type))["config"])
+    config["business_type"] = business_type
+    return service_words(config) if is_service(business_type) else config
+
+
 def template_catalog(business_type: str) -> dict[str, Any]:
-    """Sample categories/products for the business type (empty for the base template)."""
-    name = business_type if (templates_dir() / f"{business_type}.json").exists() else "_base"
-    catalog: dict[str, Any] = copy.deepcopy(_load(name).get("catalog") or {})
+    """Starter categories and items for the business type (the owner can remove them)."""
+    own: dict[str, Any] = copy.deepcopy(_load(_own_template(business_type)).get("catalog") or {})
+    catalog: dict[str, Any] = (
+        own if own.get("products") else copy.deepcopy(profile(business_type)["catalog"])
+    )
     return catalog

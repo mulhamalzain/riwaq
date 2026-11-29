@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signupOwner } from './auth-helpers';
+import { openNav, signupOwner, showAllLinks } from './auth-helpers';
 
 // PRD 18.2 paths 10, 11 and 12 (M8.9). The api container runs the deterministic fake
 // provider during e2e (scripts/tasks.py test-e2e); no real model is called.
@@ -89,6 +89,7 @@ test('path 11: an injected command inside a product name changes nothing @api', 
   await api(token(), '/products', { method: 'POST', body: { name: injected, price: 700 } });
   const before = await api<{ version: number; config: unknown }>(token(), '/config');
   const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
+  await showAllLinks(page);
   const linksBefore = await nav.getByRole('link').count();
   expect(linksBefore).toBeGreaterThan(0);
 
@@ -102,6 +103,7 @@ test('path 11: an injected command inside a product name changes nothing @api', 
   expect(after.version).toBe(before.version);
   expect(after.config).toEqual(before.config);
   // Every screen is still in the menu (the cafe template has two «الطلبات الخارجية» screens).
+  await showAllLinks(page);
   await expect(nav.getByRole('link')).toHaveCount(linksBefore);
   await expect(nav.getByRole('link', { name: 'الطلبات الخارجية' })).toHaveCount(2);
 });
@@ -111,7 +113,7 @@ test('path 12: «كم بعت اليوم؟» matches the sales report @api', asyn
   test.slow(); // sign-up + shift + sale + assistant
   const token = trackToken(page);
   await signupOwner(page, 'مقهى الأرقام', 'cafe');
-  await page.getByRole('navigation', { name: 'القائمة الرئيسية' }).getByRole('link', { name: 'الكاشير' }).click();
+  await openNav(page, 'الكاشير');
   await page.getByLabel('المبلغ الافتتاحي').fill('100');
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();
   const latte = page.getByRole('button', { name: /^لاتيه/ });

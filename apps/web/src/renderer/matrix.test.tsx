@@ -1,6 +1,8 @@
 import type { Entity, Field, FieldType, View } from '@riwaq/config-schema';
-import { render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render as mount, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { CalendarView, CardGrid, EntityForm, EntityList, KanbanBoard, MetricsBoard, computeMetric, type Row } from './views';
@@ -45,6 +47,9 @@ const rows: Row[] = [
   },
   { id: 'r2', data: { short_text: 'سوناتا', money: 5500, select: 'done', datetime: '2026-11-20T08:00:00Z' } },
 ];
+
+/** Image fields load their picture through the query client (UX-1.8). */
+const render = (ui: ReactElement) => mount(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 const view = (type: View['type'], extra: Partial<View> = {}): View => ({ key: type, label: `عرض ${type}`, type, entity: 'job', ...extra });
 

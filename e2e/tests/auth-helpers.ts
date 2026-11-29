@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import businessTypes from '../../templates/business_types.json' with { type: 'json' };
 import { settle } from './helpers';
 
 // Local Compose stack only: OTP codes come from the API's dev SMS inbox.
@@ -33,7 +34,41 @@ export async function signupOwner(page: Page, shopName: string, businessType: st
   await loginWithOtp(page, randomPhone());
   await expect(page.getByRole('heading', { name: 'جهّز نشاطك' })).toBeVisible();
   await page.getByLabel('اسم النشاط').fill(shopName);
-  await page.getByLabel('نوع النشاط').selectOption(businessType);
+  await chooseBusinessType(page, businessType);
   await page.getByRole('button', { name: 'ابدأ' }).click();
   await expect(page.getByRole('heading', { name: `أهلًا بك في ${shopName}` })).toBeVisible();
+}
+
+/** Picks the type in the grouped grid of the sign-up screen. */
+export async function chooseBusinessType(page: Page, key: string): Promise<void> {
+  const name = businessTypes.groups.flatMap((g) => g.types).find((t) => t.key === key)!.name;
+  await page.getByRole('radiogroup', { name: 'نوع النشاط' }).getByText(name, { exact: true }).click();
+  await expect(page.getByRole('radio', { name, exact: true })).toBeChecked();
+}
+
+/** Opens a screen from the menu; on phones the less used screens are under «المزيد». */
+export async function openNav(page: Page, name: string): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
+  const link = nav.getByRole('link', { name, exact: true });
+  await expect(nav.getByRole('link').first()).toBeVisible();
+  if (!(await link.isVisible())) await showAllLinks(page);
+  await link.click();
+}
+
+/** Phones: opens «المزيد» so every menu link is on screen. Other devices show them all already. */
+export async function showAllLinks(page: Page): Promise<void> {
+  const more = page.getByRole('navigation', { name: 'القائمة الرئيسية' }).getByRole('button', { name: 'المزيد' });
+  if ((await more.isVisible()) && (await more.getAttribute('aria-expanded')) === 'false') await more.click();
+}
+
+/** Opens the designer on one of its tabs. */
+export async function openDesignerTab(page: Page, tab: string): Promise<void> {
+  if (!/\/designer/.test(page.url())) await openNav(page, 'المصمّم');
+  await page.getByRole('tab', { name: tab, exact: true }).click();
+}
+
+/** Runs a named action from an item's «⋯» menu. */
+export async function menuAction(page: Page, item: string, action: string): Promise<void> {
+  await page.getByRole('button', { name: `خيارات ${item}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }

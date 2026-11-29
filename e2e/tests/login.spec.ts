@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { settle } from './helpers';
-import { loginWithOtp, randomPhone, readOtp } from './auth-helpers';
+import { loginWithOtp, randomPhone, readOtp, chooseBusinessType } from './auth-helpers';
 
 // PRD 13.1 / 18.2 #1 (first part): phone OTP -> onboarding -> home, against the local
 // Compose API (vite proxies /api to it).
@@ -10,7 +10,7 @@ test('new owner signs up with OTP, sets up a cafe, and lands on home @api', asyn
 
   await expect(page.getByRole('heading', { name: 'جهّز نشاطك' })).toBeVisible();
   await page.getByLabel('اسم النشاط').fill('مقهى الاختبار');
-  await page.getByLabel('نوع النشاط').selectOption('cafe');
+  await chooseBusinessType(page, 'cafe');
   await page.getByRole('button', { name: 'ابدأ' }).click();
 
   await expect(page.getByRole('heading', { name: 'أهلًا بك في مقهى الاختبار' })).toBeVisible();
@@ -20,7 +20,8 @@ test('new owner signs up with OTP, sets up a cafe, and lands on home @api', asyn
   await page.reload();
   await expect(page.getByRole('heading', { name: 'أهلًا بك في مقهى الاختبار' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
+  await page.getByRole('button', { name: /^محلاتك/ }).click();
+  await page.getByRole('menuitem', { name: 'تسجيل الخروج' }).click();
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
   await page.goto('/home');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();

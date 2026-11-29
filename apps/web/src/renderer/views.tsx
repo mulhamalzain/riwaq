@@ -6,13 +6,24 @@
 import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import type { Entity, Field, View } from '@riwaq/config-schema';
 import { Button, Card, EmptyState, Money } from '@riwaq/ui';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { FieldDisplay, FieldInput, type RecordData } from './fields';
 
 export interface Row {
   id: string;
   data: RecordData;
+  /** Products only. */
+  category?: string | null;
+  available?: boolean;
+}
+
+/** Opens an item for editing; missing when the person may only look. */
+type HrefFor = ((row: Row) => string) | undefined;
+
+function TitleLink({ href, children }: { href?: string; children: ReactNode }) {
+  return href ? <Link to={href} className="font-medium text-primary underline underline-offset-4">{children}</Link> : <>{children}</>;
 }
 
 export function liveFields(entity: Entity): Field[] {
@@ -33,27 +44,34 @@ function titleOf(entity: Entity, row: Row): string {
 
 /* --------------------------------------------------------------------------- list */
 
-export function EntityList({ entity, view, rows }: { entity: Entity; view: View; rows: Row[] }) {
+export function EntityList({ entity, view, rows, hrefFor }: { entity: Entity; view: View; rows: Row[]; hrefFor?: HrefFor }) {
   const { t } = useTranslation();
   const columns = pick(entity, view.columns);
   if (rows.length === 0) return <EmptyState text={t('renderer.noItems')} />;
   return (
+    // On phones each row becomes a small card (label beside value): nothing is cut off sideways.
+    // Explicit roles keep the table meaning for screen readers when CSS changes the display.
     <div role="region" aria-label={view.label} tabIndex={0} className="overflow-x-auto rounded-card border border-border bg-surface">
-      <table className="w-full border-collapse text-start text-sm">
+      <table role="table" className="w-full border-collapse text-start text-sm max-md:block">
         <caption className="sr-only">{view.label}</caption>
-        <thead className="bg-surface-2 text-text-muted">
-          <tr>
+        <thead role="rowgroup" className="bg-surface-2 text-text-muted max-md:sr-only">
+          <tr role="row">
             {columns.map((f) => (
-              <th key={f.key} scope="col" className="px-4 py-3 text-start font-medium">{f.label}</th>
+              <th key={f.key} role="columnheader" scope="col" className="px-4 py-3 text-start font-medium">{f.label}</th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup" className="max-md:block">
           {rows.map((row) => (
-            <tr key={row.id} className="border-t border-border">
-              {columns.map((f) => (
-                <td key={f.key} className="px-4 py-3 text-text">
-                  <FieldDisplay field={f} value={row.data[f.key]} />
+            <tr key={row.id} role="row" className="border-t border-border max-md:flex max-md:flex-col max-md:gap-2 max-md:px-4 max-md:py-3">
+              {columns.map((f, i) => (
+                <td key={f.key} role="cell" className={`px-4 py-3 text-text wrap-break-word max-md:justify-between max-md:gap-4 max-md:p-0 ${row.data[f.key] == null || row.data[f.key] === '' ? 'max-md:hidden' : 'max-md:flex'}`}>
+                  <span aria-hidden className="shrink-0 text-text-muted md:hidden">{f.label}</span>
+                  {i === 0 && hrefFor ? (
+                    <TitleLink href={hrefFor(row)}>{String(row.data[f.key] ?? '') || titleOf(entity, row)}</TitleLink>
+                  ) : (
+                    <span><FieldDisplay field={f} value={row.data[f.key]} /></span>
+                  )}
                 </td>
               ))}
             </tr>
@@ -67,7 +85,7 @@ export function EntityList({ entity, view, rows }: { entity: Entity; view: View;
 /* --------------------------------------------------------------------------- form */
 
 export function EntityForm({
-  entity, view, initial, onSubmit, errors = {}, busy = false, relationOptions = {},
+  entity, view, initial, onSubmit, errors = {}, busy = false, relationOptions = {}, collapsed = [], extra, preview = false,
 }: {
   entity: Entity;
   view: View;
@@ -76,6 +94,12 @@ export function EntityForm({
   errors?: Record<string, string>;
   busy?: boolean;
   relationOptions?: Record<string, { value: string; label: string }[]>;
+  /** Section keys shown folded (rarely needed fields). */
+  collapsed?: string[];
+  /** Inputs that are not designer fields (e.g. a product's category), shown after the first section. */
+  extra?: ReactNode;
+  /** Shows the fields only (designer preview): nothing to save. */
+  preview?: boolean;
 }) {
   const { t } = useTranslation();
   const [data, setData] = useState<RecordData>(() => {
@@ -93,10 +117,9 @@ export function EntityForm({
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-6">
-      {sections.map((section) => (
-        <fieldset key={section.key} className="flex flex-col gap-4">
-          <legend className="mb-2 text-lg font-semibold text-text">{section.label}</legend>
+    <form noValidate onSubmit={submit} inert={preview} className="flex flex-col gap-6">
+      {sections.map((section, index) => {
+        const grid = (
           <div className="grid gap-4 sm:grid-cols-2">
             {section.fields.map((f) => (
               <div key={f.key} className={f.type === 'long_text' || f.type === 'measurements' ? 'sm:col-span-2' : ''}>
@@ -110,11 +133,31 @@ export function EntityForm({
               </div>
             ))}
           </div>
-        </fieldset>
-      ))}
-      <div>
-        <Button type="submit" size="lg" loading={busy}>{t('renderer.save')}</Button>
-      </div>
+        );
+        const folded = collapsed.includes(section.key);
+        return (
+          <div key={section.key} className="flex flex-col gap-6">
+            {folded ? (
+              // Opens by itself when one of its fields has an error, so the message is never hidden.
+              <details open={section.fields.some((f) => errors[f.key]) || undefined} className="rounded-card border border-border p-4">
+                <summary className="min-h-11 cursor-pointer content-center font-medium text-text">{section.label}</summary>
+                <div className="pt-4">{grid}</div>
+              </details>
+            ) : (
+              <fieldset className="flex flex-col gap-4">
+                <legend className="mb-2 text-lg font-semibold text-text">{section.label}</legend>
+                {grid}
+              </fieldset>
+            )}
+            {index === 0 ? extra : null}
+          </div>
+        );
+      })}
+      {preview ? null : (
+        <div>
+          <Button type="submit" size="lg" loading={busy}>{t('renderer.save')}</Button>
+        </div>
+      )}
     </form>
   );
 }
@@ -122,8 +165,8 @@ export function EntityForm({
 /* ------------------------------------------------------------------ stage board */
 
 export function KanbanBoard({
-  entity, view, rows, onMove,
-}: { entity: Entity; view: View; rows: Row[]; onMove: (row: Row, stage: string) => void }) {
+  entity, view, rows, onMove, hrefFor,
+}: { entity: Entity; view: View; rows: Row[]; onMove: (row: Row, stage: string) => void; hrefFor?: HrefFor }) {
   const { t } = useTranslation();
   const stageField = liveFields(entity).find((f) => f.key === view.stage_field);
   const stages = stageField?.options ?? [];
@@ -150,7 +193,7 @@ export function KanbanBoard({
               {items.map((row) => (
                 <li key={row.id}>
                   <Card className="flex flex-col gap-2 p-3">
-                    <p className="font-medium text-text">{titleOf(entity, row)}</p>
+                    <p className="font-medium text-text wrap-break-word"><TitleLink href={hrefFor?.(row)}>{titleOf(entity, row)}</TitleLink></p>
                     {preview.map((f) => (
                       <p key={f.key} className="text-sm text-text-muted"><FieldDisplay field={f} value={row.data[f.key]} /></p>
                     ))}
@@ -191,8 +234,8 @@ function riyadhDay(iso: string): string {
 }
 
 export function CalendarView({
-  entity, view, rows, initialMonth,
-}: { entity: Entity; view: View; rows: Row[]; initialMonth?: string }) {
+  entity, view, rows, initialMonth, hrefFor,
+}: { entity: Entity; view: View; rows: Row[]; initialMonth?: string; hrefFor?: HrefFor }) {
   const { t } = useTranslation();
   const [month, setMonth] = useState(() => (initialMonth ?? riyadhDay(new Date().toISOString())).slice(0, 7));
   const byDay = useMemo(() => {
@@ -245,7 +288,7 @@ export function CalendarView({
                     <span className="tabular text-sm text-text-muted">{Number(day.slice(8))}</span>
                     <ul className="flex flex-col gap-1">
                       {(byDay.get(day) ?? []).map((row) => (
-                        <li key={row.id} className="truncate rounded-field bg-primary-tint px-1 text-xs text-primary">{titleOf(entity, row)}</li>
+                        <li key={row.id} className="rounded-field bg-primary-tint px-1 text-xs text-primary wrap-break-word"><TitleLink href={hrefFor?.(row)}>{titleOf(entity, row)}</TitleLink></li>
                       ))}
                     </ul>
                   </>
@@ -261,7 +304,7 @@ export function CalendarView({
 
 /* ---------------------------------------------------------------------- card grid */
 
-export function CardGrid({ entity, view, rows }: { entity: Entity; view: View; rows: Row[] }) {
+export function CardGrid({ entity, view, rows, hrefFor }: { entity: Entity; view: View; rows: Row[]; hrefFor?: HrefFor }) {
   const { t } = useTranslation();
   const fields = pick(entity, view.columns);
   if (rows.length === 0) return <EmptyState text={t('renderer.noItems')} />;
@@ -270,7 +313,7 @@ export function CardGrid({ entity, view, rows }: { entity: Entity; view: View; r
       {rows.map((row) => (
         <li key={row.id}>
           <Card className="flex h-full flex-col gap-2">
-            <h3 className="text-base font-semibold text-text">{titleOf(entity, row)}</h3>
+            <h3 className="text-base font-semibold text-text wrap-break-word"><TitleLink href={hrefFor?.(row)}>{titleOf(entity, row)}</TitleLink></h3>
             <dl className="flex flex-col gap-1">
               {fields.map((f) => (
                 <div key={f.key} className="flex justify-between gap-3 text-sm">

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.router import start_session
 from app.config_engine.router import initialize_config
+from app.config_engine.templates import business_types, profile
 from app.core import audit
 from app.core.deps import (
     TenantContext,
@@ -153,7 +154,27 @@ async def me(ctx: Member) -> dict[str, Any]:
             {"u": p.user_id, "t": p.tenant_id},
         )
     ).one()
+    mine = await ctx.db.execute(
+        text(
+            "select a.tenant_id, a.tenant_name, t.business_type "
+            "from auth_user_memberships(:u) a join tenants t on t.id = a.tenant_id "
+            "where a.tenant_status = 'active'"
+        ),
+        {"u": p.user_id},
+    )
+    names = business_types()
+    fits = profile(row.business_type)
     return {
+        "profile": {"kind": fits["kind"], "screens": fits["screens"], "ask": fits["ask"]},
+        "tenants": [
+            {
+                "id": str(r.tenant_id),
+                "name": r.tenant_name,
+                "business_type": r.business_type,
+                "business_type_name": names.get(r.business_type, ""),
+            }
+            for r in mine
+        ],
         "user": {
             "id": str(p.user_id),
             "display_name": row.display_name,
@@ -164,6 +185,7 @@ async def me(ctx: Member) -> dict[str, Any]:
             "id": str(p.tenant_id),
             "name": row.tenant_name,
             "business_type": row.business_type,
+            "business_type_name": names.get(row.business_type, ""),
         },
         "role": {"key": p.role_key, "name": row.role_name},
         "permissions": sorted(p.permissions),

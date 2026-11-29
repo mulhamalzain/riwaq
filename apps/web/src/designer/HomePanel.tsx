@@ -4,7 +4,7 @@ import { Card, IconButton } from '@riwaq/ui';
 import { useTranslation } from 'react-i18next';
 import { HOME_METRICS, moveMetric, toggleMetric, type HomeMetricKey } from './ops';
 
-type Run = (change: (cfg: TenantConfig) => TenantConfig) => void;
+type Run = (change: (cfg: TenantConfig) => TenantConfig) => boolean;
 
 /** «الرئيسية» in the designer (M7.7d, PRD 9.4): which metrics show and in what order. */
 export function HomePanel({ config, run }: { config: TenantConfig; run: Run }) {

@@ -17,6 +17,7 @@ import {
   localToIso,
   parseRiyals,
 } from './format';
+import { ImageInput, MediaImage } from './media';
 
 export type Value = unknown;
 export type RecordData = Record<string, Value>;
@@ -248,6 +249,7 @@ export function FieldInput(props: InputProps) {
     case 'plate_sa':
       return text('text', { autoCapitalize: 'off' });
     case 'image':
+      return <ImageInput label={field.label} value={value} error={error} onChange={onChange} />;
     case 'file':
       return text('url', { dir: 'ltr', hint: t('renderer.fileHint') });
     case 'location':
@@ -415,7 +417,7 @@ export function FieldDisplay({ field, value, detailed = false }: { field: Field;
     case 'email':
       return <span dir="ltr">{String(value)}</span>;
     case 'image':
-      return <img src={String(value)} alt={t('renderer.imageAlt', { label: field.label })} className="h-16 w-16 rounded-field object-cover" loading="lazy" />;
+      return <MediaImage id={value} alt={t('renderer.imageAlt', { label: field.label })} className="h-16 w-16 rounded-field object-cover" />;
     case 'signature':
       return <span>{t('renderer.signed')}</span>;
     case 'location':

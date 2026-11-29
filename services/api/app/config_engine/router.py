@@ -139,12 +139,16 @@ async def published_config(db: AsyncSession) -> TenantConfig:
 
 
 async def _has_data_map(db: AsyncSession) -> dict[str, set[str]]:
-    """Which record fields currently hold values, per entity (for safe type changes).
-    Core-table attrs are added when those tables exist (M4)."""
+    """Which record fields currently hold values, per entity (for safe type changes),
+    including custom fields of products and customers (attrs)."""
     rows = await db.execute(
         text(
             "select entity, jsonb_object_keys(data) as field from records "
-            "where deleted_at is null group by entity, field"
+            "where deleted_at is null group by entity, field "
+            "union select 'product', k from products, jsonb_object_keys(attrs) k "
+            "where deleted_at is null "
+            "union select 'customer', k from customers, jsonb_object_keys(attrs) k "
+            "where deleted_at is null"
         )
     )
     out: dict[str, set[str]] = {}
@@ -486,3 +490,29 @@ async def delete_record(entity: str, record_id: uuid.UUID, ctx: RecordsEdit) -> 
         entity_id=record_id,
         before=before.data,
     )
+
+
+@router.post("/records/{entity}/{record_id}/restore")
+async def restore_record(entity: str, record_id: uuid.UUID, ctx: RecordsEdit) -> dict[str, Any]:
+    """Undo a delete within 30 days."""
+    await _records_entity(ctx.db, entity)
+    found = (
+        await ctx.db.execute(
+            text(
+                "update records set deleted_at=null where id=:id and entity=:e "
+                "and deleted_at > now() - interval '30 days' returning id"
+            ),
+            {"id": record_id, "e": entity},
+        )
+    ).first()
+    if found is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    await audit.record(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        actor=ctx.principal.user_id,
+        action="record.restored",
+        entity=entity,
+        entity_id=record_id,
+    )
+    return _record(await _get_record(ctx.db, entity, record_id))

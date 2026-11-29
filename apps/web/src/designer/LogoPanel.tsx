@@ -1,4 +1,4 @@
-import { Button, Card } from '@riwaq/ui';
+import { Button, Card, FileButton } from '@riwaq/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,6 @@ export function LogoPanel({ focus }: { focus?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
-  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (focus) {
@@ -33,12 +32,10 @@ export function LogoPanel({ focus }: { focus?: boolean }) {
       setMessage(err instanceof ApiError ? err.message : t('errors.unexpected'));
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = '';
     }
   }
 
-  function upload(file: File | undefined) {
-    if (!file) return;
+  function upload(file: File) {
     const form = new FormData();
     form.append('file', file);
     void run(() => api('/branding/logo', { method: 'POST', body: form }), 'designer.logo.saved');
@@ -54,16 +51,7 @@ export function LogoPanel({ focus }: { focus?: boolean }) {
         ) : (
           <p className="text-sm text-text-muted">{t('designer.logo.none')}</p>
         )}
-        {/* The browser's own file button shows English text, so it is hidden and an Arabic
-            label acts as the button (the input keeps keyboard focus). */}
-        <div>
-          <input ref={input} id="designer-logo-file" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
-            className="peer sr-only" onChange={(e) => upload(e.target.files?.[0])} />
-          <label htmlFor="designer-logo-file"
-            className="inline-flex min-h-11 cursor-pointer items-center rounded-button border border-border-input bg-surface px-4 font-medium text-text hover:bg-surface-2 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)] peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
-            {t('designer.logo.choose')}
-          </label>
-        </div>
+        <FileButton label={t('designer.logo.choose')} accept="image/png,image/jpeg,image/webp" disabled={busy} onFile={upload} />
         {url ? (
           <Button variant="ghost" loading={busy} onClick={() => void run(() => api('/branding/logo', { method: 'DELETE' }), 'designer.logo.removed')}>
             {t('designer.logo.remove')}

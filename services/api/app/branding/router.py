@@ -9,7 +9,7 @@ import io
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response, UploadFile
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.core import audit
 from app.core.deps import TenantContext, member, require
@@ -34,7 +34,7 @@ def _key(ctx: TenantContext) -> str:
     return tenant_key(ctx.principal.tenant_id, "branding/logo.png")
 
 
-def reencode(data: bytes) -> bytes:
+def reencode(data: bytes, max_side: int = MAX_SIDE) -> bytes:
     try:
         with Image.open(io.BytesIO(data)) as probe:
             if probe.format not in ALLOWED_FORMATS:
@@ -42,7 +42,8 @@ def reencode(data: bytes) -> bytes:
             probe.verify()
         with Image.open(io.BytesIO(data)) as img:
             img.load()
-            clean = img.convert("RGBA")
+            # Phone photos are stored rotated with a note in EXIF; apply it before EXIF is dropped.
+            clean = ImageOps.exif_transpose(img).convert("RGBA")
     # Pillow raises SyntaxError for corrupt PNG chunks (e.g. a wrong checksum).
     except (
         UnidentifiedImageError,
@@ -52,7 +53,7 @@ def reencode(data: bytes) -> bytes:
         Image.DecompressionBombError,
     ) as exc:
         raise AppError("LOGO_INVALID", status_code=422) from exc
-    clean.thumbnail((MAX_SIDE, MAX_SIDE))
+    clean.thumbnail((max_side, max_side))
     out = io.BytesIO()
     clean.save(out, format="PNG", optimize=True)  # fresh file: no EXIF, no text chunks
     return out.getvalue()
