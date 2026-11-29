@@ -158,10 +158,10 @@ export function DesignerPage() {
       </div>
 
       {/* Wraps on small screens: every tab stays readable. */}
-      <div role="tablist" aria-label={t('designer.title')} onKeyDown={onTabKey} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div role="tablist" aria-label={t('designer.title')} onKeyDown={onTabKey} className="flex flex-wrap gap-2">
         {TABS.map((x) => (
           <button key={x} id={`tab-${x}`} type="button" role="tab" aria-selected={tab === x} aria-controls="designer-panel" tabIndex={tab === x ? 0 : -1} onClick={() => choose(x)}
-            className="min-h-11 rounded-button border border-border px-3 py-2 text-base text-text hover:bg-surface-2 aria-selected:border-primary aria-selected:bg-primary-tint aria-selected:font-semibold aria-selected:text-primary">
+            className="min-h-11 grow basis-36 rounded-button border border-border px-3 py-2 text-base text-text hover:bg-surface-2 aria-selected:border-primary aria-selected:bg-primary-tint aria-selected:font-semibold aria-selected:text-primary">
             {t(`designer.tabs.${x}`)}
           </button>
         ))}

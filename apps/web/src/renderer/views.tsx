@@ -274,8 +274,8 @@ export function CalendarView({
       <div role="grid" aria-label={MONTH.format(first)} className="flex flex-col gap-1">
         <div role="row" className="grid grid-cols-7 gap-1">
           {Array.from({ length: 7 }, (_, i) => (
-            <div key={i} role="columnheader" className="py-1 text-center text-sm text-text-muted">
-              {WEEKDAYS.format(new Date(Date.UTC(2026, 10, 15 + i, 12)))}
+            <div key={i} role="columnheader" className="py-1 text-center text-sm text-text-muted max-md:text-xs">
+              {WEEKDAYS.format(new Date(Date.UTC(2026, 10, 15 + i, 12))).replace(/^ال/, '')}
             </div>
           ))}
         </div>

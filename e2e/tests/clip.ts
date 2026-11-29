@@ -21,6 +21,8 @@ export async function clippedText(page: Page): Promise<string[]> {
       const box = el.getBoundingClientRect();
       for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
         const ps = getComputedStyle(p);
+        // A row that slides sideways hides its last words; only named regions (tables, boards) may.
+        if (/auto|scroll/.test(ps.overflowX) && p.scrollWidth > p.clientWidth + 1 && p.getAttribute('role') !== 'region') out.push(`${label} in a row that slides sideways`);
         if (ps.overflowX !== 'hidden' && ps.overflowX !== 'clip') continue;
         const pb = p.getBoundingClientRect();
         if (box.width > 0 && (box.left < pb.left - 1 || box.right > pb.right + 1)) out.push(`${label} cut by ancestor`);

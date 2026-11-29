@@ -50,13 +50,14 @@ export async function chooseBusinessType(page: Page, key: string): Promise<void>
 export async function openNav(page: Page, name: string): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
   const link = nav.getByRole('link', { name, exact: true });
-  await expect(nav.getByRole('link').first()).toBeVisible();
+  await menuLoaded(page);
   if (!(await link.isVisible())) await showAllLinks(page);
   await link.click();
 }
 
 /** Phones: opens «المزيد» so every menu link is on screen. Other devices show them all already. */
 export async function showAllLinks(page: Page): Promise<void> {
+  await menuLoaded(page);
   const more = page.getByRole('navigation', { name: 'القائمة الرئيسية' }).getByRole('button', { name: 'المزيد' });
   if ((await more.isVisible()) && (await more.getAttribute('aria-expanded')) === 'false') await more.click();
 }
@@ -71,4 +72,10 @@ export async function openDesignerTab(page: Page, tab: string): Promise<void> {
 export async function menuAction(page: Page, item: string, action: string): Promise<void> {
   await page.getByRole('button', { name: `خيارات ${item}`, exact: true }).click();
   await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
+/** The menu is drawn from the shop's config: wait for it, not only for the fixed links. */
+async function menuLoaded(page: Page): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
+  await expect(nav.getByRole('link', { name: /^(المنتجات|الخدمات)$/ })).toBeVisible();
 }

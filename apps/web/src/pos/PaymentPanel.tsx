@@ -70,7 +70,7 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
 
   return (
     <section aria-label={t('pos.method')} className="flex h-full flex-col gap-4 rounded-card border border-border bg-surface p-4">
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-lg font-semibold text-text">{t('pos.due')}</h2>
         <span className="font-display text-4xl text-text"><Money halalas={total} /></span>
       </div>
@@ -86,10 +86,10 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
         <div className="flex flex-col gap-3">
           <TextField label={t('pos.tendered')} inputMode="decimal" dir="ltr" value={tenderedText}
             onChange={(e) => setTenderedText(e.target.value)} />
-          <div className="grid grid-cols-5 gap-2">
-            <Button variant="secondary" onClick={() => setTenderedText(halalasToInput(total))}>{t('pos.exact')}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" className="grow" onClick={() => setTenderedText(halalasToInput(total))}>{t('pos.exact')}</Button>
             {QUICK.map((q) => (
-              <Button key={q} variant="secondary" onClick={() => setTenderedText(halalasToInput(q))}>
+              <Button key={q} variant="secondary" className="grow" onClick={() => setTenderedText(halalasToInput(q))}>
                 <span className="tabular">{q / 100}</span>
               </Button>
             ))}

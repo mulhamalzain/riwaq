@@ -178,6 +178,27 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 **مشكلة جهاز معروفة (2026-11-22):** فشل الدفع مرتين ثم نجح الثالث على نفس الكود (`c7b7053`): اختبار `pos/receipt.test.tsx` داخل التشغيل المتوازي الكامل أعطى «Cannot find module/package 'react'» من ملفات مكتبة الأيقونات رغم وجود الملفات؛ ينجح وحده 3/3. السبب: فتح آلاف ملفات الأيقونات بالتوازي مع ذاكرة منخفضة (حرّ 178MB) وفحص مكافح الفيروسات؛ المرة الأولى كانت مع بناء Docker متزامن. **القاعدة:** لا تشغّل بناء Docker أو e2e أثناء خطاف الدفع، وأغلق البرامج الثقيلة. إن تكرر كثيرًا: قلّل عمّال Vitest في الخطاف فقط مع تسجيل الدليل.
 **الخطوة التالية بالضبط (تحل محل ما سبق):** المرحلة أ لم تُغلق: **M8.8** (التقييم الحقيقي ~90 دقيقة) ثم **M8.11** (e2e كامل) — بعد أن يؤكد المالك إغلاق البرامج الثقيلة. الأوامر: `cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama > ../../.agent/evals-ollama-a7-full.log 2>&1` (خلفية)، ثم `python scripts/tasks.py test-e2e > .agent/e2e-full-m8.log 2>&1`. ينتظر أيضًا إذن المالك لإصلاح زر «اسأل رِواق» العائم الذي يغطي «دفع» على 1440×900. بعد إغلاق أ: **M9** حسب PRD v3.
 
+**UX-1 (طلب المالك 2026-11-29، بعد تجربته على 8080) — قبل M8.8 وM8.11:**
+| البند | ما تم |
+|---|---|
+| UX-1.1 | المنتجات والعملاء: إضافة/تعديل/حذف مع تراجع 30 يومًا، والفواتير قراءة فقط. الخادم `app/coredata/router.py` (`/api/v1/data/*`) بشكل السجلات نفسه، والحقول المخصصة في `attrs`؛ الترحيل `0006_customers`؛ استعادة السجلات `/records/*/restore`. الواجهة `renderer/ViewPage.tsx`. e2e `products.spec.ts`. |
+| UX-1.2 | `templates/profiles.json` (49 نوعًا): منتج/خدمة، أمثلة مبدئية بأسعار مقترحة، شاشات، أمثلة المساعد؛ `/me` يعيد `profile` و`tenants`. الترويسة فيها اسم المحل ونوعه ومبدّل المحلات. `POST /data/products/add-samples` لمحل فارغ. أداة المحلات القديمة: `docker compose ... exec api python -m app.tools.fit_shops` (تقرير) ثم `--apply` (نسخة جديدة قابلة للاستعادة، تعيد «اسم المنتج»). |
+| UX-1.3/1.4 | المعرض يعرض المناسب والباقي تحت «شاشات أخرى»؛ أمثلة المساعد حسب النشاط ومختبرة أنها تعطي نتيجة فعلية على المحوّل الوهمي (5 أنشطة). التعليمات `ai-2026-11-29.6` (أُضيف مثال «أضف خدمة») — **لم تُقيَّم على النموذج الحقيقي بعد (M8.8).** |
+| UX-1.5 | تغيير اسم حقل نظامي يحتاج تأكيدًا، ورابط «لإضافة … اذهب إلى …» في المصمّم. |
+| UX-1.6 | `e2e/tests/no-clipped-text.spec.ts` + `clip.ts`: كل الشاشات، كل الأجهزة، ويفشل أيضًا عند خطأ في الكونسول. |
+| UX-1.7 | المصمّم 6 تبويبات (`DesignerPage.tsx` + `FieldsTab.tsx`)، قائمة «⋯»، 8 أنواع شائعة + «المزيد»، بلا رموز ألوان. |
+| UX-1.8 | رفع صور المنتجات: `POST/GET /api/v1/media`، وتصحيح دوران صور الجوال (EXIF). الصورة تظهر في الكاشير. |
+| UX-1.9 | `Splash` في `index.html` وReact. |
+| UX-1.10 | شريط سفلي على الجوال + «المزيد». زر المساعد في الترويسة على كل المقاسات، ولوحته على الحاسب بجانب الصفحة لا فوقها (كانت تغطي «دفع»؛ أزلتُ الالتفاف من `logo.spec.ts`). |
+| UX-1.11 | شبكة أنشطة مجمّعة مع بحث (`BusinessTypePicker.tsx`). |
+| UX-1.12 | جولات لقطات: خياط (فاتح حاسب، داكن جوال)، مغسلة (داكن حاسب)، مطعم (فاتح جوال). حُمّلت `ui-ux-behaves:walkthrough` و`uxkin:no-ui-slop` وطُبقت على اللقطات؛ أُصلحت 7 ملاحظات. **لم تُشغّل `ui-ux-behaves:review`، ولم تُملأ أوراق المشي خطوة خطوة.** ملاحظة لم تُلمس: زران رئيسيان في الرئيسية قبل أول بيع (الرقم الضريبي و«افتح الكاشير»). أداة `fit_shops --apply` شُغّلت محليًا: 2 من 2658 محلًا (منها إعادة «اسم المنتج»)، ثم 0 متبقٍ. |
+
+**أرقام UX-1 (الالتزام التالي لهذا السطر):** `verify` على كود UX-1 قبل آخر ثلاثة تعديلات تنسيق: lint 0، audit 0، API 324، web 84، ui 14 (ويُعاد في خطاف الدفع). e2e كامل على Docker 8080 بعد `--build`: chromium-desktop 57/57، webkit-desktop 56/57، iphone-13 57/57، iphone-se 55/57، ipad-landscape 57/57، pixel-7 57/57. فشلا iphone-se (مبلغ كبير يدفع شاشة الدفع جانبًا) أُصلحا وأُعيد `no-clipped-text` على iphone-se وiphone-13: 4/4 — **لم يُعد e2e الكامل بعد هذا الإصلاح الأخير (يُعاد في M8.11)**. فشل webkit-desktop: المسار 13 بلا إنترنت، متقطع تحت الحمل (2 من 8 بعاملين، 3/3 وحده): الحالة تبقى «جارٍ المزامنة…» أكثر من 20 ث. مقاس: البيع 81 ms وقراءة الإعدادات 2×4 ms، فليست السبب. **فرضية غير مختبرة لـ M6.7:** طلب المزامنة في `offline/outbox.ts` بلا مهلة، فإن علّق بعد عودة الشبكة لا يُعاد لأن `flushing` مشترك. المعاينة (visual/a11y/arabic/sw-offline/offline): 74/75 (الفاشل المسار 13 نفسه). صفحة `/_design` و@visual لا توجد في Docker.
+**تغييرات سلوك مقصودة:** «قاربت على النفاد» تظهر فقط لما سُجّل له مخزون (كان كل منتج جديد بكمية 0)؛ الخدمات بلا مخزون ولا مؤشر نفاد. `vite.config.ts` → `maxWorkers: 2` لاختبارات الواجهة بسبب خلل «Cannot find module» (4 مرات موثقة).
+**أخطاء منهج في هذه المرحلة (بصراحة):** اختبارات الخادم ومنتجات e2e كُتبت أولًا وفشلت؛ أما `relevance.spec.ts` و`no-clipped-text.spec.ts` وشبكة الأنشطة والتبويبات فكُتبت مع الكود لا قبله. بطء WebKit (13.6 دقيقة مرة) لم يُثبت سببه؛ بعدها الرحلة 12 ث.
+**ينتظر قرار المالك:** تبويب «المنيو» مطلوب صراحة لكنه يخص المنيو العام غير المبني (M13)، وهذا يتعارض مع قاعدة «لا يُعرض ما هو غير مبني». توصيتي: إخفاؤه حتى M13.
+**الخطوة التالية بالضبط (تحل محل ما سبق):** 1) `ui-ux-behaves:review` على الشاشات (بقية UX-1.12). 2) M8.8 ثم M8.11 (اطلب إغلاق البرامج الثقيلة). 3) M6.7. 4) M9. أول أمر: `git fetch origin && git status`.
+
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
 
@@ -288,9 +309,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-```json
-{ "current_item": "M8.8 then M8.11 (wait for owner to close heavy apps); M7.7 a-g done c7b7053", "cycle": 18, "last_full_suite": "2026-11-20 on 84f05fd: verify lint 0 / audit 0 / API 233 / web 52 / ui 14; full e2e 200/201 (WebKit cancel test fixed after: 3/3 alone, assistant file 36/36); real eval a5 199/204 + 17/18 (older prompt), a6 25/25 + 1/1", "open_items": "M7.7, M7.8 (full scan), M8.8 (real full run), M8.9, M8.10, M8.11, M12.a, M12.b, M18.x, M0..M6 open rows, M9-M18" }
-```
+{"current_item":"UX-1.12 (skills walkthrough), then M8.8, M8.11, M6.7, M9","cycle":20,"last_full_suite":"see HANDOFF UX-1","open_items":"UX-1.12, M8.8, M8.11, M6.7, M9-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -405,7 +424,14 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M7.4 | designer screen: library / canvas (dnd-kit + keyboard buttons) / properties, live preview | منجز بدليل |
 | M7.5 | publish with Arabic change list, versions + restore, reset to template, conflict + validation problems shown | منجز بدليل |
 | M7.6 | e2e paths 8 and 9 on 6 devices | منجز بدليل |
-| M7.7 | designer: POS layout, receipt layout, storefront colors, home metrics, module toggles, screen templates gallery, device preview frames | مفتوح |
+| M7.7 | split into M7.7a–g (2026-11-21, each item done, tested and committed alone) | مقسّم |
+| M7.7a | designer: cashier layout (category order, card size, images on/off, quick buttons, payment methods shown) — schema `pos` + designer panel + POS reads it | منجز بدليل (images + quick buttons deferred: no uploads / order types yet) |
+| M7.7b | designer: receipt layout (logo, visible fields, footer message, review QR) — schema `receipt` | منجز بدليل (logo comes with M7.7g) |
+| M7.7c | designer: public menu colours with contrast check, cover, section order — schema `storefront` | منجز بدليل (settings + contrast; menu itself M13; cover needs uploads) |
+| M7.7d | designer: home metrics choice and order (ECharts, token colours) — schema `home` | منجز بدليل (no charts yet: ECharts with reports stage) |
+| M7.7e | designer: module on/off (existing `modules` array) | منجز بدليل (built modules only: pos; later modules register in BUILT_MODULES) |
+| M7.7f | designer: ready-made screen templates gallery | منجز بدليل |
+| M7.7g | designer: logo screen; then assistant «خذني إلى هناك» opens it directly | منجز بدليل |
 | M7.8 | security review at end of M7 (PRD 5.3) | جزئي — مراجعة مركّزة يدوية منجزة (3e880b0: ثغرة storage/core أُصلحت باختبارين)؛ الفحص الآلي الشامل `claude-security` مفتوح (نهاية M8 أو M18) |
 
 ## M8 — AI assistant (PRD 10)
@@ -421,8 +447,8 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M8.6 | daily quota per plan (data), Riyadh reset, rate limit, usage log, remaining | منجز بدليل (37e12a3, 9 tests) |
 | M8.7 | assistant UI (panel/sheet, waiting+cancel, preview before/after, undo toast, quota, offline, voice, a11y) | منجز بدليل (84f05fd; e2e 36/36 on 6 devices; full e2e 200/201 then fix) |
 | M8.8 | evals/ai: 204 Arabic commands + 18 injection; fake 100% in CI; real >= 90% and injection 100% | مفتوح (جزئي) — fake 204/204 + 18/18 (CI). Real Ollama full run a5 (prompt older than current v5): 199/204 (97.5%) + 17/18 (t04 = field type, no injection obeyed). Targeted a6 after fixes: 25/25 + 1/1. Needs ONE full real run at end of M8 on prompt ai-2026-11-20.5 |
-| M8.9 | e2e paths 10, 11, 12 + claude-security on assistant routes | مفتوح |
-| M8.10 | microphone: set lang='ar-SA' (done) and hide the button if Arabic recognition fails at runtime (currently only API existence is checked) | مفتوح |
+| M8.9 | e2e paths 10, 11, 12 (security review moved to M8.12 per PRD v3) | منجز بدليل (7acb9c5; 18/18 on 6 devices; found+fixed config refresh bug) |
+| M8.10 | microphone ar-SA + hide on missing/refused Arabic recognition | منجز بدليل (see HANDOFF; unit 7/7, e2e 12/12) |
 | M8.11 | full e2e re-run after the cancel-test fix (last full run 200/201 on 84f05fd minus fix) — at end of M8 | مفتوح |
 | M8.12 | web store tests were written AFTER the code (TDD rule broken, recorded) | مسجّل — لا إجراء |
 
@@ -433,6 +459,12 @@ M7 المصمّم · M8 المساعد · M9 القوالب · M10 المطبخ 
 M13 المنيو العام · M14 تقارير · M15 الموقع التسويقي · M16 اشتراك المنصة · M17 الأجهزة · M18 تلميع
 
 | M18.x | profile WebKit route transitions under load (e2e expect timeout raised to 10s with evidence) | مفتوح |
+
+## UX-1 — owner walkthrough fixes (2026-11-29)
+| id | item | status |
+|---|---|---|
+| UX-1.1–1.11 | see HANDOFF | منجز بدليل |
+| UX-1.12 | skills walkthrough + restaurant/car wash tours | مفتوح (جزئي) |
 
 ### `.agent/decisions.md`
 # Decisions (local)
@@ -516,4 +548,13 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 76. «قبل/بعد» = server-computed visible fields of touched entities, menu, enabled modules (not a rendered screen preview).
 77. e2e: AI_PROVIDER=fake (refused when ENV=prod); tasks.py test-e2e recreates the api container with fake and restores after. Cancel/quota e2e use page.route stubs; serviceWorkers blocked in that spec (WebKit).
 
-> أدلة التشغيل التفصيلية في `.agent/evidence.md` المحلي ورسائل الالتزام (قسم Verified).
+## 2026-11-20 (PRD v3 session)
+- Item ids: PRD v3 names the security review "M8.12". The old checklist row "M8.12" (store tests written after code) is a record, not work; it is renamed "M8.7-note" and M8.12 = security review (assistant routes + deferred M7 designer routes). Reason: owner's latest PRD wins; ids stay unique.
+- Path 10 phrase: PRD 18.2 writes «أضف خانة رقم اللوحة» without a target. A cafe has no wash screen, so the e2e uses «أضف خانة رقم اللوحة في الطلبات الخارجية» (same shape as PRD 10.1 «... في شاشة الغسيل»). The field type rule (plate_sa) is unchanged.
+- Path 10 field check uses client-side navigation (history API) so the 15 s undo toast survives; a full reload drops the in-memory toast.
+- Path 11 product is created through POST /api/v1/products (no product screen yet, M4 open row); the test then mentions the product to the assistant and asserts config version and content are unchanged.
+- Path 12 compares the assistant answer with GET /api/v1/reports/sales?period=today (no report screen yet, M14).
+
+- 2026-11-22 M7.7g: added pillow (safe re-encode of uploads), minio (S3 client for SeaweedFS), python-multipart (FastAPI file uploads). Widely used, permissive licences, maintained. Logo stored outside the config (binary), saved at once (no draft).
+- 2026-11-21 M7.7: split into a–g. Deferred with reason: POS product images + quick buttons (no uploads/order types then), menu cover (uploads), public menu itself (M13), charts on home (ECharts with reports). Modules panel lists only built modules (pos).
+

@@ -104,7 +104,7 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('pos.search', words)}
           className="min-h-11 w-full rounded-field border border-border-input bg-surface ps-10 pe-3 text-base text-text" />
       </label>
-      <div role="group" aria-label={t('pos.search', words)} className="flex gap-2 overflow-x-auto pb-1">
+      <div role="group" aria-label={t('pos.search', words)} className="flex flex-wrap gap-2">
         {[{ id: null, name: t('pos.all') }, ...categories].map((c) => (
           <button key={c.id ?? 'all'} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}
             className="min-h-11 shrink-0 rounded-full border border-border px-4 text-sm text-text aria-pressed:border-primary aria-pressed:bg-primary-tint aria-pressed:text-primary">
@@ -172,7 +172,7 @@ function CartPanel({ inclusive, onPay }: { inclusive: boolean; onPay: () => void
       <dl className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
         <div className="flex justify-between"><dt className="text-text-muted">{t('pos.subtotal')}</dt><dd><Money halalas={totals.net} /></dd></div>
         <div className="flex justify-between"><dt className="text-text-muted">{t('pos.vat')}</dt><dd><Money halalas={totals.vat} /></dd></div>
-        <div className="flex items-baseline justify-between pt-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 pt-1">
           <dt className="text-base font-semibold text-text">{t('pos.total')}</dt>
           <dd className="font-display text-4xl text-text"><Money halalas={totals.gross} /></dd>
         </div>
@@ -269,7 +269,7 @@ export function PosPage() {
       {/* Phone: fixed cart bar (PRD 13.2). The summary opens the cart; «دفع» goes straight to
           payment so a one-product sale stays at three taps on phones too (PRD 1.4). */}
       {lines.length > 0 && !cartOpen ? (
-        <div className="fixed inset-x-4 bottom-4 z-10 flex min-h-14 max-md:bottom-18 items-stretch overflow-hidden rounded-button bg-primary text-on-primary shadow-2 lg:hidden">
+        <div className="fixed inset-x-4 bottom-4 z-10 flex min-h-14 max-md:bottom-18 items-stretch overflow-hidden rounded-button bg-primary text-on-primary shadow-2 [&_span]:text-on-primary lg:hidden">
           <button type="button" onClick={() => setCartOpen(true)}
             aria-label={t('pos.openCart', { items: t('pos.items', { count: lines.length }) })}
             className="flex flex-1 items-center justify-between gap-3 px-4">
