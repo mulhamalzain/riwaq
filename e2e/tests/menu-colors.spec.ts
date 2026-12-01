@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openNav, signupOwner, openDesignerTab } from './auth-helpers';
+import { openNav, signupOwner } from './auth-helpers';
 
 // M7.7c (PRD 9.4): public menu colour with a contrast check, and section order. Saved in the
 // config now; the public menu itself (M13) will use them.
@@ -9,7 +9,7 @@ test('designer menu colour is checked for contrast and published @api', async ({
   test.slow(); // sign-up + designer publish
   await signupOwner(page, 'مقهى الألوان', 'cafe');
   await openNav(page, 'المصمّم');
-  await openDesignerTab(page, 'المنيو');
+  await page.goto('/designer?tab=menu'); // no tab until the public menu exists (M13)
   const panel = page.getByRole('region', { name: 'المنيو العام' });
   await expect(panel.getByRole('status')).toContainText('النص واضح على هذا اللون');
 

@@ -40,6 +40,8 @@ for (const c of CASES) {
     await openNav(page, 'المصمّم');
     const region = page.getByRole('region', { name: 'معرض الشاشات الجاهزة' });
     await expect(region).toBeVisible();
+    // The public menu is built in M13: until then the designer does not offer it (owner, 2026-12-01).
+    await expect(page.getByRole('tab')).toHaveText(['الشاشات والحقول', 'الكاشير والإيصال', 'الشعار', 'الرئيسية', 'متقدم']);
     for (const g of gallery.items) {
       const add = region.getByRole('button', { name: `أضف شاشة ${g.title}` });
       if (types[c.key]!.screens.includes(g.id)) await expect(add).toBeVisible();
