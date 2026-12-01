@@ -213,6 +213,8 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 
 **الخطوة التالية بالضبط (تحل محل ما سبق):** M8.8 ثم M8.11 بعد تأكيد المالك إغلاق Discord وEdge وSteam (الأوامر في «الخطوة التالية» السابقة). أثناء الانتظار M9.2 (المسار 2)، نصه في القسم 18.2 من PRD؛ أول ملف `services/api/app/coredata/router.py` و`apps/web/src/renderer/views.tsx` (KanbanBoard). أول أمر: `git fetch origin && git status`.
 
+**تنظيف 2026-12-01 (إذن صريح من المالك):** حُذف `.skipper/` فقط (فيه `index/graph.sqlite`، 90112 بايت، غير متتبع). لا شيء آخر من Skipper أو Pith داخل المشروع: `.gitignore` و`CLAUDE.md` و`docs/` مطابقة لـ origin/dev، و`.claude/` فيها `launch.json` فقط (من عملنا). بقي ذكر «`pith:*`» في قائمة الممنوعات داخل `docs/research/PRD_v1.md` سطر 234 (نص المواصفات، لم يُلمس). **قرار المالك:** مؤشر السياق المعتمد هو Context في لوحة Claude وحده؛ لا توقف بسبب مؤشر أي إضافة. أوقف المالك الإضافتين.
+
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
 
