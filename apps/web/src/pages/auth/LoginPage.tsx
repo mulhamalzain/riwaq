@@ -3,21 +3,13 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ApiError, api } from '../../lib/api';
+import { normalizeDigits } from '../../lib/digits';
 import { useSession, type Membership } from '../../lib/session';
 import { enterTenant } from '../../lib/tenant';
 import { AuthLayout } from './AuthLayout';
 
 const PHONE = /^05\d{8}$/;
 const CODE = /^\d{6}$/;
-const ARABIC_DIGITS: Record<string, string> = {
-  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
-};
-
-/** Accept Arabic-Indic digits and spaces as typed on Arabic keyboards. */
-export function normalizeDigits(value: string): string {
-  return value.replace(/[٠-٩]/g, (d) => ARABIC_DIGITS[d] ?? d).replace(/[\s-]/g, '');
-}
-
 interface VerifyResponse {
   access_token: string;
   memberships: Membership[];

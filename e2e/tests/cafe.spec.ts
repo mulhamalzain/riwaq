@@ -5,6 +5,14 @@ import { latinWords, settle, visibleStrings } from './helpers';
 
 // PRD 9 / 11.2: the cafe template's screens are drawn from config; a custom entity
 // (external orders) works end to end through list, form, stage board and calendar.
+/** Next month in Riyadh: a fixed date (01/12/2026) broke this test once that month began. */
+function nextMonth(): { mm: string; yyyy: string; title: RegExp } {
+  const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date()).split('-').map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, m, 1));
+  const name = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', timeZone: 'UTC' }).format(d);
+  return { mm: String(d.getUTCMonth() + 1).padStart(2, '0'), yyyy: String(d.getUTCFullYear()), title: new RegExp(`${name} ${d.getUTCFullYear()}`) };
+}
+
 test('cafe: config-driven screens, create, move on the board, calendar @api', async ({ page }) => {
   await signupOwner(page, 'مقهى الإعدادات', 'cafe');
   const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
@@ -28,13 +36,19 @@ test('cafe: config-driven screens, create, move on the board, calendar @api', as
   await page.getByLabel('اسم الجهة').fill('شركة الأفق');
   await page.getByLabel('رقم التواصل').fill('0551234567');
   await page.getByLabel('المبلغ').fill('1250.50');
-  await page.getByLabel('موعد التسليم').fill('2026-12-01T10:00');
+  const next = nextMonth();
+  const due = page.getByRole('group', { name: 'موعد التسليم' });
+  await due.getByLabel('اليوم').selectOption('1');
+  await due.getByLabel('الشهر').selectOption(next.mm);
+  await due.getByLabel('السنة').fill(next.yyyy);
+  await due.getByLabel('الساعة').selectOption('10');
+  await due.getByLabel('الدقيقة').selectOption('00');
   await page.getByRole('button', { name: 'حفظ' }).click();
 
   const table = page.getByRole('table', { name: 'الطلبات الخارجية' });
   await expect(table.getByRole('cell', { name: 'شركة الأفق' })).toBeVisible();
   await expect(table.getByText('1,250.50')).toBeVisible();
-  await expect(table.getByText('01/12/2026 · 10:00 ص')).toBeVisible();
+  await expect(table.getByText(`01/${next.mm}/${next.yyyy} · 10:00 ص`)).toBeVisible();
   await expect(table.getByText('جديد')).toBeVisible();
 
   // Stage board: move with the accessible button.
@@ -47,10 +61,7 @@ test('cafe: config-driven screens, create, move on the board, calendar @api', as
   // Calendar: shows on its Riyadh day.
   await openNav(page, 'مواعيد التسليم');
   await page.getByRole('button', { name: 'الشهر التالي' }).click();
-  for (let i = 0; i < 24; i++) {
-    if (await page.getByRole('heading', { name: /ديسمبر 2026/ }).isVisible()) break;
-    await page.getByRole('button', { name: 'الشهر التالي' }).click();
-  }
+  await expect(page.getByRole('heading', { name: next.title })).toBeVisible();
   const day1 = page.getByRole('gridcell').filter({ hasText: /^1شركة الأفق/ });
   await expect(day1).toBeVisible();
 });

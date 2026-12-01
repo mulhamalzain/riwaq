@@ -1,6 +1,6 @@
 import { Plus } from '@phosphor-icons/react';
 import type { Entity, View } from '@riwaq/config-schema';
-import { Button, Card, Dialog, EmptyState, Skeleton, TextField } from '@riwaq/ui';
+import { Button, Card, Dialog, EmptyState, ReceiptIllustration, ShelfIllustration, Skeleton, TextField } from '@riwaq/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -118,6 +118,8 @@ function RecordForm({ entity, view, views, row }: { entity: Entity; view: View; 
 
 function Body({ entity, view, canEdit, addPath, addLabel }: { entity: Entity; view: View; canEdit: boolean; addPath: string; addLabel: string }) {
   const { t } = useTranslation();
+  const openPos = () => navigate('/pos');
+  const canSell = useSession((s) => s.me?.permissions.includes('pos.sell') ?? false);
   const navigate = useNavigate();
   const records = useRecords(entity, true);
   const save = useSaveRecord(entity);
@@ -149,11 +151,13 @@ function Body({ entity, view, canEdit, addPath, addLabel }: { entity: Entity; vi
         {canEdit
           ? (
             <>
-              <EmptyState text={t('renderer.noItems')} actionLabel={addLabel} onAction={() => navigate(addPath)} />
+              <EmptyState illustration={<ShelfIllustration />} text={t(entity.key === 'customer' ? 'renderer.noCustomers' : 'renderer.noItems')} actionLabel={addLabel} onAction={() => navigate(addPath)} />
               {entity.key === 'product' ? <StarterItems /> : null}
             </>
           )
-          : <EmptyState text={t(entity.key === 'invoice' ? 'renderer.noInvoices' : 'renderer.noItems')} />}
+          : entity.key === 'invoice'
+            ? <EmptyState illustration={<ReceiptIllustration />} text={t('renderer.noInvoices')} {...(canSell ? { actionLabel: t('home.openPos'), onAction: openPos } : {})} />
+            : <EmptyState illustration={<ShelfIllustration />} text={t('renderer.noItems')} />}
       </Card>
     );
   }
@@ -213,6 +217,7 @@ function EditScreen({ entity, view, views, recordId }: { entity: Entity; view: V
 export function ViewPage() {
   const { t } = useTranslation();
   const { viewKey, recordId } = useParams();
+  const navigate = useNavigate();
   const config = useConfig();
   const cfg = config.data?.config;
   const view = cfg?.views.find((v) => v.key === viewKey && !v.deleted_at && !v.hidden);
@@ -226,7 +231,7 @@ export function ViewPage() {
     return (
       <main className="p-6">
         <h1 className="sr-only">{t('renderer.notFound')}</h1>
-        <Card><EmptyState text={t('renderer.notFound')} /></Card>
+        <Card><EmptyState text={t('renderer.notFound')} actionLabel={t('renderer.backHome')} onAction={() => navigate('/home')} /></Card>
       </main>
     );
   }

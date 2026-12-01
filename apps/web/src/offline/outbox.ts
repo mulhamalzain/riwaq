@@ -4,7 +4,7 @@
  * second sale. Sales the server rejects as invalid move to "needs review", never dropped.
  */
 import Dexie, { type Table } from 'dexie';
-import { ApiError, api } from '../lib/api';
+import { ApiError, api, withTimeout } from '../lib/api';
 
 export interface QueuedSale {
   key: string; // idempotency key (primary key)
@@ -59,6 +59,14 @@ export async function pendingCount(tenantId: string): Promise<number> {
   return db.outbox.where('[tenantId+status]').equals([tenantId, 'pending']).count();
 }
 
+/** Put the refused sales of this shop back in the queue (same keys, so none can be doubled). */
+export async function sendAgain(tenantId: string): Promise<void> {
+  await db.outbox.where('[tenantId+status]').equals([tenantId, 'review']).modify({ status: 'pending', error: undefined });
+}
+
+/** A sale that gets no answer in this time is tried again later (its key makes that safe). */
+export const SYNC_TIMEOUT_MS = 20_000;
+
 let flushing: Promise<{ sent: number; review: number }> | null = null;
 
 /** Send queued sales oldest first. Stops at the first network failure (still offline). */
@@ -70,7 +78,7 @@ export function flushOutbox(tenantId: string): Promise<{ sent: number; review: n
       const queue = await db.outbox.where('[tenantId+status]').equals([tenantId, 'pending']).sortBy('createdAt');
       for (const sale of queue) {
         try {
-          await api('/sales', { method: 'POST', body: sale.body });
+          await withTimeout(SYNC_TIMEOUT_MS, (signal) => api('/sales', { method: 'POST', body: sale.body, signal }));
           await db.outbox.delete(sale.key);
           sent++;
         } catch (err) {
@@ -93,4 +101,17 @@ export function flushOutbox(tenantId: string): Promise<{ sent: number; review: n
 
 export function isNetworkError(err: unknown): boolean {
   return err instanceof ApiError && err.code === 'NETWORK';
+}
+
+/** Online: fetch and remember. Offline: the last copy saved on this device (PRD 15.1). */
+export async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  try {
+    const value = await load();
+    await remember(key, value);
+    return value;
+  } catch (err) {
+    const saved = isNetworkError(err) ? await recall<T>(key) : undefined;
+    if (saved !== undefined) return saved;
+    throw err;
+  }
 }

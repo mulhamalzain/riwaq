@@ -10,6 +10,7 @@ import { App } from './App';
 import { RequireSession } from './lib/RequireSession';
 import { applyTheme, loadTheme } from './theme';
 
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
 const OnboardingPage = lazy(() =>
   import('./pages/auth/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
@@ -87,6 +88,7 @@ if (root) {
               }
             />
             <Route path="/app/:viewKey/:recordId" element={<RequireSession need="tenant"><ViewPage /></RequireSession>} />
+            <Route path="*" element={<NotFoundPage />} />
             {DesignPage ? <Route path="/_design" element={<DesignPage />} /> : null}
           </Routes>
         </Suspense>

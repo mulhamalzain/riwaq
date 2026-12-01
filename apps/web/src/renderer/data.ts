@@ -1,6 +1,8 @@
 import type { Entity, TenantConfig } from '@riwaq/config-schema';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { useSession } from '../lib/session';
+import { cached } from '../offline/outbox';
 import type { RecordData } from './fields';
 import type { Row } from './views';
 
@@ -10,7 +12,13 @@ export interface PublishedConfig {
 }
 
 export function useConfig() {
-  return useQuery({ queryKey: ['config'], queryFn: () => api<PublishedConfig>('/config'), staleTime: 60_000 });
+  const tenant = useSession((s) => s.me?.tenant.id ?? '');
+  return useQuery({
+    queryKey: ['config'],
+    queryFn: () => cached(`config:${tenant}`, () => api<PublishedConfig>('/config')),
+    staleTime: 60_000,
+    networkMode: 'always',
+  });
 }
 
 /** What this shop calls the things it sells: «منتج/المنتجات» or «خدمة/الخدمات» (its own labels). */

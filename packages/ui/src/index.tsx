@@ -267,6 +267,8 @@ export interface DialogProps {
   cancelLabel: string;
   tone?: 'primary' | 'danger';
   onConfirm: () => void | Promise<void>;
+  /** Content between the description and the buttons; scrolls when long. */
+  children?: ReactNode;
 }
 
 export function Dialog({
@@ -277,6 +279,7 @@ export function Dialog({
   cancelLabel,
   tone = 'primary',
   onConfirm,
+  children,
 }: DialogProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -308,6 +311,7 @@ export function Dialog({
               {description}
             </RadixDialog.Description>
           ) : null}
+          {children ? <div className="mt-4 max-h-96 overflow-y-auto">{children}</div> : null}
           <div className="mt-6 flex justify-end gap-3">
             <RadixDialog.Close asChild>
               <Button variant="secondary">{cancelLabel}</Button>
@@ -328,7 +332,7 @@ export { Menu, type MenuItem } from './menu';
 
 export { STRINGS } from './strings';
 
-export { CupIllustration, ReceiptIllustration } from './illustrations';
+export { CupIllustration, ReceiptIllustration, ShelfIllustration } from './illustrations';
 
 /* ------------------------------- SelectField ------------------------------- */
 

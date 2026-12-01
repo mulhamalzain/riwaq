@@ -2,6 +2,7 @@ import { Button, Chip } from '@riwaq/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReviewDialog } from './ReviewDialog';
 import { db, flushOutbox, pendingCount } from './outbox';
 
 export function useOnline(): boolean {
@@ -73,7 +74,7 @@ export function ConnectionStatus({ tenantId }: { tenantId: string }) {
       {online && pending > 0 && !syncing ? (
         <Button variant="ghost" onClick={() => void sync()}>{t('offline.sendNow')}</Button>
       ) : null}
-      {review > 0 ? <Chip tone="danger">{t('offline.review', { count: review })}</Chip> : null}
+      {review > 0 ? <ReviewDialog tenantId={tenantId} count={review} onRetry={sync} /> : null}
     </div>
   );
 }

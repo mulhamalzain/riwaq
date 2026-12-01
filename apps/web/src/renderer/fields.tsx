@@ -17,6 +17,7 @@ import {
   localToIso,
   parseRiyals,
 } from './format';
+import { DateInput } from './DateInput';
 import { ImageInput, MediaImage } from './media';
 
 export type Value = unknown;
@@ -255,19 +256,19 @@ export function FieldInput(props: InputProps) {
     case 'location':
       return text('text', { hint: field.help ?? t('renderer.locationHint') });
     case 'date':
-      return text('date', { dir: 'ltr' });
+      return <DateInput kind="date" label={field.label} hint={field.help} error={error} required={field.required} value={str} onChange={onChange} />;
     case 'time':
-      return text('time', { dir: 'ltr' });
+      return <DateInput kind="time" label={field.label} hint={field.help} error={error} required={field.required} value={str} onChange={onChange} />;
     case 'datetime':
       return (
-        <TextField
+        <DateInput
+          kind="datetime"
           label={field.label}
+          hint={field.help}
           error={error}
           required={field.required}
-          type="datetime-local"
-          dir="ltr"
           value={isoToLocal(str)}
-          onChange={(e) => onChange(e.target.value ? localToIso(e.target.value) : null)}
+          onChange={(v) => onChange(v ? localToIso(v) : null)}
         />
       );
     case 'number':

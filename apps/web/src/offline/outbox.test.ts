@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { db, enqueueSale, flushOutbox, pendingCount } from './outbox';
+import { SYNC_TIMEOUT_MS, db, enqueueSale, flushOutbox, pendingCount } from './outbox';
 
 function reply(status: number, body: unknown = {}) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -55,5 +55,26 @@ describe('offline outbox', () => {
     await enqueueSale('t2', { idempotency_key: 'two' });
     expect(await flushOutbox('t1')).toEqual({ sent: 1, review: 0 });
     expect(await pendingCount('t2')).toBe(1);
+  });
+
+  it('gives up on a request that never answers, so the next try can send it (M6.7)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      // Answers nothing, but obeys the abort signal as a real fetch does.
+      vi.stubGlobal('fetch', vi.fn((_u: string, init?: RequestInit) => new Promise((_ok, fail) => {
+        init?.signal?.addEventListener('abort', () => fail(new DOMException('aborted', 'AbortError')));
+      })));
+      await enqueueSale('t1', { idempotency_key: 'hung' });
+      const first = flushOutbox('t1');
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(SYNC_TIMEOUT_MS);
+      expect(await first).toEqual({ sent: 0, review: 0 });
+      expect(await pendingCount('t1')).toBe(1);
+
+      vi.stubGlobal('fetch', vi.fn(async () => reply(201)));
+      expect(await flushOutbox('t1')).toEqual({ sent: 1, review: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

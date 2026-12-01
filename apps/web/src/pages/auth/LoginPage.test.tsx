@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { useSession } from '../../lib/session';
-import { LoginPage, normalizeDigits } from './LoginPage';
+import { normalizeDigits } from '../../lib/digits';
+import { LoginPage } from './LoginPage';
 
 type Reply = { status: number; body?: unknown };
 

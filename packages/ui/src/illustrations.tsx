@@ -13,6 +13,16 @@ export function CupIllustration({ size = 96 }: { size?: number }) {
   );
 }
 
+export function ShelfIllustration({ size = 96 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+      <path d="M16 18v66M80 18v66M16 44h64M16 74h64" stroke="var(--primary)" {...STROKE} />
+      <path d="M26 44V28h14v16M58 44V32a6 6 0 0 1 12 0v12" stroke="var(--primary)" {...STROKE} />
+      <path d="M42 74V58h20v16M42 64h20" stroke="var(--accent)" {...STROKE} />
+    </svg>
+  );
+}
+
 export function ReceiptIllustration({ size = 96 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 96 96" aria-hidden="true" focusable="false">

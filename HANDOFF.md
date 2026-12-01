@@ -199,6 +199,18 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 **قرار المالك 2026-12-01:** إخفاء تبويب «المنيو» حتى M13 — نُفّذ (`DesignerPage.tsx`؛ اللوحة تبقى على `?tab=menu` بلا رابط لتعمل اختباراتها؛ في M13 أعده إلى `TABS`). الاختبار في `relevance.spec.ts` فشل أولًا. e2e على 8080 بعد البناء: relevance + menu-colors + designer + no-clipped-text = 78/78 على 6 أجهزة. **ملاحظة:** إضافة Skipper على جهاز المالك عدّلت `.gitignore` (سطور `.skipper`)؛ تُراجع عنه بقرار المالك (2026-12-01). إن عاد التعديل تلقائيًا فلا تلتزم به، واقترح على المالك تعطيل الإضافة لهذا المشروع.
 **الخطوة التالية بالضبط (تحل محل ما سبق):** 1) `ui-ux-behaves:review` على الشاشات (بقية UX-1.12). 2) M8.8 ثم M8.11 (اطلب إغلاق البرامج الثقيلة). 3) M6.7. 4) M9. أول أمر: `git fetch origin && git status`.
 
+**UX-1.12 وM6.7 (2026-12-01):**
+- **المراجعة (`ui-ux-behaves:review`)**: جولة 34 شاشة لمطعم وخياط ومغسلة (4 توليفات: 390/1440 × فاتح/داكن). فُحصت بالعين أوراق مجمّعة تغطي كل نشاط بالوضعين (9 من 30 ورقة، لا كلها). أُصلح (اختبارات فشلت أولًا: `e2e/tests/review.spec.ts`، `DateInput.test.tsx`، `test_branding.py`): عنوان غير معروف كان صفحة بيضاء ← `NotFoundPage`؛ «هذه الشاشة غير موجودة» بلا مخرج ← زر؛ حقول التاريخ كانت تعرض mm/dd/yyyy ← `renderer/DateInput.tsx` (يوم/شهر/سنة، 12 ساعة ص/م)؛ زران رئيسيان وعبارة مكررة في بطاقة الفوترة؛ فواتير فارغة بلا زر؛ «لا يوجد عملاء بعد.»؛ «≤ 1» ← «الحد الأعلى 1»؛ مؤشر النفاد كان معروضًا في مصمّم محل الخدمات؛ 404 في الكونسول لشعار غير موجود ← 204.
+- **ملاحظات لم تُلمس:** خلفية النوافذ المنبثقة في الوضع الداكن رمادية فاتحة (`bg-text/40` في `packages/ui` يحتاج رمز لون جديدًا = قرار هوية)؛ زرّا «إضافة» في الشاشة الفارغة (الترويسة والوسط)؛ مثال الجوال مكرر في رسالة الخطأ والتلميح؛ الدفع المباشر بلا مهلة (المهلة لطلب المزامنة فقط)؛ حذف مخزون `low_stock` من الرئيسية للخدمات موجود سابقًا.
+- **M6.7 منجز:** بقاء الجلسة بعد إعادة التحميل بلا إنترنت (`lib/savedSession.ts`: بلا رمز ولا جوال ولا بريد، 7 أيام، يُمسح عند الخروج أو رفض الخادم)؛ التجديد يميّز «رُفض» من «لا اتصال»؛ نسخة محلية للإعدادات؛ مهلة 20 ث لطلب المزامنة؛ قائمة «عمليات تحتاج مراجعة» (`offline/ReviewDialog.tsx`). اختبارات كُتبت أولًا وفشلت: `session-offline.test.tsx`، `outbox.test.ts`، `ReviewDialog.test.tsx`. e2e `sw-offline.spec.ts` (كُتب قبل التشغيل، لم يُشغّل على الكود القديم). عرض فروق المخزون بلا إنترنت: لا ينطبق، الكاشير لا يعرض المخزون.
+- **اختبار WebKit المتقطع (المسار 13) — بصراحة:** المثبت: (1) الطلب المعلّق بلا مهلة يوقف المزامنة نهائيًا (اختبار وحدة فشل ثم نجح). (2) تشغيل e2e وapi على Ollama يحمّل 3.1GB ويبطئ WebKit: 22 فشلًا في 30.3 دقيقة (عامل واحد)، وبعد المحوّل الوهمي و`ollama stop`: 32/32 في 3.7 دقيقة (عاملان). بعد الإصلاح المسار 13 وحده ×12 بعاملين: 12/12. **غير مثبت:** أن التعليق هو سبب الفشل القديم تحديدًا (لم يُعد إنتاجه على الكود القديم).
+- **قاعدة تشغيل:** قبل أي e2e على 8080: `AI_PROVIDER_COMPOSE=fake` لحاوية api و`ollama stop qwen3.5:4b`، وانتظر `/api/v1/health` = 200 (تشغيل Chromium فشل كله بـ 502 لأنه بدأ قبل جاهزية api).
+- **`cafe.spec.ts`:** كان مربوطًا بتاريخ 01/12/2026 ففشل عند دخول ديسمبر؛ صار «الشهر القادم».
+- **محاولة فاشلة:** إخفاء زر «إضافة» العلوي في الشاشة الفارغة بقراءة ذاكرة الاستعلام (`skipToken`) كسر اختبارين قائمين؛ أُلغي.
+- **الأرقام:** `verify` خرج 0: lint 0، audit 0، API 324، web 99، ui 14. e2e (review, sw-offline, cafe, logo, relevance, products, home, zatca, designer, offline, no-clipped) على 8080 بالوهمي وعاملين: webkit-desktop 32/32، iphone-13 32/32، chromium-desktop 32/32. **لم يُشغّل** e2e الكامل ولا iphone-se وipad وpixel (M8.11). اللقطات المرجعية لم تُشغّل.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M8.8 ثم M8.11 بعد تأكيد المالك إغلاق Discord وEdge وSteam. أثناء الانتظار: M9 (القسم 11 من PRD): قسّمه إلى بنود M9.x في `.agent/checklist.md`، وابدأ بمحرك الحزم في `services/api/app/config_engine/templates.py`. أول أمر: `git fetch origin && git status`.
+
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
 
@@ -309,7 +321,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"UX-1.12 (skills walkthrough), then M8.8, M8.11, M6.7, M9","cycle":20,"last_full_suite":"see HANDOFF UX-1","open_items":"UX-1.12, M8.8, M8.11, M6.7, M9-M18"}
+{"current_item":"M8.8 and M8.11 (wait for owner to close heavy apps); meanwhile M9","cycle":21,"last_full_suite":"see HANDOFF UX-1.12/M6.7","open_items":"M8.8, M8.11, M9-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -413,7 +425,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M6.4 | connection status bar, provisional receipt, send now, auto-sync on reconnect and every 15s | منجز بدليل |
 | M6.5 | e2e path 13: 20 offline sales -> exactly 20 synced, totals match, 6 devices | منجز بدليل |
 | M6.6 | on-device ZATCA signing offline (WebCrypto lacks secp256k1) — sales signed at sync | مفتوح (M5.11) |
-| M6.7 | offline stock deltas display, conflict list for deleted products, offline config cache | مفتوح |
+| M6.7 | offline session + config cache, sync timeout, conflict list; stock deltas n/a (cashier shows no stock) | منجز بدليل |
 
 ## M7 — no-code designer
 | id | item | status |
@@ -464,7 +476,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | id | item | status |
 |---|---|---|
 | UX-1.1–1.11 | see HANDOFF | منجز بدليل |
-| UX-1.12 | skills walkthrough + restaurant/car wash tours | مفتوح (جزئي) |
+| UX-1.12 | heuristic review, 3 businesses, both modes (9 fixes) | منجز بدليل |
 
 ### `.agent/decisions.md`
 # Decisions (local)

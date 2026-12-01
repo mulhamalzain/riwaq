@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp } from '@phosphor-icons/react';
 import type { TenantConfig } from '@riwaq/config-schema';
 import { Card, IconButton } from '@riwaq/ui';
 import { useTranslation } from 'react-i18next';
+import { useSession } from '../lib/session';
 import { HOME_METRICS, moveMetric, toggleMetric, type HomeMetricKey } from './ops';
 
 type Run = (change: (cfg: TenantConfig) => TenantConfig) => boolean;
@@ -9,8 +10,11 @@ type Run = (change: (cfg: TenantConfig) => TenantConfig) => boolean;
 /** «الرئيسية» in the designer (M7.7d, PRD 9.4): which metrics show and in what order. */
 export function HomePanel({ config, run }: { config: TenantConfig; run: Run }) {
   const { t } = useTranslation();
-  const shown = (config.home?.metrics?.length ? config.home.metrics : HOME_METRICS) as HomeMetricKey[];
-  const hidden = HOME_METRICS.filter((k) => !shown.includes(k));
+  // Services have no stock, so a shop of services is not offered the stock metric.
+  const service = useSession((s) => s.me?.profile.kind === 'service');
+  const fits = (k: HomeMetricKey) => !(service && k === 'low_stock');
+  const shown = ((config.home?.metrics?.length ? config.home.metrics : HOME_METRICS) as HomeMetricKey[]).filter(fits);
+  const hidden = HOME_METRICS.filter((k) => !shown.includes(k) && fits(k));
   return (
     <section aria-labelledby="designer-home-title">
       <Card className="flex flex-col gap-3">

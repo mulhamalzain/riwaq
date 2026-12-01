@@ -81,7 +81,8 @@ async def upload_logo(file: UploadFile, ctx: Editor, request: Request) -> dict[s
 async def get_logo(ctx: Member, request: Request) -> Response:
     png = await _storage(request).get(_key(ctx))
     if png is None:
-        raise AppError("NOT_FOUND", status_code=404)
+        # Most shops have no logo: an empty answer, not an error in the browser console.
+        return Response(status_code=204)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, no-cache"})
 
 

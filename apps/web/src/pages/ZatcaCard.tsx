@@ -52,7 +52,7 @@ export function ZatcaCard() {
     }
   }
 
-  const tone = h.state === 'ok' ? 'success' : h.state === 'not_registered' ? 'info' : 'danger';
+  const tone = h.state === 'ok' ? 'success' : 'danger';
   const message =
     h.state === 'ok' ? t('zatca.ok')
     : h.state === 'not_registered' ? t('zatca.notRegistered')
@@ -63,14 +63,15 @@ export function ZatcaCard() {
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-text">{t('zatca.title')}</h2>
-        <Chip tone={tone}>{message.split('.')[0]}</Chip>
+        {/* Not registered: the sentence below says it once. */}
+        {h.state === 'not_registered' ? null : <Chip tone={tone}>{message.split('.')[0]}</Chip>}
       </div>
       <p className="text-text-muted">{message}</p>
       {h.state === 'not_registered' && canEdit ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <TextField label={t('zatca.vatNumber')} hint={t('zatca.vatHint')} inputMode="numeric" dir="ltr"
             maxLength={15} value={vat} onChange={(e) => setVat(e.target.value)} error={error} className="flex-1" />
-          <Button loading={busy} onClick={saveVat}>{t('zatca.saveVat')}</Button>
+          <Button variant="secondary" loading={busy} onClick={saveVat}>{t('zatca.saveVat')}</Button>
         </div>
       ) : null}
       {(h.state === 'late' || h.pending > 0) && canReport ? (

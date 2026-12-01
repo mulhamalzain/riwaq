@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { Splash } from '../Splash';
-import { refreshSession } from './api';
+import { ApiError, refreshSession } from './api';
+import { loadSavedMe } from './savedSession';
 import { useSession } from './session';
 import { loadMe } from './tenant';
 
@@ -10,7 +11,8 @@ type Need = 'user' | 'tenant';
 /**
  * Restores the session from the HttpOnly refresh cookie on first load, then gates the page:
  *  - need="user":   logged in (onboarding)
- *  - need="tenant": logged in and inside a tenant (everything else)
+ *  - need="tenant": logged in and inside a tenant (everything else). With no internet it opens
+ *    with the profile saved on this device (M6.7); the session is renewed on the next request.
  */
 export function RequireSession({ need, children }: { need: Need; children: ReactNode }) {
   const token = useSession((s) => s.accessToken);
@@ -19,15 +21,23 @@ export function RequireSession({ need, children }: { need: Need; children: React
 
   useEffect(() => {
     let cancelled = false;
+    function openSaved() {
+      const saved = need === 'tenant' ? loadSavedMe() : null;
+      if (!saved) return 'anonymous' as const;
+      useSession.getState().setMe(saved);
+      return 'ready' as const;
+    }
     async function restore() {
-      const hasToken = token !== null || (await refreshSession());
-      if (!hasToken) return 'anonymous' as const;
+      const session = token !== null ? 'ok' : await refreshSession();
+      if (session === 'rejected') return 'anonymous' as const;
+      if (session === 'offline') return openSaved();
       if (need === 'user') return 'ready' as const;
       if (me) return 'ready' as const;
       try {
         await loadMe();
         return 'ready' as const;
-      } catch {
+      } catch (err) {
+        if (err instanceof ApiError && (err.code === 'NETWORK' || err.status >= 500)) return openSaved();
         return 'no-tenant' as const;
       }
     }
@@ -44,7 +54,7 @@ export function RequireSession({ need, children }: { need: Need; children: React
   if (state === 'checking') {
     return <Splash />;
   }
-  if (state === 'anonymous') return <Navigate to="/login" replace />;
+  if (state === 'anonymous' || (need === 'tenant' && state === 'ready' && me === null)) return <Navigate to="/login" replace />;
   if (state === 'no-tenant') return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }

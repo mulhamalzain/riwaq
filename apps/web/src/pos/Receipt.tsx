@@ -110,7 +110,7 @@ function RefundForm({ sale, onDone }: { sale: Sale; onDone: (note: Invoice) => v
         const left = (item.qty_milli - item.refunded_qty_milli) / 1000;
         return (
           <TextField key={item.id} label={t('pos.refundQty', { name: item.name })} inputMode="numeric" dir="ltr"
-            hint={`≤ ${left}`} value={qty[item.id] ?? ''}
+            hint={t('pos.refundUpTo', { count: left })} value={qty[item.id] ?? ''}
             onChange={(e) => setQty((q) => ({ ...q, [item.id]: Number(e.target.value) || 0 }))} />
         );
       })}
