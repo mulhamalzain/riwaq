@@ -6,9 +6,11 @@ test.use({ serviceWorkers: 'block' });
 
 test('adding «طابور السيارات» from the gallery gives a working board @api', async ({ page }) => {
   test.slow(); // sign-up + designer publish + new screen
-  await signupOwner(page, 'مغسلة المعرض', 'car_wash');
+  // A business that does not start with this screen (M9.1: a car wash already has it).
+  await signupOwner(page, 'عطور المعرض', 'perfume_beauty');
   await openNav(page, 'المصمّم');
   const gallery = page.getByRole('region', { name: 'معرض الشاشات الجاهزة' });
+  await gallery.getByText('شاشات أخرى').click();
   await gallery.getByRole('button', { name: 'أضف شاشة طابور السيارات' }).click();
 
   await page.getByRole('button', { name: 'نشر التغييرات' }).click();

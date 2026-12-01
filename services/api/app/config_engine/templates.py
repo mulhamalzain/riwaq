@@ -78,9 +78,29 @@ def service_words(config: dict[str, Any]) -> dict[str, Any]:
     return config
 
 
+_VIEW_ICONS = {"kanban": "kanban", "calendar": "calendar"}
+
+
+def _add_screens(config: dict[str, Any], ids: list[str]) -> None:
+    """Build the shop from ready-made parts (PRD 11.1): the same items as the designer's gallery,
+    so what a new shop starts with and what it can add later never drift apart."""
+    items = {i["id"]: i for i in _load("gallery")["items"]}
+    for screen in ids:
+        item = copy.deepcopy(items[screen])
+        entity = item["entity"]
+        config["entities"].append(entity)
+        for view in item["views"]:
+            config["views"].append({**view, "entity": entity["key"]})
+            if view["type"] != "form":
+                icon = _VIEW_ICONS.get(view["type"], "list")
+                config["navigation"].append({"view": view["key"], "icon": icon})
+
+
 def template_config(business_type: str) -> dict[str, Any]:
     config: dict[str, Any] = copy.deepcopy(_load(_own_template(business_type))["config"])
     config["business_type"] = business_type
+    if _own_template(business_type) == "_base":
+        _add_screens(config, profile(business_type)["screens"])
     return service_words(config) if is_service(business_type) else config
 
 

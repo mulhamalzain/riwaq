@@ -49,8 +49,59 @@ def test_screens_belong_to_the_right_businesses_only() -> None:
     assert owners["measurements"] == {"tailor_men", "tailor_women"}
     assert owners["car_queue"] == {"car_wash"}
     assert owners["chair_booking"] == {"barber", "ladies_salon"}
+    assert owners["tailor_orders"] == {"tailor_men", "tailor_women"}
+    assert owners["laundry_orders"] == {"laundry"}
+    assert owners["car_repairs"] == {"car_workshop"}
+    assert owners["device_repairs"] == {"phone_repair"}
+    assert owners["memberships"] == {"gym"}
+    assert owners["rentals"] == {"equipment_rental"}
     assert "restaurant" in owners["deliveries"] and "barber" not in owners["deliveries"]
     assert "grocery" in owners["expiry"] and "car_wash" not in owners["expiry"]
+
+
+ITEMS = {i["id"]: i for i in json.loads((tdir() / "gallery.json").read_text("utf-8"))["items"]}
+
+
+@pytest.mark.parametrize("key", [k for k in TYPES if k != "cafe"])  # cafe has its own template
+def test_a_new_shop_starts_with_its_screens(key: str) -> None:
+    """M9.1: the screens that fit the business are ready from the first day, in the menu."""
+    cfg = template_config(key)
+    views = {v["key"]: v for v in cfg["views"]}
+    menu = [n["view"] for n in cfg["navigation"]]
+    for screen in PROFILES[key]["screens"]:
+        item = ITEMS[screen]
+        assert _entity(cfg, item["entity"]["key"])["fields"]
+        for view in item["views"]:
+            assert views[view["key"]]["entity"] == item["entity"]["key"]
+            assert (view["key"] in menu) == (view["type"] != "form")
+    allowed = {"products", "customers", "invoices"} | {
+        v["key"] for s in PROFILES[key]["screens"] for v in ITEMS[s]["views"]
+    }
+    assert set(menu) <= allowed  # nothing of another business
+
+
+def test_prd_business_details() -> None:
+    """PRD 11.2 mandatory examples (what can be built from today's parts)."""
+
+    def labels(key: str, entity: str) -> list[str]:
+        return [f["label"] for f in _entity(template_config(key), entity)["fields"]]
+
+    def stages(key: str, entity: str) -> list[str]:
+        fields = _entity(template_config(key), entity)["fields"]
+        return [o["label"] for f in fields if f["key"] == "stage" for o in f["options"]]
+
+    assert {"رقم اللوحة", "نوع السيارة", "اللون"} <= set(labels("car_wash", "car_visit"))
+    wash = ["في الانتظار", "قيد الغسيل", "جاهزة", "سُلّمت"]
+    assert stages("car_wash", "car_visit") == wash
+    assert stages("tailor_men", "tailor_order") == ["قص", "خياطة", "تشطيب", "جاهز", "سُلّم"]
+    assert {"العربون", "المتبقي", "تاريخ التسليم", "صورة القماش"} <= set(
+        labels("tailor_women", "tailor_order")
+    )
+
+
+def test_every_service_business_has_a_screen_of_its_own() -> None:
+    bare = [k for k in TYPES if PROFILES[k]["kind"] == "service" and not PROFILES[k]["screens"]]
+    assert bare in ([], ["key_cutting"])  # keys are cut on the spot: the cashier is enough
 
 
 async def test_unknown_type_gets_the_base_and_never_reads_another_file(client: AsyncClient) -> None:

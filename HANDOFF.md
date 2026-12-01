@@ -209,7 +209,9 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **محاولة فاشلة:** إخفاء زر «إضافة» العلوي في الشاشة الفارغة بقراءة ذاكرة الاستعلام (`skipToken`) كسر اختبارين قائمين؛ أُلغي.
 - **الأرقام:** `verify` خرج 0: lint 0، audit 0، API 324، web 99، ui 14. e2e (review, sw-offline, cafe, logo, relevance, products, home, zatca, designer, offline, no-clipped) على 8080 بالوهمي وعاملين: webkit-desktop 32/32، iphone-13 32/32، chromium-desktop 32/32. **لم يُشغّل** e2e الكامل ولا iphone-se وipad وpixel (M8.11). اللقطات المرجعية لم تُشغّل.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M8.8 ثم M8.11 بعد تأكيد المالك إغلاق Discord وEdge وSteam. أثناء الانتظار: M9 (القسم 11 من PRD): قسّمه إلى بنود M9.x في `.agent/checklist.md`، وابدأ بمحرك الحزم في `services/api/app/config_engine/templates.py`. أول أمر: `git fetch origin && git status`.
+**M9.1 منجز (2026-12-01):** كل محل جديد يبدأ بشاشات نشاطه في القائمة: `template_config` يركّبها من `templates/gallery.json` حسب `profiles.json` (المصدر نفسه لمعرض المصمّم). 8 شاشات جديدة (طلبات التفصيل، طلبات الغسيل، سيارات الصيانة، أجهزة الصيانة، الحجوزات، المتدربون، الاشتراكات، التأجير)، ولمغسلة السيارات نوع السيارة واللون و«سُلّمت». المحلات القائمة لم تتغير. الاختبار أولًا: `test_profiles.py` (31 فشلًا ثم 0)، API الكامل 390. `e2e/tests/templates.spec.ts` كُتب بعد الكود. e2e templates+gallery+review على الأجهزة الستة (وهمي، 8080): 96/96؛ relevance+no-clipped+designer على chromium-desktop وiphone-13 وwebkit-desktop نجحت كلها. `gallery.spec.ts` نُقل إلى محل لا يملك الشاشة مسبقًا. **ناقص بصراحة:** «المتبقي» يُكتب يدويًا (M9.3)، و«نشاط آخر» وأنشطة المنتجات الستة بلا شاشة خاصة، والمعرض لا يزال يعرض إضافة شاشة موجودة.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M8.8 ثم M8.11 بعد تأكيد المالك إغلاق Discord وEdge وSteam (الأوامر في «الخطوة التالية» السابقة). أثناء الانتظار M9.2 (المسار 2)، نصه في القسم 18.2 من PRD؛ أول ملف `services/api/app/coredata/router.py` و`apps/web/src/renderer/views.tsx` (KanbanBoard). أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -321,7 +323,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M8.8 and M8.11 (wait for owner to close heavy apps); meanwhile M9","cycle":21,"last_full_suite":"see HANDOFF UX-1.12/M6.7","open_items":"M8.8, M8.11, M9-M18"}
+{"current_item":"M8.8 and M8.11 (wait for owner to close heavy apps); meanwhile M9","cycle":21,"last_full_suite":"see HANDOFF M9.1","open_items":"M8.8, M8.11, M9.2-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -471,6 +473,18 @@ M7 المصمّم · M8 المساعد · M9 القوالب · M10 المطبخ 
 M13 المنيو العام · M14 تقارير · M15 الموقع التسويقي · M16 اشتراك المنصة · M17 الأجهزة · M18 تلميع
 
 | M18.x | profile WebKit route transitions under load (e2e expect timeout raised to 10s with evidence) | مفتوح |
+
+## M9 — business templates (split 2026-12-01)
+| id | item | status |
+|---|---|---|
+| M9.1 | every business starts with its own screens (gallery items composed into the template), 8 new ready-made screens | منجز بدليل |
+| M9.2 | path 2 car wash: pay from the board, «سيارتك جاهزة» message (fake adapter), call screen | مفتوح |
+| M9.3 | path 4 tailor: deposit and remaining computed and collected at the cashier (today typed by hand) | مفتوح |
+| M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | مفتوح |
+| M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | مفتوح |
+| M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | مفتوح |
+| M9.7 | change business type later: merge or replace (PRD 11.4) | مفتوح |
+| M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | مفتوح |
 
 ## UX-1 — owner walkthrough fixes (2026-11-29)
 | id | item | status |
