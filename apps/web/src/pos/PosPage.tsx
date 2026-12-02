@@ -1,6 +1,6 @@
 import { MagnifyingGlass, Minus, Plus, Trash } from '@phosphor-icons/react';
-import { Button, Card, IconButton, Money, Skeleton, TextField } from '@riwaq/ui';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Button, Card, Dialog, IconButton, Money, Skeleton, TextField } from '@riwaq/ui';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, api } from '../lib/api';
@@ -16,6 +16,8 @@ import { computeTotals } from './money';
 import { PaymentPanel } from './PaymentPanel';
 import { Receipt } from './Receipt';
 import { matches } from './search';
+import { ScanDetector, formatKilos, parseKilos } from './weigh';
+import type { Product } from './api';
 import { useSession } from '../lib/session';
 import { ConnectionStatus } from '../offline/ConnectionStatus';
 
@@ -82,6 +84,44 @@ function ModuleOff() {
   );
 }
 
+/** M9.5a: the cashier types the weight shown on the scale; the price is per kilo. */
+function WeightDialog() {
+  const { weighing, lines } = useCart();
+  if (!weighing) return null;
+  const current = lines.find((l) => l.product.id === weighing.id)?.qtyMilli;
+  return <WeightForm key={weighing.id} weighing={weighing} current={current} />;
+}
+
+function WeightForm({ weighing, current }: { weighing: Product; current?: number }) {
+  const { t } = useTranslation();
+  const { setWeighing, add } = useCart();
+  const [text, setText] = useState(current ? formatKilos(current) : '');
+  const [error, setError] = useState<string>();
+  const grams = parseKilos(text);
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) setWeighing(null); }}
+      title={t('pos.weighTitle', { name: weighing.name })} confirmLabel={t('pos.weighAdd')} cancelLabel={t('actions.cancel')}
+      onConfirm={() => {
+        if (grams === null) {
+          setError(t('pos.weightError'));
+          return false;
+        }
+        add(weighing, grams);
+        setWeighing(null);
+        return true;
+      }}>
+      <div className="flex flex-col gap-3 p-1">
+        <TextField label={t('pos.weightLabel')} hint={t('pos.weightHint')} inputMode="decimal" dir="ltr" autoFocus
+          value={text} error={error} onChange={(e) => { setText(e.target.value); setError(undefined); }} />
+        <p className="flex items-baseline justify-between gap-3 text-text">
+          <span className="text-text-muted">{t('pos.weighPrice', { price: (weighing.price / 100).toFixed(2) })}</span>
+          <Money halalas={grams === null ? 0 : Math.round((weighing.price * grams) / 1000)} className="text-lg font-semibold" />
+        </p>
+      </div>
+    </Dialog>
+  );
+}
+
 function ProductGrid({ catalog }: { catalog: Catalog }) {
   const { t } = useTranslation();
   const layout = posLayout(useConfig().data?.config);
@@ -90,8 +130,43 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
   const words = useItemWords();
   const categories = orderCategories(catalog.categories, layout.categoryOrder);
   const add = useCart((s) => s.add);
+  const setWeighing = useCart((s) => s.setWeighing);
   const [category, setCategory] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [notice, setNotice] = useState('');
+  const pick = (p: Product) => (p.kind === 'weighed' ? setWeighing(p) : add(p));
+  const byBarcode = useMemo(
+    () => new Map(catalog.products.filter((p) => p.available && p.barcode).map((p) => [p.barcode!, p])),
+    [catalog.products],
+  );
+  const scanCode = (code: string) => {
+    const found = byBarcode.get(code);
+    setQuery('');
+    if (!found) {
+      setNotice(t('pos.unknownBarcode', { code }));
+      return;
+    }
+    pick(found);
+    setNotice(t('pos.scanned', { name: found.name }));
+  };
+  const scanRef = useRef(scanCode);
+  useEffect(() => {
+    scanRef.current = scanCode;
+  });
+  // A barcode reader is a fast keyboard ending with Enter: works without focusing the search box.
+  useEffect(() => {
+    const detector = new ScanDetector();
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as Element | null)?.closest?.('[role="dialog"]')) return;
+      const code = detector.feed(e.key, e.timeStamp);
+      if (code) {
+        e.preventDefault();
+        scanRef.current(code);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const visible = catalog.products.filter(
     (p) => p.available && (category === null || p.category_id === category) && (matches(p.name, query) || p.barcode === query.trim()),
   );
@@ -102,8 +177,16 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
         <span className="sr-only">{t('pos.search', words)}</span>
         <MagnifyingGlass aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-text-muted" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('pos.search', words)}
+          onKeyDown={(e) => {
+            // A typed barcode followed by Enter adds the product, like a reader.
+            if (e.key === 'Enter' && byBarcode.has(query.trim())) {
+              e.preventDefault();
+              scanCode(query.trim());
+            }
+          }}
           className="min-h-11 w-full rounded-field border border-border-input bg-surface ps-10 pe-3 text-base text-text" />
       </label>
+      <p role="status" className={notice ? 'text-sm text-text wrap-break-word' : 'sr-only'}>{notice}</p>
       <div role="group" aria-label={t('pos.search', words)} className="flex flex-wrap gap-2">
         {[{ id: null, name: t('pos.all') }, ...categories].map((c) => (
           <button key={c.id ?? 'all'} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}
@@ -130,11 +213,14 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
         <ul data-card-size={layout.cardSize} className={`grid gap-3 ${grid.list}`}>
           {visible.map((p) => (
             <li key={p.id}>
-              <button type="button" onClick={() => add(p)}
+              <button type="button" onClick={() => pick(p)}
                 className={`flex ${grid.card} w-full flex-col items-start justify-between gap-2 rounded-card border border-border bg-surface p-3 text-start shadow-1 transition-transform duration-[var(--dur-press)] ease-riwaq hover:border-primary active:scale-[.98]`}>
                 <MediaImage id={p.image} alt="" className="h-20 w-full rounded-field object-cover" />
                 <span className={`${grid.name} font-medium text-text`}>{p.name}</span>
-                <Money halalas={p.price} className="text-text-muted" />
+                <span className="flex flex-wrap items-baseline gap-x-1 text-text-muted">
+                  <Money halalas={p.price} className="text-text-muted" />
+                  {p.kind === 'weighed' ? <span className="text-sm">{t('pos.perKilo')}</span> : null}
+                </span>
               </button>
             </li>
           ))}
@@ -146,7 +232,7 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
 
 function CartPanel({ inclusive, onPay }: { inclusive: boolean; onPay: () => void }) {
   const { t } = useTranslation();
-  const { lines, change, remove } = useCart();
+  const { lines, change, remove, setWeighing } = useCart();
   const totals = computeTotals(lines.map((l) => ({ unitPrice: l.product.price, qtyMilli: l.qtyMilli, taxBp: l.product.tax_bp })), inclusive);
   return (
     <section aria-label={t('pos.cart')} className="flex h-full flex-col gap-3 rounded-card border border-border bg-surface p-4">
@@ -161,9 +247,18 @@ function CartPanel({ inclusive, onPay }: { inclusive: boolean; onPay: () => void
                 <p className="wrap-break-word text-base text-text">{product.name}</p>
                 <Money halalas={Math.round((product.price * qtyMilli) / 1000)} className="text-sm text-text-muted" />
               </div>
-              <IconButton label={t('pos.decrease', { name: product.name })} icon={<Minus aria-hidden className="size-4" />} onClick={() => change(product.id, -1000)} />
-              <span className="tabular w-8 text-center" aria-label={t('pos.qty', { qty: qtyMilli / 1000 })}>{qtyMilli / 1000}</span>
-              <IconButton label={t('pos.increase', { name: product.name })} icon={<Plus aria-hidden className="size-4" />} onClick={() => change(product.id, 1000)} />
+              {product.kind === 'weighed' ? (
+                <button type="button" onClick={() => setWeighing(product)} aria-label={t('pos.editWeight', { name: product.name })}
+                  className="tabular min-h-11 rounded-button border border-border px-3 text-text hover:border-primary">
+                  {t('pos.kilos', { kg: formatKilos(qtyMilli) })}
+                </button>
+              ) : (
+                <>
+                  <IconButton label={t('pos.decrease', { name: product.name })} icon={<Minus aria-hidden className="size-4" />} onClick={() => change(product.id, -1000)} />
+                  <span className="tabular w-8 text-center" aria-label={t('pos.qty', { qty: qtyMilli / 1000 })}>{qtyMilli / 1000}</span>
+                  <IconButton label={t('pos.increase', { name: product.name })} icon={<Plus aria-hidden className="size-4" />} onClick={() => change(product.id, 1000)} />
+                </>
+              )}
               <IconButton label={t('pos.remove', { name: product.name })} icon={<Trash aria-hidden className="size-4" />} onClick={() => remove(product.id)} />
             </li>
           ))}
@@ -272,6 +367,7 @@ export function PosPage() {
         </div>
       ) : (
       <div className="grid gap-4 lg:grid-cols-[62fr_38fr]">
+        <WeightDialog />
         <ProductGrid catalog={catalog.data} />
         <div className={`${cartOpen ? 'fixed inset-0 z-40 overflow-y-auto bg-bg p-4' : 'hidden'} lg:static lg:block lg:p-0`}>
           {mode === 'pay' ? (

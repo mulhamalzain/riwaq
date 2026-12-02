@@ -244,7 +244,16 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **فشل بناء Docker مرتين** بسبب انقطاع الشبكة أثناء تنزيل pnpm (ETIMEDOUT)، لا بسبب الكود؛ أُعيد البناء ونجح وتحققت أن الحزمة الجديدة داخل الحاوية قبل الاختبار.
 - **لم يُنفّذ بعد (من 13.8 و11.2، بنود لاحقة):** جدول عمل كل مقدّم خدمة وإجازاته، التذكير قبل الموعد (يحتاج مزوّد رسائل M12)، قائمة انتظار الحضور بدون موعد، عمولة كل حلاق، الحجز الأونلاين من المنيو العام (M13). مقدّمو الخدمة هم خيارات حقل «الكرسي» يغيّرها المالك من المصمّم.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.5 (البقالة: البيع بالباركود والوزن، تنبيه الصلاحية، دفتر الآجل وكشف الحساب). اقرأ المسار 5 في 18.2 و13.9 (دفتر الآجل) في PRD. أول ملف `templates/profiles.json` (`grocery`) و`services/api/app/pos/router.py`. أول أمر: `git fetch origin && git status`.
+**M9.5a منجز (2026-12-02) — المسار 5 من PRD 18.2 (بقالة)، الجزء أ: البيع بالباركود وبالوزن.** M9.5 قُسّم إلى ثلاثة التزامات: (أ) الباركود والوزن، (ب) تنبيه الصلاحية، (ج) دفتر الآجل وكشف الحساب.
+- **الخادم:** المنتج الوزني (`kind=weighed`) سعره للكيلو وكميته بالجرام (`qty_milli`)؛ غير الوزني يُرفض بكسور «هذا المنتج يُباع بالقطعة. أدخل عددًا صحيحًا.» (`WHOLE_PIECES`). `by_weight` في إنشاء المنتج وتعديله (`/data/products`) ويُعاد في كل منتج. قائمة البقالة المبدئية فيها «الخضار والفواكه»: طماطم 5.00 وموز 7.00 وبطاطس 4.00 للكيلو.
+- **الكاشير:** المنتج الوزني يُظهر «للكيلو»، والضغط عليه يفتح نافذة «وزن {الاسم}» بحقل «الوزن بالكيلو» (يقبل الأرقام العربية والفاصلة، ويرفض الصفر وما فوق 1000 كجم وما دون الجرام) مع المبلغ مباشرة. السلة تعرض «1.250 كجم» زرًا لتعديل الوزن، والإيصال «1.250 كجم × 5.00». قارئ الباركود: دفعة مفاتيح أسرع من 50 مللي ثانية بين كل مفتاح تنتهي بـ Enter (PRD 15) تُضيف المنتج دون تركيز حقل البحث، و«أُضيف: …» أو «لا يوجد منتج بهذا الباركود: …» في سطر حالة؛ وكتابة الباركود في البحث ثم Enter تضيفه أيضًا. شاشة المنتج فيها «يُباع بالوزن، وسعره للكيلو» (للأنشطة التي تبيع منتجات). `Dialog` في `@riwaq/ui` صار يقبل `open`/`onOpenChange` بلا زر، و`onConfirm` يعيد `false` لإبقائها مفتوحة.
+- **الاختبار أولًا:** `tests/test_weighed.py` (4) فشل ثم نجح؛ `weigh.test.ts` (7) فشل (الملف غير موجود) ثم نجح؛ اختبار `Dialog` المتحكَّم به فشل ثم نجح؛ `e2e/tests/grocery.spec.ts` فشل على البناء القديم ثم نجح.
+- **مشكلة قيست بالدليل:** اختبار القارئ بكتابة Playwright فشل على 4 أجهزة من 6؛ سجلّت أوقات المفاتيح داخل الصفحة فكانت الفجوات 62–120 مللي ثانية عند تشغيل ستة متصفحات معًا (أي كتابة إنسان لا قارئ)، فصار الاختبار يرسل الدفعة داخل الصفحة كما يرسلها القارئ، ولم تُغيَّر عتبة 50 مللي ثانية. فرضيتي الأولى (تأخر Enter وحده) كانت خاطئة.
+- **اسم الخيار:** «يُباع بالوزن (السعر للكيلو)» جعل `getByLabel('السعر')` يجد عنصرين؛ صار «يُباع بالوزن، وسعره للكيلو».
+- **الأرقام:** API كامل 413؛ web 115، ui 15؛ ruff وmypy وeslint وtsc نظيفة. e2e grocery+products على الأجهزة الستة 18/18. e2e واسع على 8080 (وهمي) لـ grocery, products, pos, offline, cafe, barber, tailor, car-wash, templates, relevance, no-clipped, dialog-backdrop, designer: **248/258**؛ العشرة: اثنان خطأ كتابة ملف التتبع على القرص (`browserContext.close: UNKNOWN ... .trace`)، وثمانية مهلة WebKit تحت الحمل (cafe axe، barber) — أُعيدت وحدها `--last-failed`: **10/10**. لم تُرفع المهلات.
+- **لم يُنفّذ:** الميزان عبر الجسر (M17)، قارئ كاميرا الجوال للجرد، وزن من باركود الميزان المطبوع (باركود يبدأ بـ 2).
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.5b تنبيه الصلاحية: الرئيسية تعرض عدد الأصناف التي تنتهي صلاحيتها خلال 7 أيام (والمنتهية) من شاشة «متابعة الصلاحية» برابط إليها. ثم M9.5c دفتر الآجل: طريقة دفع «آجل» تحتاج عميلًا، جدول `credit_ledger` للإضافة فقط، رصيد العميل، «تسجيل دفعة»، و«كشف حساب» قابل للطباعة. أول ملف `templates/gallery.json` (`expiry`) و`services/api/app/coredata/router.py`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -356,7 +365,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.5 grocery","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M9.5b expiry alert","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -514,7 +523,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.2 | path 2 car wash: ready SMS once, pay from board, call screen | منجز بدليل 2026-12-02 (API 6/6, e2e 233/234 + flaky 12/12) |
 | M9.3 | path 4 tailor: deposit and remaining computed by the server and collected at the cashier | منجز بدليل 2026-12-02 (API 12/12, e2e 252/252) |
 | M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | منجز بدليل 2026-12-02 (API 7/7 + DB exclusion constraint, e2e 12/12) |
-| M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | مفتوح |
+| M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | جزئي: 5a (باركود ووزن) منجز بدليل 2026-12-02؛ 5b (الصلاحية) و5c (الآجل) مفتوحان |
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | مفتوح |
 | M9.7 | change business type later: merge or replace (PRD 11.4) | مفتوح |
 | M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | مفتوح |

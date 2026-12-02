@@ -260,19 +260,26 @@ export function EmptyState({ text, actionLabel, onAction, illustration }: EmptyS
 /* ---------------------------------- Dialog --------------------------------- */
 
 export interface DialogProps {
-  trigger: ReactElement;
+  /** The button that opens it. Leave it out when the page opens it with `open`. */
+  trigger?: ReactElement;
+  /** Opened by the page (for example after a scan); pair with onOpenChange. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description?: string;
   confirmLabel: string;
   cancelLabel: string;
   tone?: 'primary' | 'danger';
-  onConfirm: () => void | Promise<void>;
+  /** Return false to keep the dialog open (for example when a value is not valid yet). */
+  onConfirm: () => void | boolean | Promise<void | boolean>;
   /** Content between the description and the buttons; scrolls when long. */
   children?: ReactNode;
 }
 
 export function Dialog({
   trigger,
+  open: openProp,
+  onOpenChange,
   title,
   description,
   confirmLabel,
@@ -281,12 +288,17 @@ export function Dialog({
   onConfirm,
   children,
 }: DialogProps) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    if (openProp === undefined) setOpenState(next);
+    onOpenChange?.(next);
+  };
   const [busy, setBusy] = useState(false);
   async function confirm() {
     setBusy(true);
     try {
-      await onConfirm();
+      if ((await onConfirm()) === false) return;
       setOpen(false);
     } finally {
       setBusy(false);
@@ -294,7 +306,7 @@ export function Dialog({
   }
   return (
     <RadixDialog.Root open={open} onOpenChange={setOpen}>
-      <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-overlay" />
         <RadixDialog.Content

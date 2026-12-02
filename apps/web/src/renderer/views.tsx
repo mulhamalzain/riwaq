@@ -17,6 +17,7 @@ export interface Row {
   /** Products only. */
   category?: string | null;
   available?: boolean;
+  by_weight?: boolean;
   /** Board items paid at the cashier (M9.2). */
   paid?: boolean;
   /** Items with a deposit (M9.3): collected so far and what is left. */

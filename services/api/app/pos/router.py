@@ -405,7 +405,7 @@ async def seed_catalog(
                 "n": p["name"],
                 "p": p["price"],
                 "tax": p.get("tax_bp", 1500),
-                "k": "service" if service else "item",
+                "k": "service" if service else p.get("kind", "item"),
                 "ts": not service,  # services have no stock to run out of
                 "s": sort,
                 "u": actor,
@@ -923,6 +923,8 @@ async def create_sale(
         p = rows.get(item.product_id)
         if p is None or not p.available:
             raise AppError("PRODUCT_UNAVAILABLE", status_code=422)
+        if p.kind != "weighed" and item.qty_milli % 1000:
+            raise AppError("WHOLE_PIECES", status_code=422)  # grams only for goods sold by weight
         try:
             amounts = compute_line(
                 Line(p.price, item.qty_milli, p.tax_bp, item.discount), inclusive=inclusive

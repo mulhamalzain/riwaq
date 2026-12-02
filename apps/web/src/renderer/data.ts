@@ -28,7 +28,7 @@ export function useItemWords(): { item: string; items: string } {
 }
 
 interface RecordsPage {
-  items: { id: string; data: RecordData; category?: string | null; available?: boolean }[];
+  items: { id: string; data: RecordData; category?: string | null; available?: boolean; by_weight?: boolean }[];
   next_cursor?: string | null;
 }
 
@@ -36,6 +36,8 @@ interface RecordsPage {
 export interface SaveExtra {
   category?: string | null;
   available?: boolean;
+  /** M9.5a: price per kilo, sold by weight at the cashier. */
+  by_weight?: boolean;
 }
 
 /** Where an entity's data lives: core entities have their own tables and routes (UX-1.1). */

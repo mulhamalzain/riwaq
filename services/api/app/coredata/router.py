@@ -48,6 +48,7 @@ class DataIn(BaseModel):
 class ProductDataIn(DataIn):
     category: str | None = Field(default=None, max_length=80)
     available: bool | None = None
+    by_weight: bool | None = None  # M9.5: price per kilo, quantity in grams
 
 
 async def _entity(db: AsyncSession, key: str) -> Entity:
@@ -173,6 +174,7 @@ def _product_item(row: Any, categories: dict[str, str]) -> dict[str, Any]:
         },
         "category": categories.get(str(row.category_id)),
         "available": row.available,
+        "by_weight": row.kind == "weighed",
         "is_sample": row.is_sample,
     }
 
@@ -248,7 +250,7 @@ async def create_product(body: ProductDataIn, ctx: CatalogEditor) -> dict[str, A
             "bc": cols.get("barcode"),
             "av": True if body.available is None else body.available,
             "a": json.dumps(attrs, ensure_ascii=False),
-            "k": "service" if service else "item",
+            "k": "service" if service else ("weighed" if body.by_weight else "item"),
             "ts": not service,
             "u": ctx.principal.user_id,
         },
@@ -261,7 +263,8 @@ async def create_product(body: ProductDataIn, ctx: CatalogEditor) -> dict[str, A
 async def update_product(
     product_id: uuid.UUID, body: ProductDataIn, ctx: CatalogEditor
 ) -> dict[str, Any]:
-    before = _product_item(await _row(ctx.db, "products", product_id), {})
+    row = await _row(ctx.db, "products", product_id)
+    before, before_kind = _product_item(row, {}), row.kind
     entity = await _entity(ctx.db, "product")
     cleaned = validate_record(entity, body.data, partial=True)
     tax = _tax(cleaned)
@@ -274,6 +277,8 @@ async def update_product(
         cols["category_id"] = await _category_id(ctx, body.category)
     if body.available is not None:
         cols["available"] = body.available
+    if body.by_weight is not None and before_kind != "service":
+        cols["kind"] = "weighed" if body.by_weight else "item"
     await _write(ctx, "products", product_id, cols, attrs)
     await _audit(
         ctx,

@@ -45,6 +45,8 @@ function RecordForm({ entity, view, views, row }: { entity: Entity; view: View; 
   const [formError, setFormError] = useState<string | undefined>();
   const [category, setCategory] = useState(row?.category ?? '');
   const [available, setAvailable] = useState(row?.available ?? true);
+  const [byWeight, setByWeight] = useState(row?.by_weight ?? false);
+  const sellsGoods = useSession((s) => s.me?.profile.kind !== 'service');
   const isProduct = entity.key === 'product';
   const back = `/app/${view.key}`;
 
@@ -68,6 +70,12 @@ function RecordForm({ entity, view, views, row }: { entity: Entity; view: View; 
           {t('renderer.available')}
         </label>
       ) : null}
+      {sellsGoods ? (
+        <label className="inline-flex min-h-11 items-center gap-3 text-text">
+          <input type="checkbox" className="size-5 accent-primary" checked={byWeight} onChange={(e) => setByWeight(e.target.checked)} />
+          {t('renderer.byWeight')}
+        </label>
+      ) : null}
     </div>
   ) : null;
 
@@ -87,7 +95,9 @@ function RecordForm({ entity, view, views, row }: { entity: Entity; view: View; 
           const data = Object.fromEntries(Object.entries(values).filter(([k]) => keys.has(k)));
           setErrors({});
           setFormError(undefined);
-          const more: SaveExtra = isProduct ? { category: category.trim() || null, ...(row ? { available } : {}) } : {};
+          const more: SaveExtra = isProduct
+            ? { category: category.trim() || null, ...(row ? { available } : {}), ...(sellsGoods ? { by_weight: byWeight } : {}) }
+            : {};
           save.mutate({ id: row?.id, data, extra: more }, { onSuccess: () => navigate(back), onError: fail });
         }}
       />

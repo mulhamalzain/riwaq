@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   Button,
@@ -140,5 +141,22 @@ describe('Dialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'إلغاء' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('can be opened by the page and stays open when confirm returns false', async () => {
+    const results = [false, undefined];
+    function Page() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Dialog open={open} onOpenChange={setOpen} title="الوزن" confirmLabel="إضافة" cancelLabel="إلغاء"
+          onConfirm={() => results.shift()} />
+      );
+    }
+    render(<Page />);
+    expect(screen.getByRole('dialog', { name: 'الوزن' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'إضافة' }));
+    expect(screen.getByRole('dialog', { name: 'الوزن' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'إضافة' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

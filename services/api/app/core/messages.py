@@ -6,6 +6,7 @@ MESSAGES: Final[dict[str, str]] = {
     "OK": "النظام يعمل.",
     "NOT_FOUND": "غير موجود.",
     "ALREADY_PAID": "دُفعت هذه العملية من قبل.",
+    "WHOLE_PIECES": "هذا المنتج يُباع بالقطعة. أدخل عددًا صحيحًا.",
     "SLOT_TAKEN": "هذا الموعد محجوز عند {provider}. اختر وقتًا آخر.",
     "LINE_DEPOSIT": "عربون: {title}",
     "LINE_REMAINING": "المتبقي: {title}",

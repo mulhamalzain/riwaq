@@ -8,6 +8,7 @@ import { useLogoUrl } from '../lib/logo';
 import { useConfig } from '../renderer/data';
 import { formatDateTime, formatHijri } from '../renderer/format';
 import type { Invoice, Sale } from './api';
+import { formatKilos } from './weigh';
 import { receiptLayout, type ReceiptLayout } from './layout';
 
 const METHODS = ['cash', 'card', 'transfer'] as const;
@@ -41,7 +42,7 @@ export function InvoiceView({ invoice, payments, layout = receiptLayout(undefine
               <td className="py-2">
                 <p>{line.name}</p>
                 <p className="tabular text-text-muted">
-                  {t('pos.line', { qty: line.qty_milli / 1000, price: (line.unit_price / 100).toFixed(2) })}
+                  {t('pos.line', { qty: line.qty_milli % 1000 ? t('pos.kilos', { kg: formatKilos(line.qty_milli) }) : line.qty_milli / 1000, price: (line.unit_price / 100).toFixed(2) })}
                 </p>
               </td>
               <td className="py-2 text-end"><Money halalas={line.gross} /></td>
