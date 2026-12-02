@@ -107,6 +107,53 @@ def template_config(business_type: str) -> dict[str, Any]:
     return service_words(config) if is_service(business_type) else config
 
 
+# M9.6 (PRD 11.3): what «نشاط آخر» can ask for. Built parts only: the online menu, loyalty,
+# quotations and generic staged orders are not offered until they exist.
+NEEDS: tuple[str, ...] = (
+    "pos", "inventory", "appointments", "delivery", "subscriptions", "credit", "weighing", "expiry",
+)  # fmt: skip
+_NEED_SCREENS = {
+    "appointments": "bookings",
+    "delivery": "deliveries",
+    "subscriptions": "memberships",
+    "expiry": "expiry",
+}
+_NEED_MODULES = {"pos": "pos", "inventory": "inventory"}
+_WITH_CREDIT = ["cash", "card", "transfer", "credit"]
+
+
+def _need_screens(needs: list[str]) -> list[str]:
+    return [_NEED_SCREENS[n] for n in NEEDS if n in needs and n in _NEED_SCREENS]
+
+
+def needs_config(needs: list[str]) -> dict[str, Any]:
+    """«نشاط آخر» built by fixed rules from the owner's choices (no model, no new logic)."""
+    config = template_config("other")
+    _add_screens(config, _need_screens(needs))
+    wanted = {_NEED_MODULES[n] for n in needs if n in _NEED_MODULES}
+    config["modules"] = [
+        m for m in config["modules"] if m not in _NEED_MODULES.values() or m in wanted
+    ]
+    if "credit" in needs:
+        config.setdefault("pos", {})["payment_methods"] = list(_WITH_CREDIT)
+    return config
+
+
+def needs_preview(needs: list[str]) -> dict[str, Any]:
+    """What the owner reviews before starting (PRD 11.3 step 4)."""
+    items = {i["id"]: i for i in _load("gallery")["items"]}
+    config = needs_config(needs)
+    pos = config.get("pos") or {}
+    return {
+        "screens": [
+            {"id": s, "title": items[s]["title"], "summary": items[s]["summary"]}
+            for s in _need_screens(needs)
+        ],
+        "modules": config["modules"],
+        "payment_methods": pos.get("payment_methods") or _WITH_CREDIT[:3],
+    }
+
+
 def template_catalog(business_type: str) -> dict[str, Any]:
     """Starter categories and items for the business type (the owner can remove them)."""
     own: dict[str, Any] = copy.deepcopy(_load(_own_template(business_type)).get("catalog") or {})

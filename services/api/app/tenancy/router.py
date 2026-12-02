@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.router import start_session
 from app.config_engine.router import initialize_config
-from app.config_engine.templates import business_types, profile
+from app.config_engine.templates import business_types, needs_preview, profile
 from app.core import audit
 from app.core.deps import (
     TenantContext,
@@ -24,6 +24,7 @@ from app.core.deps import (
 )
 from app.core.errors import AppError
 from app.core.ids import uuid7
+from app.core.messages import VALIDATION_MESSAGES
 from app.core.permissions import DEFAULT_ROLES, PERMISSIONS, unknown_permissions
 from app.core.security import AccessClaims, hash_password
 from app.core.types import Email, Phone
@@ -39,9 +40,22 @@ MAIN_BRANCH = "الفرع الرئيسي"
 # ------------------------------------------------------------------------- schemas
 
 
+Need = Literal[
+    "pos", "inventory", "appointments", "delivery", "subscriptions", "credit", "weighing", "expiry"
+]
+
+
+class NeedsIn(BaseModel):
+    """M9.6 (PRD 11.3): what «نشاط آخر» needs, from parts that are built."""
+
+    needs: list[Need] = Field(max_length=12)
+
+
 class TenantCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     business_type: str = Field(min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_]*$")
+    description: str | None = Field(default=None, max_length=300)
+    needs: list[Need] | None = Field(default=None, max_length=12)
 
 
 class BranchIn(BaseModel):
@@ -83,6 +97,14 @@ class PasswordIn(BaseModel):
 # ------------------------------------------------------------------------- tenants
 
 
+@router.post("/tenants/preview")
+async def preview_tenant(
+    body: NeedsIn, claims: Annotated[AccessClaims, Depends(authenticated())]
+) -> dict[str, Any]:
+    """«جهّزنا لك نظامًا مقترحًا» before the shop exists (nothing is saved)."""
+    return needs_preview(list(body.needs))
+
+
 @router.post("/tenants", status_code=201)
 async def create_tenant(
     body: TenantCreate,
@@ -91,6 +113,12 @@ async def create_tenant(
     response: Response,
     db: UserDb,
 ) -> dict[str, Any]:
+    if body.needs is not None and body.business_type != "other":
+        raise AppError(
+            "VALIDATION_ERROR",
+            status_code=422,
+            extra={"fields": {"needs": VALIDATION_MESSAGES["invalid"]}},
+        )
     tenant_id = uuid7()
     await db.execute(
         text("insert into tenants (id, name, business_type) values (:id, :n, :b)"),
@@ -117,7 +145,8 @@ async def create_tenant(
         text("insert into branches (id, tenant_id, name, created_by) values (:id, :t, :n, :u)"),
         {"id": branch_id, "t": tenant_id, "n": MAIN_BRANCH, "u": claims.user_id},
     )
-    await initialize_config(db, tenant_id, body.business_type, claims.user_id)
+    needs: list[str] | None = list(body.needs) if body.needs is not None else None
+    await initialize_config(db, tenant_id, body.business_type, claims.user_id, needs)
     await seed_catalog(db, tenant_id, body.business_type, claims.user_id)
     await audit.record(
         db,
@@ -126,7 +155,12 @@ async def create_tenant(
         action="tenant.created",
         entity="tenant",
         entity_id=tenant_id,
-        after={"name": body.name, "business_type": body.business_type},
+        after={
+            "name": body.name,
+            "business_type": body.business_type,
+            # M9.6: kept with the shop's history (the description is the owner's own words).
+            **({"description": body.description, "needs": needs} if needs is not None else {}),
+        },
     )
     access = await start_session(db, settings_of(request), response, claims.user_id, tenant_id)
     return {

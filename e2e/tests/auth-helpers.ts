@@ -42,6 +42,8 @@ export async function signupOwner(page: Page, shopName: string, businessType: st
   await page.getByLabel('اسم النشاط').fill(shopName);
   await chooseBusinessType(page, businessType);
   await page.getByRole('button', { name: 'ابدأ' }).click();
+  // M9.6: «نشاط آخر» shows the proposed system first.
+  if (businessType === 'other') await page.getByRole('button', { name: 'ابدأ بهذا النظام' }).click();
   await expect(page.getByRole('heading', { name: `أهلًا بك في ${shopName}` })).toBeVisible();
 }
 

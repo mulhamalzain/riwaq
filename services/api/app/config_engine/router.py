@@ -22,7 +22,7 @@ from app.config_engine.diff import describe_changes
 from app.config_engine.models import Entity, TenantConfig
 from app.config_engine.records_validate import validate_record
 from app.config_engine.schedule import free_slot, hold_slot
-from app.config_engine.templates import template_config
+from app.config_engine.templates import needs_config, template_config
 from app.config_engine.validate import ConfigInvalidError, check_change, live, validate_config
 from app.core import audit
 from app.core.deps import TenantContext, member, require
@@ -84,12 +84,15 @@ def purge_recycle_bin(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 async def initialize_config(
-    db: AsyncSession, tenant_id: uuid.UUID, business_type: str, actor: uuid.UUID
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    business_type: str,
+    actor: uuid.UUID,
+    needs: list[str] | None = None,
 ) -> None:
-    """Called at signup inside the new tenant's transaction (PRD 11.1)."""
-    config = validate_config(template_config(business_type)).model_dump(
-        mode="json", exclude_none=True
-    )
+    """Called at signup inside the new tenant's transaction (PRD 11.1; «نشاط آخر» 11.3)."""
+    raw = needs_config(needs) if needs is not None else template_config(business_type)
+    config = validate_config(raw).model_dump(mode="json", exclude_none=True)
     await db.execute(
         text(
             "insert into tenant_configs (tenant_id, draft, draft_version, published_version, "

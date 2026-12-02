@@ -266,7 +266,14 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الأرقام:** API كامل 422؛ web 116، ui 15؛ ruff وmypy وeslint وtsc والتدقيق (عربي 0، RLS، الصلاحيات، الرموز) نظيفة. e2e grocery (5a+5b+5c) على الأجهزة الستة **18/18**. e2e واسع (وهمي) لـ grocery, products, pos, offline, cafe, designer, relevance, no-clipped, barber, tailor, car-wash: **180/192** في 38.7 دقيقة (أبطأ من المعتاد ~24)؛ الـ12 مهلات في خطوات لا علاقة لها بالتغيير (حفظ نموذج، الضغط على منتج) على webkit وiphone-13 وiphone-se وipad، ولا نموذج محمّل (`ollama ps` فارغ) — أُعيدت وحدها `--last-failed`: **12/12** في 3 دقائق. لم تُرفع المهلات. لقطات كشف الحساب ودفتر الآجل 390/1440 فاتح/داكن فُحصت.
 - **لم يُنفّذ (13.9):** الحد الائتماني، تذكير بالواتساب (يحتاج حساب المالك)، ملف PDF من الخادم (الطباعة من المتصفح تحفظ PDF)، استرجاع البيع الآجل جزئيًا لعميل غير صاحب البيع.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.6 «نشاط آخر»: وصف النشاط واحتياجاته ← نظام مولّد ← معاينة ← بدء (PRD 11.3، المسار 7 في 18.2: «وصف عسل مع توصيل واشتراك ← نظام مولّد ← تعديل ← بدء»). اقرأ 11.3 أولًا. أول ملف `apps/web/src/pages/auth/OnboardingPage.tsx` و`services/api/app/config_engine/templates.py`. أول أمر: `git fetch origin && git status`.
+**M9.6 منجز (2026-12-03) — «نشاط آخر» (PRD 11.3، المسار 7)، بالقواعد الحتمية فقط (الخطوة 3 من 11.3: «بدون مفتاح ذكاء اصطناعي: يُبنى القالب من الاختيارات»).**
+- **الخادم:** `NEEDS` في `app/config_engine/templates.py` (من المبني فقط): كاشير، مخزون، مواعيد ← «الحجوزات»، توصيل ← «طلبات التوصيل»، اشتراكات شهرية ← «الاشتراكات»، بيع بالآجل ← طريقة «آجل»، بيع بالوزن (خيار المنتج)، تواريخ صلاحية ← «متابعة الصلاحية». `needs_config()` يبني الإعدادات من قالب «other» + شاشات المعرض نفسها + الوحدات المختارة. `POST /tenants/preview` (authenticated، لا يحفظ شيئًا) يعيد الشاشات والوحدات وطرق الدفع، و`POST /tenants` يقبل `needs` و`description` (لـ«other» فقط، وإلا 422)، ويُحفظ الوصف والاختيارات في سجل التدقيق. أي حاجة غير مبنية تُرفض 422.
+- **الواجهة:** عند اختيار «نشاط آخر» يظهر «صف نشاطك بجملة أو جملتين» (بالمثال الحرفي من PRD) و«اختر ما تحتاجه» بأيقونات (الكاشير والمخزون مختاران افتراضيًا، فالنتيجة الافتراضية مطابقة لما قبل). «ابدأ» يعرض «جهّزنا لك نظامًا مقترحًا. راجعه قبل البدء.» (الأساسيات، طرق الدفع، الشاشات الجاهزة) مع «ابدأ بهذا النظام» و«ابدأ ثم عدّل في المصمّم» و«تعديل الاختيارات». `signupOwner` في e2e يضغط «ابدأ بهذا النظام» لـ«other».
+- **لم يُعرض (غير مبني):** «منيو أو متجر أونلاين» (M13)، «ولاء العملاء» (M12)، «عروض أسعار»، «طلبات بمراحل» العامة. **لم يُنفّذ:** توليد بالمساعد من الوصف (الخطوة 3 بالنموذج)، «عدّل بالمساعد» قبل البدء، وتسجيل «طلبات الميزات» في لوحة المنصة (M16).
+- **الاختبار أولًا:** `tests/test_other_business.py` (4) فشل كله ثم نجح؛ e2e «path 7» فشل على البناء القديم عند حقل الوصف ثم نجح.
+- **الأرقام:** API كامل 426؛ web 116، ui 15؛ ruff وmypy وeslint وtsc والتدقيق نظيفة. e2e other-business + products على الأجهزة الستة 17/18 والفاشل (webkit، زر الحذف في المنتجات، مهلة) نجح وحده. e2e واسع (وهمي) other-business, relevance, no-clipped, products, grocery, designer, pos: **115/126** في 38.4 دقيقة، و`--last-failed` أعاد 9/11؛ الاثنان الباقيان `pos.spec` المساران 14 و15 على webkit-desktop. شُغّل `pos.spec` وحده على webkit مرتين بالإعداد العادي: 3/3 ثم 1/3 (الحقل ظهر بعد مهلة 30 ث — بطء لا خطأ)، ثم بعامل واحد `--workers=1` مرتين: **3/3 و3/3**. هذا بطء WebKit عند التوازي المعروف في **M18.x** (مفتوح)، ولم تُرفع المهلات. لقطات «اختر ما تحتاجه» و«النظام المقترح» 390/1440 فاتح/داكن فُحصت.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.7 تغيير نوع النشاط لاحقًا: دمج أو استبدال (PRD 11.4). اقرأ 11.4 أولًا. أول ملف `services/api/app/config_engine/router.py` (`reset_template`) و`apps/web/src/designer/DesignerPage.tsx`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -378,7 +385,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.6 other business","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M9.7 change business type","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -537,7 +544,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.3 | path 4 tailor: deposit and remaining computed by the server and collected at the cashier | منجز بدليل 2026-12-02 (API 12/12, e2e 252/252) |
 | M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | منجز بدليل 2026-12-02 (API 7/7 + DB exclusion constraint, e2e 12/12) |
 | M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | منجز بدليل 2026-12-02 (5a e07eb77، 5b 4e0a6b5، 5c؛ grocery e2e 18/18) |
-| M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | مفتوح |
+| M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | منجز بدليل 2026-12-03 (قواعد حتمية؛ التوليد بالنموذج لم يُنفّذ) |
 | M9.7 | change business type later: merge or replace (PRD 11.4) | مفتوح |
 | M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | مفتوح |
 
