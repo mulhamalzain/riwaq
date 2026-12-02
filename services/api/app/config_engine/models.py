@@ -145,6 +145,15 @@ class FieldModel(BaseModel):
     ] = None
 
 
+class Payment(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    total_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
+    deposit_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
+    remaining_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
+
+
 class Entity(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -159,6 +168,12 @@ class Entity(BaseModel):
         ),
     ]
     title_field: Annotated[str | None, Field(pattern='^[a-z][a-z0-9_]{0,39}$')] = None
+    payment: Annotated[
+        Payment | None,
+        Field(
+            description='Deposit and remaining (M9.3): money fields; the server computes remaining = total - deposit and what each payment collects.'
+        ),
+    ] = None
     fields: Annotated[list[FieldModel], Field(max_length=200)]
     deleted_at: AwareDatetime | None = None
 

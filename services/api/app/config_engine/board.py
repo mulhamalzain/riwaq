@@ -14,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.sms import SmsSender
 from app.config_engine.models import Entity, TenantConfig
 from app.config_engine.validate import live
+from app.core.errors import AppError
 from app.core.ids import uuid7
-from app.core.messages import MESSAGES
+from app.core.messages import MESSAGES, VALIDATION_MESSAGES
 
 log = logging.getLogger("riwaq.board")
 Outcome = Literal["sent", "failed"] | None
@@ -84,3 +85,49 @@ async def tell_customer_if_ready(
         )
         return status
     return None
+
+
+# ------------------------------------------------------------- deposit and remaining (M9.3)
+
+
+def _amount(data: dict[str, Any], key: str) -> int:
+    value = data.get(key)
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def apply_payment_fields(entity: Entity, data: dict[str, Any]) -> dict[str, Any]:
+    """«المتبقي» = المبلغ − العربون, always computed here; whatever the client sent is ignored."""
+    plan = entity.payment
+    if plan is None:
+        return data
+    total, deposit = _amount(data, plan.total_field), _amount(data, plan.deposit_field)
+    if deposit > total:
+        raise AppError(
+            "VALIDATION_ERROR",
+            status_code=422,
+            extra={"fields": {plan.deposit_field: VALIDATION_MESSAGES["deposit_over_total"]}},
+        )
+    return {**data, plan.remaining_field: total - deposit}
+
+
+def payment_state(entity: Entity, data: dict[str, Any], paid_amount: int) -> dict[str, Any]:
+    plan = entity.payment
+    if plan is None:
+        return {"paid": paid_amount > 0}
+    total = _amount(data, plan.total_field)
+    return {
+        "paid": total > 0 and paid_amount >= total,
+        "paid_amount": paid_amount,
+        "balance": max(total - paid_amount, 0),
+    }
+
+
+def part_amount(entity: Entity, data: dict[str, Any], part: str, paid_amount: int) -> int | None:
+    """Amount the cashier collects for «العربون» or «المتبقي»; None = nothing left to collect."""
+    plan = entity.payment
+    assert plan is not None
+    total, deposit = _amount(data, plan.total_field), _amount(data, plan.deposit_field)
+    if part == "deposit":
+        return deposit if deposit > 0 and paid_amount == 0 else None
+    left = total - paid_amount
+    return left if left > 0 else None

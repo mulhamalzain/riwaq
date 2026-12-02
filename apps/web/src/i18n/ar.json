@@ -180,6 +180,8 @@
     "locationHint": "اكتب العنوان أو الإحداثيات.",
     "moveTo": "نقل إلى «{{stage}}»",
     "pay": "دفع",
+    "payPart": { "all": "دفع", "deposit": "دفع العربون", "remaining": "دفع المتبقي" },
+    "balance": "المتبقي للدفع:",
     "paid": "مدفوعة",
     "messageSent": "أُرسلت الرسالة إلى العميل.",
     "messageFailed": "تعذّر إرسال الرسالة إلى العميل. تُرسل عند نقلها إلى هذه المرحلة مرة أخرى.",
@@ -238,6 +240,7 @@
   },
   "pos": {
     "payFor": "الدفع عن: {{title}}",
+    "payForPart": { "deposit": "عربون: {{title}}", "remaining": "المتبقي: {{title}}" },
     "payForClear": "إلغاء الربط",
     "title": "الكاشير",
     "search": "بحث عن {{item}}",

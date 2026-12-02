@@ -228,7 +228,14 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الأرقام:** API `test_board_actions` 6/6؛ web `src/renderer` 23/23؛ `tsc -b` نظيف. e2e على 8080 بعد `--build` (وهمي) لملفات car-wash, cafe, templates, gallery, relevance, no-clipped, pos, offline على الأجهزة الستة: **233/234**؛ الفاشل `pos.spec` المسار 1 على webkit-desktop بمهلة 30 ث تحت الحمل، أُعيد وحده ×4: 12/12. لقطات 390/1440 فاتح/داكن للوحة والكاشير وشاشة الانتظار فُحصت بالعين.
 - **لم يُختبر:** إرسال SMS حقيقي (لا مزوّد سعودي حتى M12؛ في التطوير صندوق Redis). **ملاحظات لم تُلمس:** اللوحة تتمرّر أفقيًا على الجوال (قائم من قبل)؛ «دفع» يظهر في كل المراحل لا في «جاهزة» فقط؛ لم تُفعّل الرسالة/الدفع للمغسلة الملابس والصيانة بعد.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.3 (الخياط: العربون والمتبقي يُحسب تلقائيًا). اقرأ أولًا بند M9.3 في القسم 18 من `docs/research/PRD_v1.md` (grep «M9.3» أو «العربون»). أول ملف `templates/gallery.json` (`tailor_order`). أول أمر: `git fetch origin && git status`.
+**ملاحظة صادقة عن `1a29537`:** التُزم وmypy يفشل (متغير `item` طغى على متغير الحلقة) لأن الأمر رُبط بلا `&&`؛ أُصلح في `aa581e7` قبل الدفع، والخطاف شغّل verify على `aa581e7`: API 396، web 104، ui 14، خرج 0.
+
+**M9.3 منجز (2026-12-02) — المسار 4 من PRD 18.2 (خياط):** حقل اختياري جديد في الكيان `payment` (`total_field`/`deposit_field`/`remaining_field`، حقول مبالغ؛ التحقق `BAD_PAYMENT_FIELD`)، مفعّل لـ`tailor_order`، و`tailor_board` صار `payable`. الخادم يحسب «المتبقي» = المبلغ − العربون عند الحفظ ويتجاهل ما ترسله الواجهة؛ عربون أكبر من المبلغ يُرفض «العربون أكبر من المبلغ.». كل سجل يعيد `paid_amount` و`balance` و`paid` (مجموع مبيعاته غير المسترجعة كاملًا). البيع يقبل `record_part` (`deposit`/`remaining`) بلا منتجات: الخادم يبني سطرًا واحدًا «عربون: {الاسم}» أو «المتبقي: {الاسم}» بمبلغ يحسبه هو (ضريبة 15% شاملة)، ومبلغ دفع مختلف يُرفض PAYMENT_MISMATCH، وعربون مدفوع أو لا متبقٍ = 409. الواجهة: «دفع العربون» ثم «المتبقي للدفع: …» و«دفع المتبقي» ثم «مدفوعة»؛ الكاشير يفتح شاشة الدفع مباشرة بالمبلغ. حقل «المتبقي» أُزيل من نموذج طلب التفصيل (يُحسب).
+- **الاختبار أولًا:** `tests/test_deposits.py` شُغّل قبل الكود: 5 فشلت و1 نجح (حارس `record_part` على كيان بلا عربون كان يُرفض أصلًا بـ EMPTY_ORDER). `board.test.tsx` (اختبار العربون) فشل ثم نجح. `e2e/tests/tailor.spec.ts` فشل على صورة Docker القديمة ثم نجح.
+- **الأرقام:** API deposits+board_actions 12/12؛ web board 4/4؛ lint (ruff، mypy، eslint، tsc) نظيف. e2e على 8080 بعد `--build` (وهمي) tailor, car-wash, cafe, templates, gallery, relevance, no-clipped, pos, offline, designer على الأجهزة الستة: **252/252**. لقطات 390/1440 فاتح/داكن للدفع واللوحة فُحصت.
+- **لم يُختبر/لم يُلمس:** الاسترجاع الجزئي لعربون يُحسب كأنه مدفوع كاملًا (المجموع يستثني المسترجع كاملًا فقط)؛ الحجوزات والمتدربون فيها عربون ومتبقٍ لكن لم يُفعّل لها `payment` بعد؛ بطاقة اللوحة تعرض «—» للحقول الفارغة (قائم من قبل).
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.4 (الحلاق: مواعيد لكل مقدّم خدمة بمدة، ورفض الحجز المتداخل بالعربية؛ الجزء الأونلاين ينتظر M13). اقرأ المسار 3 في 18.2 وقسم الحجوزات في PRD (grep «الحجوزات»). أول ملف `templates/gallery.json` (`bookings`). أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -340,7 +347,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.3 tailor deposit/remaining","cycle":23,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.3-M18"}
+{"current_item":"M9.4 barber appointments","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -496,7 +503,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 |---|---|---|
 | M9.1 | every business starts with its own screens (gallery items composed into the template), 8 new ready-made screens | منجز بدليل |
 | M9.2 | path 2 car wash: ready SMS once, pay from board, call screen | منجز بدليل 2026-12-02 (API 6/6, e2e 233/234 + flaky 12/12) |
-| M9.3 | path 4 tailor: deposit and remaining computed and collected at the cashier (today typed by hand) | مفتوح |
+| M9.3 | path 4 tailor: deposit and remaining computed by the server and collected at the cashier | منجز بدليل 2026-12-02 (API 12/12, e2e 252/252) |
 | M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | مفتوح |
 | M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | مفتوح |
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | مفتوح |

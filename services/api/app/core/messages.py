@@ -6,6 +6,8 @@ MESSAGES: Final[dict[str, str]] = {
     "OK": "النظام يعمل.",
     "NOT_FOUND": "غير موجود.",
     "ALREADY_PAID": "دُفعت هذه العملية من قبل.",
+    "LINE_DEPOSIT": "عربون: {title}",
+    "LINE_REMAINING": "المتبقي: {title}",
     "SMS_READY_CAR": "سيارتك جاهزة — {shop}. رقم اللوحة: {title}.",
     "SMS_READY_ORDER": "طلبك جاهز — {shop}. رقم الطلب: {title}.",
     "LIST_NOT_EMPTY": "القائمة فيها عناصر بالفعل. عدّلها أو أضف إليها.",
@@ -59,6 +61,7 @@ MESSAGES: Final[dict[str, str]] = {
 
 VALIDATION_MESSAGES: Final[dict[str, str]] = {
     "required": "هذا الحقل مطلوب.",
+    "deposit_over_total": "العربون أكبر من المبلغ.",
     "invalid": "القيمة غير صحيحة.",
     "too_long": "النص أطول من المسموح ({max} حرفًا).",
     "too_short": "النص أقصر من المسموح ({min} حرفًا).",

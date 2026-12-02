@@ -19,6 +19,23 @@ export interface Row {
   available?: boolean;
   /** Board items paid at the cashier (M9.2). */
   paid?: boolean;
+  /** Items with a deposit (M9.3): collected so far and what is left. */
+  paid_amount?: number;
+  balance?: number;
+}
+
+function partAmount(entity: Entity, row: Row): number | undefined {
+  const part = payPart(entity, row);
+  if (!entity.payment || !part || part === 'all') return undefined;
+  return part === 'deposit' ? Number(row.data[entity.payment.deposit_field] ?? 0) : (row.balance ?? 0);
+}
+
+/** What «دفع» collects for a board item: everything (M9.2), or «العربون» then «المتبقي» (M9.3). */
+function payPart(entity: Entity, row: Row): 'all' | 'deposit' | 'remaining' | null {
+  if (row.paid) return null;
+  if (!entity.payment) return 'all';
+  const deposit = Number(row.data[entity.payment.deposit_field] ?? 0);
+  return deposit > 0 && (row.paid_amount ?? 0) === 0 ? 'deposit' : 'remaining';
 }
 
 /** Opens an item for editing; missing when the person may only look. */
@@ -200,13 +217,16 @@ export function KanbanBoard({
                       <p key={f.key} className="text-sm text-text-muted"><FieldDisplay field={f} value={row.data[f.key]} /></p>
                     ))}
                     {view.payable && row.paid ? <Chip tone="success">{t('renderer.paid')}</Chip> : null}
+                    {view.payable && entity.payment && !row.paid && (row.paid_amount ?? 0) > 0 ? (
+                      <p className="text-sm text-text">{t('renderer.balance')} <Money halalas={row.balance ?? 0} /></p>
+                    ) : null}
                     {/* Buttons, not drag-only: every move works with keyboard and screen readers.
                         Without onMove (the waiting-area screen) the board only shows. */}
-                    {onMove || (view.payable && !row.paid) ? <div className="flex flex-wrap gap-2">
-                      {view.payable && !row.paid && onMove ? (
-                        <Link to="/pos" state={{ payFor: { id: row.id, title: titleOf(entity, row) } }}
+                    {onMove ? <div className="flex flex-wrap gap-2">
+                      {view.payable && payPart(entity, row) ? (
+                        <Link to="/pos" state={{ payFor: { id: row.id, title: titleOf(entity, row), part: payPart(entity, row), amount: partAmount(entity, row) } }}
                           className="inline-flex min-h-11 items-center rounded-button border border-border-input px-4 font-medium text-primary">
-                          {t('renderer.pay')}
+                          {t(`renderer.payPart.${payPart(entity, row)}`)}
                         </Link>
                       ) : null}
                       {prev && onMove ? (

@@ -144,6 +144,17 @@
           "description": "core = built-in table with attrs JSONB for custom fields; records = fully custom entity."
         },
         "title_field": { "$ref": "#/$defs/Key" },
+        "payment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total_field", "deposit_field", "remaining_field"],
+          "description": "Deposit and remaining (M9.3): money fields; the server computes remaining = total - deposit and what each payment collects.",
+          "properties": {
+            "total_field": { "$ref": "#/$defs/Key" },
+            "deposit_field": { "$ref": "#/$defs/Key" },
+            "remaining_field": { "$ref": "#/$defs/Key" }
+          }
+        },
         "fields": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Field" } },
         "deleted_at": { "type": "string", "format": "date-time" }
       }

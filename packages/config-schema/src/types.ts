@@ -150,6 +150,14 @@ export interface Entity {
   storage: 'core' | 'records';
   title_field?: Key;
   /**
+   * Deposit and remaining (M9.3): money fields; the server computes remaining = total - deposit and what each payment collects.
+   */
+  payment?: {
+    total_field: Key;
+    deposit_field: Key;
+    remaining_field: Key;
+  };
+  /**
    * @maxItems 200
    */
   fields: Field[];

@@ -16,12 +16,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config_engine.board import part_amount
 from app.config_engine.router import published_config
 from app.config_engine.templates import is_service, template_catalog
+from app.config_engine.validate import live
 from app.core import audit
 from app.core.deps import TenantContext, can, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
+from app.core.messages import MESSAGES
 from app.pos.money import Line, compute_line
 from app.zatca.service import qr_svg, sign_invoice
 
@@ -103,6 +106,8 @@ class SaleIn(BaseModel):
     occurred_at: datetime | None = None
     # M9.2: the board item (e.g. a car) this sale pays for.
     record_id: uuid.UUID | None = None
+    # M9.3: collect «العربون» or «المتبقي» of that item; the server computes the amount.
+    record_part: Literal["deposit", "remaining"] | None = None
 
 
 class RefundItemIn(BaseModel):
@@ -838,7 +843,9 @@ async def create_sale(
             or occurred < now - timedelta(days=7)
         ):
             raise AppError("BAD_SALE_TIME", status_code=422)
-    if not body.items:
+    if body.record_part is not None and (body.record_id is None or body.items):
+        raise AppError("VALIDATION_ERROR", status_code=422)
+    if not body.items and body.record_part is None:
         raise AppError("EMPTY_ORDER", status_code=422)
     branch = await resolve_branch(ctx, body.branch_id)
     session = await open_session(ctx.db, branch)
@@ -850,20 +857,42 @@ async def create_sale(
         # Lock the item so two cashiers cannot pay for it at the same moment.
         board_item = (
             await ctx.db.execute(
-                text("select id from records where id=:r and deleted_at is null for update"),
+                text(
+                    "select id, entity, data from records where id=:r and deleted_at is null "
+                    "for update"
+                ),
                 {"r": body.record_id},
             )
         ).first()
         if board_item is None:  # missing, deleted, or another shop's (RLS)
             raise AppError("NOT_FOUND", status_code=404)
-        paid = (
-            await ctx.db.execute(
-                text("select 1 from orders where record_id=:r and status <> 'refunded'"),
-                {"r": body.record_id},
+        paid_amount = int(
+            (
+                await ctx.db.execute(
+                    text(
+                        "select coalesce(sum(gross), 0) from orders where record_id=:r "
+                        "and status <> 'refunded'"
+                    ),
+                    {"r": body.record_id},
+                )
+            ).scalar_one()
+        )
+        if body.record_part is None:
+            if paid_amount > 0:
+                raise AppError("ALREADY_PAID", status_code=409)
+        else:
+            config = await published_config(ctx.db)
+            definition = next(
+                (e for e in live(config.entities) if e.key == board_item.entity), None
             )
-        ).first()
-        if paid:
-            raise AppError("ALREADY_PAID", status_code=409)
+            if definition is None or definition.payment is None:
+                raise AppError("VALIDATION_ERROR", status_code=422)
+            amount = part_amount(definition, board_item.data, body.record_part, paid_amount)
+            if amount is None:
+                raise AppError("ALREADY_PAID", status_code=409)
+            title = str(board_item.data.get(definition.title_field or "", ""))
+            template = "LINE_DEPOSIT" if body.record_part == "deposit" else "LINE_REMAINING"
+            part_line = compute_line(Line(amount, 1000, 1500), inclusive=True)
 
     inclusive = await prices_inclusive(ctx.db)
     ids = list({i.product_id for i in body.items})
@@ -874,6 +903,22 @@ async def create_sale(
         )
     }
     lines: list[dict[str, Any]] = []
+    if body.record_part is not None:
+        # The amounts typed on the order already include VAT (what the customer was told).
+        lines.append(
+            {
+                "product_id": None,
+                "name": MESSAGES[template].format(title=title),
+                "unit_price": amount,
+                "qty_milli": 1000,
+                "tax_bp": 1500,
+                "discount": 0,
+                "net": part_line.net,
+                "vat": part_line.vat,
+                "gross": part_line.gross,
+                "track_stock": False,
+            }
+        )
     for item in body.items:
         p = rows.get(item.product_id)
         if p is None or not p.available:

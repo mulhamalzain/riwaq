@@ -23,6 +23,7 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
   const tenantId = useSession((s) => s.me?.tenant.id ?? '');
   const { t } = useTranslation();
   const { lines, idempotencyKey, reset, payFor } = useCart();
+  const partOnly = payFor?.part === 'deposit' || payFor?.part === 'remaining';
   const methods = posLayout(useConfig().data?.config).paymentMethods; // M7.7a: chosen in the designer
   const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
   const [tenderedText, setTenderedText] = useState(halalasToInput(total));
@@ -41,9 +42,11 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
     const body = {
       idempotency_key: idempotencyKey,
       order_type: 'takeaway',
-      items: lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
+      // M9.3: a deposit or the remaining amount is one line the server builds from the order.
+      items: partOnly ? [] : lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
       payments: [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
       ...(payFor ? { record_id: payFor.id } : {}),
+      ...(partOnly ? { record_part: payFor?.part } : {}),
     };
     const queue = async () => {
       // Offline: keep the sale on this device with its key; it is sent when back online.

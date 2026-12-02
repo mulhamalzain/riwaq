@@ -22,6 +22,10 @@ interface CartState {
 export interface PayFor {
   id: string;
   title: string;
+  /** M9.3: «العربون» or «المتبقي» of an order; the server computes the amount. */
+  part?: 'all' | 'deposit' | 'remaining';
+  /** Shown to the cashier for a part; the server refuses any other amount. */
+  amount?: number;
 }
 
 const newKey = () => crypto.randomUUID().replace(/-/g, '');

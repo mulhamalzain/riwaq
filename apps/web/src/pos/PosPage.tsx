@@ -252,10 +252,25 @@ export function PosPage() {
       </div>
       {payFor ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-primary-tint p-3">
-          <p className="font-medium text-text wrap-break-word">{t('pos.payFor', { title: payFor.title })}</p>
+          <p className="font-medium text-text wrap-break-word">
+            {payFor.part === 'deposit' || payFor.part === 'remaining'
+              ? t(`pos.payForPart.${payFor.part}`, { title: payFor.title })
+              : t('pos.payFor', { title: payFor.title })}
+          </p>
           <Button variant="secondary" onClick={() => setPayFor(null)}>{t('pos.payForClear')}</Button>
         </div>
       ) : null}
+      {payFor?.amount !== undefined && (payFor.part === 'deposit' || payFor.part === 'remaining') ? (
+        // M9.3: the amount comes from the order; no products to pick.
+        <div className="max-w-xl">
+          <PaymentPanel
+            total={payFor.amount}
+            onCancel={() => setPayFor(null)}
+            onQueued={(lines) => { setQueued(lines); setMode('queued'); }}
+            onPaid={(s) => { setSale(s); setMode('receipt'); void refresh(); }}
+          />
+        </div>
+      ) : (
       <div className="grid gap-4 lg:grid-cols-[62fr_38fr]">
         <ProductGrid catalog={catalog.data} />
         <div className={`${cartOpen ? 'fixed inset-0 z-40 overflow-y-auto bg-bg p-4' : 'hidden'} lg:static lg:block lg:p-0`}>
@@ -283,6 +298,7 @@ export function PosPage() {
           ) : null}
         </div>
       </div>
+      )}
       {/* Phone: fixed cart bar (PRD 13.2). The summary opens the cart; «دفع» goes straight to
           payment so a one-product sale stays at three taps on phones too (PRD 1.4). */}
       {lines.length > 0 && !cartOpen ? (

@@ -13,7 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config_engine.board import tell_customer_if_ready
+from app.config_engine.board import (
+    apply_payment_fields,
+    payment_state,
+    tell_customer_if_ready,
+)
 from app.config_engine.diff import describe_changes
 from app.config_engine.models import Entity, TenantConfig
 from app.config_engine.records_validate import validate_record
@@ -352,11 +356,12 @@ async def _check_relations(db: AsyncSession, entity: Entity, data: dict[str, Any
         raise AppError("VALIDATION_ERROR", status_code=422, extra={"fields": errors})
 
 
-def _record(row: Any) -> dict[str, Any]:
+def _record(row: Any, entity: Entity) -> dict[str, Any]:
     return {
         "id": str(row.id),
         "data": row.data,
-        "paid": row.paid,
+        # M9.2/M9.3: collected at the cashier (and the balance for items with a deposit).
+        **payment_state(entity, row.data, int(row.paid_amount)),
         "created_at": row.created_at.isoformat(),
         "updated_at": row.updated_at.isoformat(),
     }
@@ -367,9 +372,10 @@ async def _get_record(db: AsyncSession, entity: str, record_id: uuid.UUID) -> An
         await db.execute(
             text(
                 "select id, data, created_at, updated_at, "
-                # M9.2: paid at the cashier, and not fully refunded since.
-                "exists(select 1 from orders o where o.record_id=records.id "
-                "and o.status <> 'refunded') as paid from records "
+                # M9.2/M9.3: collected at the cashier, not counting fully refunded sales.
+                "coalesce((select sum(o.gross) from orders o where o.record_id=records.id "
+                "and o.status <> 'refunded'), 0) as paid_amount from records "
+                ""
                 "where id=:id and entity=:e and deleted_at is null"
             ),
             {"id": record_id, "e": entity},
@@ -398,22 +404,23 @@ async def list_records(
     cursor: Annotated[str | None, Query(max_length=40)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> dict[str, Any]:
-    await _records_entity(ctx.db, entity)
+    definition = await _records_entity(ctx.db, entity)
     after = _uncursor(cursor) if cursor else None
     rows = (
         await ctx.db.execute(
             text(
                 "select id, data, created_at, updated_at, "
-                # M9.2: paid at the cashier, and not fully refunded since.
-                "exists(select 1 from orders o where o.record_id=records.id "
-                "and o.status <> 'refunded') as paid from records where entity=:e "
+                # M9.2/M9.3: collected at the cashier, not counting fully refunded sales.
+                "coalesce((select sum(o.gross) from orders o where o.record_id=records.id "
+                "and o.status <> 'refunded'), 0) as paid_amount from records "
+                "where entity=:e "
                 "and deleted_at is null and (cast(:after as uuid) is null or id < :after) "
                 "order by id desc limit :n"
             ),
             {"e": entity, "after": after, "n": limit + 1},
         )
     ).all()
-    items = [_record(r) for r in rows[:limit]]
+    items = [_record(r, definition) for r in rows[:limit]]
     next_cursor = _cursor(rows[limit - 1].id) if len(rows) > limit else None
     return {"items": items, "next_cursor": next_cursor}
 
@@ -421,7 +428,7 @@ async def list_records(
 @router.post("/records/{entity}", status_code=201)
 async def create_record(entity: str, body: RecordIn, ctx: RecordsEdit) -> dict[str, Any]:
     definition = await _records_entity(ctx.db, entity)
-    data = validate_record(definition, body.data, partial=False)
+    data = apply_payment_fields(definition, validate_record(definition, body.data, partial=False))
     await _check_relations(ctx.db, definition, data)
     record_id = uuid7()
     await ctx.db.execute(
@@ -446,13 +453,13 @@ async def create_record(entity: str, body: RecordIn, ctx: RecordsEdit) -> dict[s
         entity_id=record_id,
         after=data,
     )
-    return _record(await _get_record(ctx.db, entity, record_id))
+    return _record(await _get_record(ctx.db, entity, record_id), definition)
 
 
 @router.get("/records/{entity}/{record_id}")
 async def get_record(entity: str, record_id: uuid.UUID, ctx: RecordsView) -> dict[str, Any]:
-    await _records_entity(ctx.db, entity)
-    return _record(await _get_record(ctx.db, entity, record_id))
+    definition = await _records_entity(ctx.db, entity)
+    return _record(await _get_record(ctx.db, entity, record_id), definition)
 
 
 @router.patch("/records/{entity}/{record_id}")
@@ -464,6 +471,7 @@ async def update_record(
     changes = validate_record(definition, body.data, partial=True)
     merged = {**before.data, **changes}
     validate_record(definition, merged, partial=False)  # required fields must stay filled
+    merged = apply_payment_fields(definition, merged)
     await _check_relations(ctx.db, definition, changes)
     await ctx.db.execute(
         text("update records set data=cast(:d as jsonb), updated_at=now() where id=:id"),
@@ -489,7 +497,8 @@ async def update_record(
         before=before.data,
         after=merged,
     )
-    return {**_record(await _get_record(ctx.db, entity, record_id)), "message": message}
+    row = await _get_record(ctx.db, entity, record_id)
+    return {**_record(row, definition), "message": message}
 
 
 @router.delete("/records/{entity}/{record_id}", status_code=204)
@@ -513,7 +522,7 @@ async def delete_record(entity: str, record_id: uuid.UUID, ctx: RecordsEdit) -> 
 @router.post("/records/{entity}/{record_id}/restore")
 async def restore_record(entity: str, record_id: uuid.UUID, ctx: RecordsEdit) -> dict[str, Any]:
     """Undo a delete within 30 days."""
-    await _records_entity(ctx.db, entity)
+    definition = await _records_entity(ctx.db, entity)
     found = (
         await ctx.db.execute(
             text(
@@ -533,4 +542,4 @@ async def restore_record(entity: str, record_id: uuid.UUID, ctx: RecordsEdit) ->
         entity=entity,
         entity_id=record_id,
     )
-    return _record(await _get_record(ctx.db, entity, record_id))
+    return _record(await _get_record(ctx.db, entity, record_id), definition)

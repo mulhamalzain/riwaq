@@ -45,6 +45,7 @@ MESSAGES: dict[str, str] = {
     "MEASUREMENTS_WITHOUT_PARTS": "الحقل «{field}» يحتاج أسماء المقاسات.",
     "BAD_RELATION": "الحقل «{field}» مربوط بكيان غير موجود.",
     "BAD_TITLE_FIELD": "حقل العنوان في «{entity}» غير موجود.",
+    "BAD_PAYMENT_FIELD": "المبلغ والعربون والمتبقي في «{entity}» يجب أن تكون حقول مبالغ موجودة.",
     "BAD_RANGE": "في الحقل «{field}» الحد الأدنى أكبر من الحد الأعلى.",
     "TOO_LARGE": "وصلت للحد الأعلى لحجم الإعدادات. احذف عنصرًا غير مستخدم أو تواصل معنا.",
     "LOCKED_FIELD": "هذا الحقل مطلوب نظاميًا ولا يمكن حذفه. تستطيع إخفاءه من هذه الشاشة فقط.",
@@ -108,6 +109,17 @@ def _semantic(cfg: TenantConfig) -> list[Problem]:
         fields = {f.key: f for f in live(entity.fields)}
         if entity.title_field and entity.title_field not in fields:
             out.append(_problem("BAD_TITLE_FIELD", f"entities.{entity.key}", entity=entity.label))
+        if entity.payment is not None:
+            keys = (
+                entity.payment.total_field,
+                entity.payment.deposit_field,
+                entity.payment.remaining_field,
+            )
+            wrong = any(k not in fields or fields[k].type != "money" for k in keys)
+            if wrong or len(set(keys)) < 3:
+                out.append(
+                    _problem("BAD_PAYMENT_FIELD", f"entities.{entity.key}", entity=entity.label)
+                )
         for f in fields.values():
             out.extend(_field_problems(entity, f, entities))
 
