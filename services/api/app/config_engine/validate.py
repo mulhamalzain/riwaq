@@ -50,6 +50,7 @@ MESSAGES: dict[str, str] = {
         "مقدّم الخدمة ووقت البدء والمدة في «{entity}» يجب أن تكون: اختيار من قائمة، "
         "وتاريخ ووقت، ورقم."
     ),
+    "BAD_EXPIRY_FIELD": "«{entity}» يحتاج حقل تاريخ الانتهاء من نوع تاريخ.",
     "BAD_RANGE": "في الحقل «{field}» الحد الأدنى أكبر من الحد الأعلى.",
     "TOO_LARGE": "وصلت للحد الأعلى لحجم الإعدادات. احذف عنصرًا غير مستخدم أو تواصل معنا.",
     "LOCKED_FIELD": "هذا الحقل مطلوب نظاميًا ولا يمكن حذفه. تستطيع إخفاءه من هذه الشاشة فقط.",
@@ -123,6 +124,12 @@ def _semantic(cfg: TenantConfig) -> list[Problem]:
             if wrong or len(set(keys)) < 3:
                 out.append(
                     _problem("BAD_PAYMENT_FIELD", f"entities.{entity.key}", entity=entity.label)
+                )
+        if entity.expiry is not None:
+            when = fields.get(entity.expiry.date_field)
+            if when is None or when.type not in DATES:
+                out.append(
+                    _problem("BAD_EXPIRY_FIELD", f"entities.{entity.key}", entity=entity.label)
                 )
         if entity.schedule is not None:
             sched = entity.schedule

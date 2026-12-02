@@ -90,6 +90,7 @@
       "summary": "اعرف ما تنتهي صلاحيته قريبًا قبل أن يتلف.",
       "entity": {
         "key": "expiry_item", "label": "صنف", "label_plural": "متابعة الصلاحية", "storage": "records", "title_field": "item_name",
+        "expiry": { "date_field": "expires_on", "days": 7 },
         "fields": [
           { "key": "item_name", "label": "اسم الصنف", "type": "short_text", "required": true, "searchable": true, "max_length": 120, "show_in": ["list", "detail"] },
           { "key": "quantity", "label": "الكمية", "type": "number", "min": 0, "show_in": ["list", "detail"] },

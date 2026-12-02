@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
@@ -25,6 +25,11 @@ LOW_STOCK_MILLI = 5000  # 5 units
 
 def _d(day: datetime) -> str:
     return day.strftime("%d/%m/%Y")
+
+
+def riyadh_today(now: datetime | None = None) -> date:
+    """Today's date in Riyadh (dates the owner types, such as expiry, are Riyadh dates)."""
+    return (now or datetime.now(UTC)).astimezone(RIYADH).date()
 
 
 def period_bounds(period: str, now: datetime | None = None) -> tuple[datetime, datetime, str]:

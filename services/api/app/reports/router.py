@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config_engine.models import TenantConfig
 from app.config_engine.router import published_config
 from app.config_engine.templates import is_service
+from app.config_engine.validate import live
 from app.core.deps import TenantContext, can, member, require
 from app.core.messages import AI_REPORT
 from app.pos.router import resolve_branch
@@ -16,6 +21,7 @@ from app.reports.service import (
     compare_periods,
     low_stock,
     period_bounds,
+    riyadh_today,
     sales_summary,
     top_products,
 )
@@ -82,4 +88,30 @@ async def home_metrics(ctx: Member) -> dict[str, Any]:
             )
         else:
             out.append({"key": key, "items": (await low_stock(ctx.db, branches))[:5]})
-    return {"metrics": out}
+    alerts = await expiry_alerts(ctx.db, config) if can(ctx.principal, "records.view") else []
+    return {"metrics": out, "alerts": alerts}
+
+
+async def expiry_alerts(db: AsyncSession, config: TenantConfig) -> list[dict[str, Any]]:
+    """M9.5b: items past their date or within the entity's days, per entity with `expiry`."""
+    views = [v for v in live(config.views) if v.type == "list"]
+    out: list[dict[str, Any]] = []
+    for entity in live(config.entities):
+        if entity.expiry is None or entity.storage != "records":
+            continue
+        days = entity.expiry.days or 7
+        limit = riyadh_today() + timedelta(days=days)
+        count = (
+            await db.execute(
+                text(
+                    "select count(*) from records where entity=:e and deleted_at is null "
+                    "and coalesce(data->>:f, '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' "
+                    "and cast(left(data->>:f, 10) as date) <= :limit"
+                ),
+                {"e": entity.key, "f": entity.expiry.date_field, "limit": limit},
+            )
+        ).scalar_one()
+        if count:
+            view = next((v.key for v in views if v.entity == entity.key), None)
+            out.append({"entity": entity.key, "view": view, "days": days, "count": int(count)})
+    return out

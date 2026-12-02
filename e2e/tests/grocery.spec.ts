@@ -80,3 +80,26 @@ test('path 5a: barcode and weight sale @api', async ({ page }) => {
   await expect(receipt).toContainText('1.250');
   await expect(receipt).toContainText('18.25');
 });
+
+// PRD 18.2 path 5, part b (M9.5b): an item that expires soon shows on the home screen.
+test('path 5b: expiry alert on the home screen @api', async ({ page }) => {
+  test.slow(); // sign-up and a form
+  await signupOwner(page, 'بقالة الصلاحية', 'grocery');
+  await expect(page.getByText(/ينتهي خلال|تنتهي خلال/)).toHaveCount(0); // nothing yet: no card
+  await openNav(page, 'متابعة الصلاحية');
+  await page.getByRole('link', { name: 'صنف جديد' }).click();
+  await page.getByLabel('اسم الصنف').fill('زبادي');
+  const [yyyy, mm, dd] = new Date(Date.now() + (3 + 48) * 3600_000).toISOString().slice(0, 10).split('-'); // in 2 days, Riyadh
+  const when = page.getByRole('group', { name: 'تاريخ الانتهاء' });
+  await when.getByLabel('اليوم').selectOption(String(Number(dd)));
+  await when.getByLabel('الشهر').selectOption(mm!);
+  await when.getByLabel('السنة').fill(yyyy!);
+  await page.getByRole('button', { name: 'حفظ' }).click();
+  await expect(page.getByRole('cell', { name: 'زبادي' })).toBeVisible();
+
+  await openNav(page, 'الرئيسية');
+  const alert = page.getByRole('region', { name: 'تنبيه الصلاحية' });
+  await expect(alert).toContainText('صنف واحد انتهت صلاحيته أو تنتهي خلال 7 أيام.');
+  await alert.getByRole('link', { name: 'عرض الأصناف' }).click();
+  await expect(page).toHaveURL(/\/app\/expiry_list$/);
+});

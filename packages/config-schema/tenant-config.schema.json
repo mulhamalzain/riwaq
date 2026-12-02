@@ -155,6 +155,16 @@
             "remaining_field": { "$ref": "#/$defs/Key" }
           }
         },
+        "expiry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["date_field"],
+          "description": "Expiry alert (M9.5b): the home screen counts items whose date is past or within `days`.",
+          "properties": {
+            "date_field": { "$ref": "#/$defs/Key" },
+            "days": { "type": "integer", "minimum": 1, "maximum": 90 }
+          }
+        },
         "schedule": {
           "type": "object",
           "additionalProperties": false,

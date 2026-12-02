@@ -158,6 +158,13 @@ export interface Entity {
     remaining_field: Key;
   };
   /**
+   * Expiry alert (M9.5b): the home screen counts items whose date is past or within `days`.
+   */
+  expiry?: {
+    date_field: Key;
+    days?: number;
+  };
+  /**
    * Appointments (M9.4, PRD 13.8): each item takes its provider's time from start for duration minutes plus the gap; the database refuses overlaps.
    */
   schedule?: {

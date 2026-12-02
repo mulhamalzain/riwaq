@@ -253,7 +253,12 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الأرقام:** API كامل 413؛ web 115، ui 15؛ ruff وmypy وeslint وtsc نظيفة. e2e grocery+products على الأجهزة الستة 18/18. e2e واسع على 8080 (وهمي) لـ grocery, products, pos, offline, cafe, barber, tailor, car-wash, templates, relevance, no-clipped, dialog-backdrop, designer: **248/258**؛ العشرة: اثنان خطأ كتابة ملف التتبع على القرص (`browserContext.close: UNKNOWN ... .trace`)، وثمانية مهلة WebKit تحت الحمل (cafe axe، barber) — أُعيدت وحدها `--last-failed`: **10/10**. لم تُرفع المهلات.
 - **لم يُنفّذ:** الميزان عبر الجسر (M17)، قارئ كاميرا الجوال للجرد، وزن من باركود الميزان المطبوع (باركود يبدأ بـ 2).
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.5b تنبيه الصلاحية: الرئيسية تعرض عدد الأصناف التي تنتهي صلاحيتها خلال 7 أيام (والمنتهية) من شاشة «متابعة الصلاحية» برابط إليها. ثم M9.5c دفتر الآجل: طريقة دفع «آجل» تحتاج عميلًا، جدول `credit_ledger` للإضافة فقط، رصيد العميل، «تسجيل دفعة»، و«كشف حساب» قابل للطباعة. أول ملف `templates/gallery.json` (`expiry`) و`services/api/app/coredata/router.py`. أول أمر: `git fetch origin && git status`.
+**M9.5b منجز (2026-12-02) — تنبيه الصلاحية:** حقل اختياري جديد في الكيان `expiry` (`date_field` تاريخ، `days` 1–90؛ التحقق `BAD_EXPIRY_FIELD` ««…» يحتاج حقل تاريخ الانتهاء من نوع تاريخ.»)، مفعّل لـ«متابعة الصلاحية» بـ 7 أيام. `/reports/home` يعيد `alerts`: لكل كيان فيه `expiry` عدد العناصر التي تاريخها اليوم أو قبله أو خلال الأيام (بتاريخ الرياض، `riyadh_today()` في `app/reports/service.py`)، لمن يملك `records.view` فقط، ولا شيء إن كان العدد صفرًا. الرئيسية تعرض بطاقة «تنبيه الصلاحية» («صنفان انتهت صلاحيتهما أو تنتهي خلال 7 أيام.» بصيغ الجمع) ورابط «عرض الأصناف».
+- **الاختبار أولًا:** `tests/test_expiry_alerts.py` (3) فشل (KeyError alerts/expiry) ثم نجح؛ e2e «path 5b» فشل على البناء القديم عند البطاقة ثم نجح.
+- **الأرقام:** API كامل 416؛ web 115، ui 15؛ ruff وmypy وeslint وtsc والتدقيق نظيفة. e2e grocery على الأجهزة الستة 12/12. e2e relevance, no-clipped, cafe, pos, templates (وهمي): 187/198 — الـ11 كلها webkit-desktop تحت حمل (شغّلتُ اختبارات API معها في الوقت نفسه، خطأ مني)، وأُعيدت وحدها 11/11. لقطات الرئيسية 390/1440 فاتح/داكن فُحصت.
+- **لم يُنفّذ:** الصرف الأقدم أولًا ودفعات المخزون الحقيقية (M11)، وإشعار خارج التطبيق.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.5c دفتر الآجل وكشف الحساب: طريقة دفع «آجل» (`credit`) تحتاج عميلًا في البيع، جدول `credit_ledger` للإضافة فقط (بيع آجل مدين، دفعة دائن) مع RLS، رصيد العميل، «تسجيل دفعة»، و«كشف حساب» قابل للطباعة. اقرأ 13.9 و13.4 في PRD. أول ملف `services/api/app/pos/router.py` (`payments`) و`services/api/migrations/versions/0009_credit_ledger.py`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -365,7 +370,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.5b expiry alert","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M9.5c credit book","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -523,7 +528,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.2 | path 2 car wash: ready SMS once, pay from board, call screen | منجز بدليل 2026-12-02 (API 6/6, e2e 233/234 + flaky 12/12) |
 | M9.3 | path 4 tailor: deposit and remaining computed by the server and collected at the cashier | منجز بدليل 2026-12-02 (API 12/12, e2e 252/252) |
 | M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | منجز بدليل 2026-12-02 (API 7/7 + DB exclusion constraint, e2e 12/12) |
-| M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | جزئي: 5a (باركود ووزن) منجز بدليل 2026-12-02؛ 5b (الصلاحية) و5c (الآجل) مفتوحان |
+| M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | جزئي: 5a و5b منجزان بدليل 2026-12-02؛ 5c (الآجل) مفتوح |
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | مفتوح |
 | M9.7 | change business type later: merge or replace (PRD 11.4) | مفتوح |
 | M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | مفتوح |

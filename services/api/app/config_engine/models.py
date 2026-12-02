@@ -154,6 +154,14 @@ class Payment(BaseModel):
     remaining_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
 
 
+class Expiry(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    date_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
+    days: Annotated[int | None, Field(ge=1, le=90)] = None
+
+
 class Schedule(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -182,6 +190,12 @@ class Entity(BaseModel):
         Payment | None,
         Field(
             description='Deposit and remaining (M9.3): money fields; the server computes remaining = total - deposit and what each payment collects.'
+        ),
+    ] = None
+    expiry: Annotated[
+        Expiry | None,
+        Field(
+            description='Expiry alert (M9.5b): the home screen counts items whose date is past or within `days`.'
         ),
     ] = None
     schedule: Annotated[
