@@ -848,13 +848,13 @@ async def create_sale(
         raise AppError("PERMISSION_DENIED", status_code=403)
     if body.record_id is not None:
         # Lock the item so two cashiers cannot pay for it at the same moment.
-        item = (
+        board_item = (
             await ctx.db.execute(
                 text("select id from records where id=:r and deleted_at is null for update"),
                 {"r": body.record_id},
             )
         ).first()
-        if item is None:  # missing, deleted, or another shop's (RLS)
+        if board_item is None:  # missing, deleted, or another shop's (RLS)
             raise AppError("NOT_FOUND", status_code=404)
         paid = (
             await ctx.db.execute(
