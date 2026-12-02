@@ -258,7 +258,15 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الأرقام:** API كامل 416؛ web 115، ui 15؛ ruff وmypy وeslint وtsc والتدقيق نظيفة. e2e grocery على الأجهزة الستة 12/12. e2e relevance, no-clipped, cafe, pos, templates (وهمي): 187/198 — الـ11 كلها webkit-desktop تحت حمل (شغّلتُ اختبارات API معها في الوقت نفسه، خطأ مني)، وأُعيدت وحدها 11/11. لقطات الرئيسية 390/1440 فاتح/داكن فُحصت.
 - **لم يُنفّذ:** الصرف الأقدم أولًا ودفعات المخزون الحقيقية (M11)، وإشعار خارج التطبيق.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.5c دفتر الآجل وكشف الحساب: طريقة دفع «آجل» (`credit`) تحتاج عميلًا في البيع، جدول `credit_ledger` للإضافة فقط (بيع آجل مدين، دفعة دائن) مع RLS، رصيد العميل، «تسجيل دفعة»، و«كشف حساب» قابل للطباعة. اقرأ 13.9 و13.4 في PRD. أول ملف `services/api/app/pos/router.py` (`payments`) و`services/api/migrations/versions/0009_credit_ledger.py`. أول أمر: `git fetch origin && git status`.
+**M9.5c منجز (2026-12-02) — دفتر الآجل وكشف الحساب، وبه يكتمل M9.5 (المسار 5).**
+- **قاعدة البيانات** (`0009_credit_ledger`): `credit_ledger` للإضافة فقط (sale يزيد، payment وrefund ينقصان، `amount > 0`، الدفعة لها طريقة)، RLS مفروضة، `riwaq_app` يملك SELECT وINSERT فقط؛ `orders.customer_id` بمفتاح أجنبي (tenant_id, customer_id)؛ قيد طريقة الدفع في `payments` وُسّع ليقبل `credit`.
+- **الخادم:** البيع «آجل» يحتاج `customer_id` («اختر العميل للبيع بالآجل.») ويحتاج أن تكون «آجل» مختارة في إعدادات الكاشير («البيع بالآجل غير مفعّل. فعّله من المصمّم.»)؛ قالب البقالة يفعّلها (مفتاح `payment_methods` اختياري في `profiles.json`)، والأنشطة الأخرى لا تراها إلا إن اختارها المالك. الاسترجاع بطريقة «آجل» ينقص الرصيد ويحتاج بيعًا لعميل. `GET /data/customers/{id}/statement` (حركات برصيد جارٍ) و`POST /data/customers/{id}/credit-payments` (`pos.sell`؛ لا تتجاوز المستحق «المبلغ أكبر من الرصيد المستحق.»؛ النقدية تدخل درج الوردية المفتوحة كـ`cash_movements` in بسبب `credit:…` فتدخل في النقد المتوقع، ويُقفل صف العميل حتى لا تمر دفعتان معًا). قائمة العملاء تعيد `balance`. رمز الهيئة للآجل «30» (`PAYMENT_CODES`) — **لم يُختبر على المحاكاة الرسمية** (M5.7 محظور حتى حساب «فاتورة»).
+- **الواجهة:** «آجل» في الكاشير تُظهر «العميل» (قائمة اختيار، أو «لا يوجد عملاء بعد.» مع «إضافة عميل»). شاشة العميل فيها قسم «دفتر الآجل»: «الرصيد المستحق»، «مبلغ الدفعة» و«طريقة الدفع» و«تسجيل الدفعة»، ورابط «كشف الحساب» إلى `/statement/:id`: جدول (التاريخ، البيان، عليه، له، الرصيد) على الشاشات الواسعة والطباعة، وبطاقة لكل حركة على الجوال (فحص النص المقصوص رفض الجدول المنزلق أفقيًا)، و«طباعة» (`window.print()`؛ الترويسة والقائمة `print:hidden`). المصمّم يعرض «آجل» بين طرق الدفع.
+- **الاختبار أولًا:** `tests/test_credit_ledger.py` (6) شُغّل قبل الكود: 5 فشلت؛ السادس (عزل محل آخر) نجح لأن المسار لم يكن موجودًا فأعاد 404، وصار ذا معنى بعد بناء المسار. `layout.test.ts` (آجل لا يظهر افتراضيًا) فشل ثم نجح. e2e «path 5c» فشل على البناء القديم عند «آجل» ثم نجح. أثناء التشغيل ظهرت رسالة الخطأ مرتين في «دفتر الآجل» فأُزيلت المكررة.
+- **الأرقام:** API كامل 422؛ web 116، ui 15؛ ruff وmypy وeslint وtsc والتدقيق (عربي 0، RLS، الصلاحيات، الرموز) نظيفة. e2e grocery (5a+5b+5c) على الأجهزة الستة **18/18**. e2e واسع (وهمي) لـ grocery, products, pos, offline, cafe, designer, relevance, no-clipped, barber, tailor, car-wash: **180/192** في 38.7 دقيقة (أبطأ من المعتاد ~24)؛ الـ12 مهلات في خطوات لا علاقة لها بالتغيير (حفظ نموذج، الضغط على منتج) على webkit وiphone-13 وiphone-se وipad، ولا نموذج محمّل (`ollama ps` فارغ) — أُعيدت وحدها `--last-failed`: **12/12** في 3 دقائق. لم تُرفع المهلات. لقطات كشف الحساب ودفتر الآجل 390/1440 فاتح/داكن فُحصت.
+- **لم يُنفّذ (13.9):** الحد الائتماني، تذكير بالواتساب (يحتاج حساب المالك)، ملف PDF من الخادم (الطباعة من المتصفح تحفظ PDF)، استرجاع البيع الآجل جزئيًا لعميل غير صاحب البيع.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.6 «نشاط آخر»: وصف النشاط واحتياجاته ← نظام مولّد ← معاينة ← بدء (PRD 11.3، المسار 7 في 18.2: «وصف عسل مع توصيل واشتراك ← نظام مولّد ← تعديل ← بدء»). اقرأ 11.3 أولًا. أول ملف `apps/web/src/pages/auth/OnboardingPage.tsx` و`services/api/app/config_engine/templates.py`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -370,7 +378,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.5c credit book","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M9.6 other business","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -528,7 +536,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.2 | path 2 car wash: ready SMS once, pay from board, call screen | منجز بدليل 2026-12-02 (API 6/6, e2e 233/234 + flaky 12/12) |
 | M9.3 | path 4 tailor: deposit and remaining computed by the server and collected at the cashier | منجز بدليل 2026-12-02 (API 12/12, e2e 252/252) |
 | M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | منجز بدليل 2026-12-02 (API 7/7 + DB exclusion constraint, e2e 12/12) |
-| M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | جزئي: 5a و5b منجزان بدليل 2026-12-02؛ 5c (الآجل) مفتوح |
+| M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | منجز بدليل 2026-12-02 (5a e07eb77، 5b 4e0a6b5، 5c؛ grocery e2e 18/18) |
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | مفتوح |
 | M9.7 | change business type later: merge or replace (PRD 11.4) | مفتوح |
 | M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | مفتوح |

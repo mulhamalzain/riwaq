@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -26,7 +26,7 @@ from app.core.deps import TenantContext, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import PAYMENT_LABELS
-from app.pos.router import barcode_free, seed_catalog
+from app.pos.router import add_credit, barcode_free, open_session, resolve_branch, seed_catalog
 
 router = APIRouter(prefix="/api/v1/data", tags=["data"])
 Member = Annotated[TenantContext, Depends(member())]
@@ -34,6 +34,7 @@ CatalogEditor = Annotated[TenantContext, Depends(require("catalog.edit"))]
 CustomersView = Annotated[TenantContext, Depends(require("customers.view"))]
 CustomersEdit = Annotated[TenantContext, Depends(require("customers.edit"))]
 InvoicesView = Annotated[TenantContext, Depends(require("invoices.issue"))]
+Seller = Annotated[TenantContext, Depends(require("pos.sell"))]
 
 MAX_ROWS = 1000
 # designer field key -> column. Anything else in the entity is a custom field in attrs.
@@ -317,6 +318,7 @@ def _customer_item(row: Any) -> dict[str, Any]:
             "birthday": row.birthday.isoformat() if row.birthday else None,
             "notes": row.notes,
         },
+        "balance": int(getattr(row, "balance", 0) or 0),
     }
 
 
@@ -329,7 +331,12 @@ def _customer_columns(cols: dict[str, Any]) -> dict[str, Any]:
 @router.get("/customers")
 async def list_customers(ctx: CustomersView) -> dict[str, Any]:
     rows = await ctx.db.execute(
-        text("select * from customers where deleted_at is null order by id desc limit :n"),
+        text(
+            "select customers.*, "
+            "coalesce((select sum(case when l.kind = 'sale' then l.amount else -l.amount end) "
+            "from credit_ledger l where l.customer_id = customers.id), 0) as balance "
+            "from customers where deleted_at is null order by id desc limit :n"
+        ),
         {"n": MAX_ROWS},
     )
     return {"items": [_customer_item(r) for r in rows]}
@@ -338,6 +345,85 @@ async def list_customers(ctx: CustomersView) -> dict[str, Any]:
 @router.get("/customers/{customer_id}")
 async def get_customer(customer_id: uuid.UUID, ctx: CustomersView) -> dict[str, Any]:
     return _customer_item(await _row(ctx.db, "customers", customer_id))
+
+
+class CreditPaymentIn(BaseModel):
+    amount: int = Field(gt=0, le=100_000_000)
+    method: Literal["cash", "card", "transfer"]
+
+
+async def _ledger(db: AsyncSession, customer_id: uuid.UUID) -> list[Any]:
+    rows = await db.execute(
+        text(
+            "select id, kind, amount, method, order_id, created_at from credit_ledger "
+            "where customer_id=:c order by id"
+        ),
+        {"c": customer_id},
+    )
+    return list(rows)
+
+
+@router.get("/customers/{customer_id}/statement")
+async def customer_statement(customer_id: uuid.UUID, ctx: CustomersView) -> dict[str, Any]:
+    """M9.5c: every credit movement with a running balance (PRD 13.9 «كشف حساب»)."""
+    customer = _customer_item(await _row(ctx.db, "customers", customer_id))
+    balance = 0
+    lines: list[dict[str, Any]] = []
+    for r in await _ledger(ctx.db, customer_id):
+        debit = r.amount if r.kind == "sale" else 0
+        credit = 0 if r.kind == "sale" else r.amount
+        balance += debit - credit
+        lines.append(
+            {
+                "id": str(r.id),
+                "at": r.created_at.isoformat(),
+                "kind": r.kind,
+                "method": r.method,
+                "debit": debit,
+                "credit": credit,
+                "balance": balance,
+            }
+        )
+    return {"customer": customer["data"], "balance": balance, "lines": lines}
+
+
+@router.post("/customers/{customer_id}/credit-payments", status_code=201)
+async def record_credit_payment(
+    customer_id: uuid.UUID, body: CreditPaymentIn, ctx: Seller
+) -> dict[str, Any]:
+    """M9.5c: the customer pays part of what they owe; cash goes into the open drawer."""
+    await _row(ctx.db, "customers", customer_id)  # 404 for another shop's customer
+    await ctx.db.execute(
+        text("select id from customers where id=:c for update"), {"c": customer_id}
+    )  # two payments at once cannot both pass the balance check
+    owed = sum(
+        r.amount if r.kind == "sale" else -r.amount for r in await _ledger(ctx.db, customer_id)
+    )
+    if body.amount > owed:
+        raise AppError("OVER_BALANCE", status_code=422)
+    session = None
+    if body.method == "cash":
+        session = await open_session(ctx.db, await resolve_branch(ctx, None))
+        if session is None:
+            raise AppError("SHIFT_REQUIRED", status_code=409)
+    row_id = await add_credit(ctx, customer_id, "payment", body.amount, method=body.method)
+    if session is not None:
+        await ctx.db.execute(
+            text(
+                "insert into cash_movements (id, tenant_id, session_id, kind, amount, reason, "
+                "created_by) values (:id, :t, :s, 'in', :a, :r, :u)"
+            ),
+            {
+                "id": uuid7(),
+                "t": ctx.principal.tenant_id,
+                "s": session.id,
+                "a": body.amount,
+                "r": f"credit:{row_id}",
+                "u": ctx.principal.user_id,
+            },
+        )
+    await _audit(ctx, "customer", "credit_paid", customer_id, after=body.model_dump(mode="json"))
+    return {"id": str(row_id), "balance": owed - body.amount}
 
 
 @router.post("/customers", status_code=201)

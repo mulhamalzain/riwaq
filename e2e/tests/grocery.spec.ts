@@ -103,3 +103,52 @@ test('path 5b: expiry alert on the home screen @api', async ({ page }) => {
   await alert.getByRole('link', { name: 'عرض الأصناف' }).click();
   await expect(page).toHaveURL(/\/app\/expiry_list$/);
 });
+
+// PRD 18.2 path 5, part c (M9.5c): a regular customer buys «آجل», pays part of it later in cash,
+// and the owner prints their statement.
+test('path 5c: credit sale, payment and statement @api', async ({ page }) => {
+  test.slow(); // sign-up, customer, shift, sale, payment
+  await signupOwner(page, 'بقالة الآجل', 'grocery');
+  await openNav(page, 'العملاء');
+  await page.getByRole('main').getByRole('link', { name: 'إضافة عميل' }).first().click();
+  await page.getByLabel('اسم العميل').fill('أبو فهد');
+  await page.getByLabel('رقم الجوال').fill('0551234567');
+  await page.getByRole('button', { name: 'حفظ' }).click();
+  await expect(page.getByRole('link', { name: 'أبو فهد' })).toBeVisible();
+
+  await openNav(page, 'الكاشير');
+  await page.getByLabel('المبلغ الافتتاحي').fill('0');
+  await page.getByRole('button', { name: 'فتح الصندوق' }).click();
+  await page.getByRole('button', { name: /^حليب لتر/ }).click();
+  const pay = page.getByRole('button', { name: 'دفع', exact: true });
+  await pay.last().click();
+  await page.getByRole('radio', { name: 'آجل' }).click();
+  await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'اختر العميل للبيع بالآجل.' })).toBeVisible();
+  await page.getByLabel('العميل').selectOption({ label: 'أبو فهد' });
+  await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
+  await expect(page.locator('article.receipt')).toContainText('حليب لتر');
+
+  await openNav(page, 'العملاء');
+  await page.getByRole('link', { name: 'أبو فهد' }).click();
+  const book = page.getByRole('region', { name: 'دفتر الآجل' });
+  await expect(book).toContainText('6.00');
+  await book.getByLabel('مبلغ الدفعة').fill('10');
+  await book.getByRole('button', { name: 'تسجيل الدفعة' }).click();
+  await expect(book.getByRole('alert')).toHaveText('المبلغ أكبر من الرصيد المستحق.');
+  await book.getByLabel('مبلغ الدفعة').fill('2');
+  await book.getByRole('button', { name: 'تسجيل الدفعة' }).click();
+  await expect(book.getByRole('status')).toHaveText('سُجّلت الدفعة.');
+  await expect(book).toContainText('4.00');
+
+  await book.getByRole('link', { name: 'كشف الحساب' }).click();
+  await expect(page.getByRole('heading', { name: 'كشف حساب: أبو فهد' })).toBeVisible();
+  // Desktop: table rows; phones: one card per line. Either way each line shows once with its amount.
+  const line = (what: string) => page.locator('tr, li').filter({ hasText: what }).filter({ visible: true });
+  await expect(line('بيع بالآجل')).toHaveCount(1);
+  await expect(line('بيع بالآجل')).toContainText('6.00');
+  await expect(line('دفعة نقدًا')).toContainText('2.00');
+  await expect(page.getByText('الرصيد المستحق')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'طباعة' })).toBeVisible();
+  await expectNothingClipped(page, 'credit statement');
+});

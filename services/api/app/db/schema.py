@@ -11,4 +11,6 @@ PLATFORM_TABLES: Final[frozenset[str]] = frozenset(
 )
 
 # Tenant tables whose rows may never be updated or deleted by the app.
-APPEND_ONLY_TABLES: Final[frozenset[str]] = frozenset({"audit_log", "ai_calls", "message_log"})
+APPEND_ONLY_TABLES: Final[frozenset[str]] = frozenset(
+    {"audit_log", "ai_calls", "message_log", "credit_ledger"}
+)

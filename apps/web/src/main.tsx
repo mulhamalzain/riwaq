@@ -37,6 +37,12 @@ const ShiftClosePage = withShell(() =>
   })),
 );
 
+const StatementPage = withShell(() =>
+  Promise.all([import('./credit/StatementPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.StatementPage /></s.AppShell>,
+  })),
+);
+
 const DesignerPage = withShell(() =>
   Promise.all([import('./designer/DesignerPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.DesignerPage /></s.AppShell>,
@@ -89,6 +95,7 @@ if (root) {
                 </RequireSession>
               }
             />
+            <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />
             <Route path="/app/:viewKey/:recordId" element={<RequireSession need="tenant"><ViewPage /></RequireSession>} />
             <Route path="*" element={<NotFoundPage />} />

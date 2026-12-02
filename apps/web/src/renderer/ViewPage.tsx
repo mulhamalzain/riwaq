@@ -11,6 +11,7 @@ import {
 } from './data';
 import type { RecordData } from './fields';
 import { StarterItems } from './StarterItems';
+import { CreditBook } from '../credit/CreditBook';
 import { CalendarView, CardGrid, EntityForm, EntityList, KanbanBoard, MetricsBoard, liveFields, type Row } from './views';
 
 const PRIMARY_LINK = 'inline-flex min-h-11 items-center gap-2 rounded-button bg-primary px-4 font-medium text-on-primary hover:bg-primary-pressed';
@@ -80,6 +81,7 @@ function RecordForm({ entity, view, views, row }: { entity: Entity; view: View; 
   ) : null;
 
   return (
+    <>
     <Card className="flex flex-col gap-6 p-4 md:p-6">
       <EntityForm
         entity={entity}
@@ -123,6 +125,9 @@ function RecordForm({ entity, view, views, row }: { entity: Entity; view: View; 
         </div>
       ) : null}
     </Card>
+    {/* M9.5c: what this customer owes, payments and the statement. */}
+    {entity.key === 'customer' && row ? <CreditBook customerId={row.id} /> : null}
+    </>
   );
 }
 

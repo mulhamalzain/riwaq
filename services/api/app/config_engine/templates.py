@@ -101,6 +101,9 @@ def template_config(business_type: str) -> dict[str, Any]:
     config["business_type"] = business_type
     if _own_template(business_type) == "_base":
         _add_screens(config, profile(business_type)["screens"])
+    methods = profile(business_type).get("payment_methods")
+    if methods:  # M9.5c: e.g. a grocery sells «آجل» to regular customers
+        config.setdefault("pos", {})["payment_methods"] = list(methods)
     return service_words(config) if is_service(business_type) else config
 
 

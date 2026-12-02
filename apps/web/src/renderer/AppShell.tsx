@@ -116,7 +116,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     // The desktop assistant panel sits beside the page, never over it (cashier buttons stay free).
     <div className={`flex min-h-dvh flex-col ${assistantOpen ? 'md:pe-96' : ''}`}>
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2">
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2 print:hidden">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
           <p className="font-display text-xl text-primary">{BRAND.nameAr}</p>
           <ShopMenu />
@@ -125,7 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
         <nav aria-label={t('renderer.navLabel')}
-          className="border-border bg-surface max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t md:w-60 md:shrink-0 md:border-e">
+          className="border-border bg-surface print:hidden max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t md:w-60 md:shrink-0 md:border-e">
           {rest.length ? (
             <div id="nav-more" className={`max-md:border-b max-md:border-border max-md:p-2 md:hidden ${moreOpen ? '' : 'hidden'}`}>
               <ul className="flex max-h-[60dvh] flex-col gap-1 overflow-y-auto">

@@ -35,7 +35,7 @@ Refunder = Annotated[TenantContext, Depends(require("pos.refund"))]
 CatalogEditor = Annotated[TenantContext, Depends(require("catalog.edit"))]
 Member = Annotated[TenantContext, Depends(member())]
 
-Method = Literal["cash", "card", "transfer"]
+Method = Literal["cash", "card", "transfer", "credit"]
 
 
 # --------------------------------------------------------------------------- schemas
@@ -108,6 +108,8 @@ class SaleIn(BaseModel):
     record_id: uuid.UUID | None = None
     # M9.3: collect «العربون» or «المتبقي» of that item; the server computes the amount.
     record_part: Literal["deposit", "remaining"] | None = None
+    # M9.5c: who the sale is for; required when part of it is «آجل».
+    customer_id: uuid.UUID | None = None
 
 
 class RefundItemIn(BaseModel):
@@ -122,6 +124,35 @@ class RefundIn(BaseModel):
 
 
 # --------------------------------------------------------------------------- helpers
+
+
+async def add_credit(
+    ctx: TenantContext,
+    customer_id: uuid.UUID,
+    kind: Literal["sale", "payment", "refund"],
+    amount: int,
+    order_id: uuid.UUID | None = None,
+    method: str | None = None,
+) -> uuid.UUID:
+    """M9.5c: one append-only credit book row (a sale adds; a payment or refund takes off)."""
+    row_id = uuid7()
+    await ctx.db.execute(
+        text(
+            "insert into credit_ledger (id, tenant_id, customer_id, kind, amount, order_id, "
+            "method, created_by) values (:id, :t, :c, :k, :a, :o, :m, :u)"
+        ),
+        {
+            "id": row_id,
+            "t": ctx.principal.tenant_id,
+            "c": customer_id,
+            "k": kind,
+            "a": amount,
+            "o": order_id,
+            "m": method,
+            "u": ctx.principal.user_id,
+        },
+    )
+    return row_id
 
 
 async def prices_inclusive(db: AsyncSession) -> bool:
@@ -947,6 +978,23 @@ async def create_sale(
         )
     net, vat, gross = (sum(line[k] for line in lines) for k in ("net", "vat", "gross"))
 
+    on_credit = sum(p.amount for p in body.payments if p.method == "credit")
+    if on_credit:
+        if body.customer_id is None:
+            raise AppError("CUSTOMER_REQUIRED", status_code=422)
+        pos = (await published_config(ctx.db)).pos
+        chosen = [str(getattr(m, "value", m)) for m in (pos.payment_methods or [])] if pos else []
+        if "credit" not in chosen:
+            raise AppError("CREDIT_OFF", status_code=422)
+    if body.customer_id is not None:
+        found = (
+            await ctx.db.execute(
+                text("select 1 from customers where id=:c and deleted_at is null"),
+                {"c": body.customer_id},
+            )
+        ).first()
+        if found is None:  # missing, deleted, or another shop's (RLS)
+            raise AppError("NOT_FOUND", status_code=404)
     if sum(p.amount for p in body.payments) != gross:
         raise AppError("PAYMENT_MISMATCH", status_code=422)
     for pay in body.payments:
@@ -957,8 +1005,9 @@ async def create_sale(
     await ctx.db.execute(
         text(
             "insert into orders (id, tenant_id, branch_id, session_id, order_type, net, vat, "
-            "gross, idempotency_key, created_by, created_at, record_id) values (:id, :t, :b, :s, "
-            ":ot, :net, :vat, :gross, :k, :u, coalesce(cast(:at as timestamptz), now()), :rec)"
+            "gross, idempotency_key, created_by, created_at, record_id, customer_id) values "
+            "(:id, :t, :b, :s, :ot, :net, :vat, :gross, :k, :u, "
+            "coalesce(cast(:at as timestamptz), now()), :rec, :cust)"
         ),
         {
             "id": order_id,
@@ -973,6 +1022,7 @@ async def create_sale(
             "u": ctx.principal.user_id,
             "at": occurred,
             "rec": body.record_id,
+            "cust": body.customer_id,
         },
     )
     for line in lines:
@@ -1033,6 +1083,8 @@ async def create_sale(
                 "c": change,
             },
         )
+    if on_credit and body.customer_id is not None:
+        await add_credit(ctx, body.customer_id, "sale", on_credit, order_id=order_id)
     for line in lines:
         line.pop("track_stock")
     await issue_invoice(
@@ -1106,6 +1158,8 @@ async def refund_sale(
     session = await open_session(ctx.db, order.branch_id)
     if body.method == "cash" and session is None:
         raise AppError("SHIFT_REQUIRED", status_code=409)
+    if body.method == "credit" and order.customer_id is None:
+        raise AppError("CUSTOMER_REQUIRED", status_code=422)
 
     note_id = await issue_invoice(
         ctx,
@@ -1187,6 +1241,8 @@ async def refund_sale(
                 "u": ctx.principal.user_id,
             },
         )
+    if body.method == "credit":
+        await add_credit(ctx, order.customer_id, "refund", gross, order_id=order_id)
     remaining = (
         await ctx.db.execute(
             text(

@@ -9,6 +9,8 @@ import { useSession } from '../lib/session';
 import { enqueueSale, isNetworkError } from '../offline/outbox';
 import { useConfig } from '../renderer/data';
 import { posLayout, type PayMethod } from './layout';
+import { useCustomerOptions } from '../credit/api';
+import { Link } from 'react-router';
 
 type Method = PayMethod;
 const QUICK = [1000, 5000, 10000, 50000]; // 10, 50, 100, 500 riyals
@@ -30,11 +32,18 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const tendered = parseRiyals(tenderedText);
+  // M9.5c: «آجل» is written in the customer's credit book, so it needs the customer.
+  const customers = useCustomerOptions(method === 'credit');
+  const [customerId, setCustomerId] = useState('');
   const change = method === 'cash' && tendered !== null ? tendered - total : 0;
 
   async function confirm() {
     if (method === 'cash' && (tendered === null || tendered < total)) {
       setError(t('pos.tenderedLow'));
+      return;
+    }
+    if (method === 'credit' && !customerId) {
+      setError(t('pos.customerRequired'));
       return;
     }
     setBusy(true);
@@ -47,6 +56,7 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
       payments: [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
       ...(payFor ? { record_id: payFor.id } : {}),
       ...(partOnly ? { record_part: payFor?.part } : {}),
+      ...(method === 'credit' ? { customer_id: customerId } : {}),
     };
     const queue = async () => {
       // Offline: keep the sale on this device with its key; it is sent when back online.
@@ -78,7 +88,7 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
         <h2 className="text-lg font-semibold text-text">{t('pos.due')}</h2>
         <span className="font-display text-4xl text-text"><Money halalas={total} /></span>
       </div>
-      <div role="radiogroup" aria-label={t('pos.method')} className={`grid gap-2 ${methods.length === 1 ? 'grid-cols-1' : methods.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      <div role="radiogroup" aria-label={t('pos.method')} className={`grid gap-2 ${methods.length === 1 ? 'grid-cols-1' : methods.length === 2 || methods.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
         {methods.map((m) => (
           <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}
             className="min-h-14 rounded-button border border-border-input text-base text-text aria-checked:border-primary aria-checked:bg-primary-tint aria-checked:text-primary">
@@ -103,6 +113,23 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
             <Money halalas={Math.max(change, 0)} />
           </p>
         </div>
+      ) : null}
+      {method === 'credit' ? (
+        customers.data && customers.data.items.length === 0 ? (
+          <p className="flex flex-wrap items-center gap-3 text-text">
+            {t('pos.noCustomers')}
+            <Link to="/app/customers/new" className="inline-flex min-h-11 items-center text-primary underline">{t('pos.addCustomer')}</Link>
+          </p>
+        ) : (
+          <label className="flex flex-col gap-1 text-sm text-text">
+            {t('pos.customer')}
+            <select value={customerId} onChange={(e) => { setCustomerId(e.target.value); setError(undefined); }}
+              className="min-h-14 rounded-field border border-border-input bg-surface px-3 text-base text-text">
+              <option value="">{t('pos.pickCustomer')}</option>
+              {(customers.data?.items ?? []).map((c) => <option key={c.id} value={c.id}>{c.data.name}</option>)}
+            </select>
+          </label>
+        )
       ) : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <div className="mt-auto flex flex-col gap-2">

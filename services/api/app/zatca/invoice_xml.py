@@ -36,7 +36,8 @@ SIG_NS = {
 # ZATCA's first previous-invoice-hash: base64 of the hex SHA-256 of "0".
 INITIAL_PIH = base64.b64encode(hashlib.sha256(b"0").hexdigest().encode()).decode()
 RIYADH = ZoneInfo("Asia/Riyadh")
-PAYMENT_CODES = {"cash": "10", "card": "48", "transfer": "42"}
+# ZATCA payment means: 10 cash, 30 credit (sale «آجل»), 42 bank account, 48 bank card.
+PAYMENT_CODES = {"cash": "10", "card": "48", "transfer": "42", "credit": "30"}
 
 
 def _q(prefix: str, name: str) -> str:

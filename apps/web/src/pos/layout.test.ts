@@ -21,6 +21,11 @@ describe('cashier layout from the published config (M7.7a)', () => {
     expect(l.paymentMethods).toEqual(['cash', 'transfer']);
   });
 
+  it('«آجل» only when chosen (M9.5c): the default never offers credit', () => {
+    expect(posLayout(cfg()).paymentMethods).not.toContain('credit');
+    expect(posLayout(cfg({ payment_methods: ['credit', 'cash'] })).paymentMethods).toEqual(['cash', 'credit']);
+  });
+
   it('orders categories by the saved order; unknown ids are ignored and new categories go last', () => {
     expect(orderCategories(cats, ['c', 'x', 'a']).map((c) => c.id)).toEqual(['c', 'a', 'b']);
     expect(orderCategories(cats, []).map((c) => c.id)).toEqual(['a', 'b', 'c']);

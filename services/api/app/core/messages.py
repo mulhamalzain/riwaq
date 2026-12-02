@@ -6,6 +6,9 @@ MESSAGES: Final[dict[str, str]] = {
     "OK": "النظام يعمل.",
     "NOT_FOUND": "غير موجود.",
     "ALREADY_PAID": "دُفعت هذه العملية من قبل.",
+    "CUSTOMER_REQUIRED": "اختر العميل للبيع بالآجل.",
+    "CREDIT_OFF": "البيع بالآجل غير مفعّل. فعّله من المصمّم.",
+    "OVER_BALANCE": "المبلغ أكبر من الرصيد المستحق.",
     "WHOLE_PIECES": "هذا المنتج يُباع بالقطعة. أدخل عددًا صحيحًا.",
     "SLOT_TAKEN": "هذا الموعد محجوز عند {provider}. اختر وقتًا آخر.",
     "LINE_DEPOSIT": "عربون: {title}",
@@ -236,4 +239,5 @@ PAYMENT_LABELS: Final[dict[str, str]] = {
     "cash": "نقدًا",
     "card": "مدى أو بطاقة",
     "transfer": "تحويل",
+    "credit": "آجل",
 }

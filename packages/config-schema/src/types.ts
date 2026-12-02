@@ -85,7 +85,10 @@ export interface TenantConfig {
     /**
      * @minItems 1
      */
-    payment_methods?: ['cash' | 'card' | 'transfer', ...('cash' | 'card' | 'transfer')[]];
+    payment_methods?: [
+      'cash' | 'card' | 'transfer' | 'credit',
+      ...('cash' | 'card' | 'transfer' | 'credit')[]
+    ];
   };
   /**
    * Receipt layout chosen in the designer (PRD 9.4). Legal fields (VAT number, invoice number, totals, e-invoice QR) are always printed and are not options here.

@@ -20,7 +20,7 @@ class Pos(BaseModel):
         Field(max_length=200),
     ] = None
     payment_methods: Annotated[
-        list[Literal['cash', 'card', 'transfer']] | None, Field(min_length=1)
+        list[Literal['cash', 'card', 'transfer', 'credit']] | None, Field(min_length=1)
     ] = None
 
 
