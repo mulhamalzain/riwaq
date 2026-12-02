@@ -5,6 +5,9 @@ from typing import Final
 MESSAGES: Final[dict[str, str]] = {
     "OK": "النظام يعمل.",
     "NOT_FOUND": "غير موجود.",
+    "ALREADY_PAID": "دُفعت هذه العملية من قبل.",
+    "SMS_READY_CAR": "سيارتك جاهزة — {shop}. رقم اللوحة: {title}.",
+    "SMS_READY_ORDER": "طلبك جاهز — {shop}. رقم الطلب: {title}.",
     "LIST_NOT_EMPTY": "القائمة فيها عناصر بالفعل. عدّلها أو أضف إليها.",
     "MODULE_OFF": "وحدة الكاشير متوقفة. فعّلها من المصمّم.",
     "LOGO_INVALID": "الملف ليس صورة صالحة. اختر صورة للشعار من جهازك.",

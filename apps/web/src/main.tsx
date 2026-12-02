@@ -23,6 +23,8 @@ const ViewPage = lazy(() =>
   }),
 );
 
+const CallPage = lazy(() => import('./renderer/CallPage').then((m) => ({ default: m.CallPage })));
+
 const withShell = (load: () => Promise<{ default: () => React.ReactElement }>) => lazy(load);
 const PosPage = withShell(() =>
   Promise.all([import('./pos/PosPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
@@ -87,6 +89,7 @@ if (root) {
                 </RequireSession>
               }
             />
+            <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />
             <Route path="/app/:viewKey/:recordId" element={<RequireSession need="tenant"><ViewPage /></RequireSession>} />
             <Route path="*" element={<NotFoundPage />} />
             {DesignPage ? <Route path="/_design" element={<DesignPage />} /> : null}

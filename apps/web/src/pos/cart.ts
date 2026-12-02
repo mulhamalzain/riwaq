@@ -14,6 +14,14 @@ interface CartState {
   change: (productId: string, deltaMilli: number) => void;
   remove: (productId: string) => void;
   reset: () => void;
+  /** M9.2: the board item (e.g. a car) this sale pays for. */
+  payFor: PayFor | null;
+  setPayFor: (payFor: PayFor | null) => void;
+}
+
+export interface PayFor {
+  id: string;
+  title: string;
 }
 
 const newKey = () => crypto.randomUUID().replace(/-/g, '');
@@ -36,5 +44,7 @@ export const useCart = create<CartState>((set) => ({
         .filter((l) => l.qtyMilli > 0),
     })),
   remove: (productId) => set((s) => ({ lines: s.lines.filter((l) => l.product.id !== productId) })),
-  reset: () => set({ lines: [], idempotencyKey: newKey() }),
+  reset: () => set({ lines: [], idempotencyKey: newKey(), payFor: null }),
+  payFor: null,
+  setPayFor: (payFor) => set({ payFor }),
 }));

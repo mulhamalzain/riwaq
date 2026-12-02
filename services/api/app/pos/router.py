@@ -101,6 +101,8 @@ class SaleIn(BaseModel):
     payments: list[PaymentIn] = Field(min_length=1, max_length=5)
     # Offline sales (PRD 15.1) carry the time they happened on the device.
     occurred_at: datetime | None = None
+    # M9.2: the board item (e.g. a car) this sale pays for.
+    record_id: uuid.UUID | None = None
 
 
 class RefundItemIn(BaseModel):
@@ -844,6 +846,24 @@ async def create_sale(
         raise AppError("SHIFT_REQUIRED", status_code=409)
     if any(i.discount for i in body.items) and not can(ctx.principal, "pos.discount"):
         raise AppError("PERMISSION_DENIED", status_code=403)
+    if body.record_id is not None:
+        # Lock the item so two cashiers cannot pay for it at the same moment.
+        item = (
+            await ctx.db.execute(
+                text("select id from records where id=:r and deleted_at is null for update"),
+                {"r": body.record_id},
+            )
+        ).first()
+        if item is None:  # missing, deleted, or another shop's (RLS)
+            raise AppError("NOT_FOUND", status_code=404)
+        paid = (
+            await ctx.db.execute(
+                text("select 1 from orders where record_id=:r and status <> 'refunded'"),
+                {"r": body.record_id},
+            )
+        ).first()
+        if paid:
+            raise AppError("ALREADY_PAID", status_code=409)
 
     inclusive = await prices_inclusive(ctx.db)
     ids = list({i.product_id for i in body.items})
@@ -890,8 +910,8 @@ async def create_sale(
     await ctx.db.execute(
         text(
             "insert into orders (id, tenant_id, branch_id, session_id, order_type, net, vat, "
-            "gross, idempotency_key, created_by, created_at) values (:id, :t, :b, :s, :ot, :net, "
-            ":vat, :gross, :k, :u, coalesce(cast(:at as timestamptz), now()))"
+            "gross, idempotency_key, created_by, created_at, record_id) values (:id, :t, :b, :s, "
+            ":ot, :net, :vat, :gross, :k, :u, coalesce(cast(:at as timestamptz), now()), :rec)"
         ),
         {
             "id": order_id,
@@ -905,6 +925,7 @@ async def create_sale(
             "k": body.idempotency_key,
             "u": ctx.principal.user_id,
             "at": occurred,
+            "rec": body.record_id,
         },
     )
     for line in lines:

@@ -18,7 +18,7 @@
 | M5 الفوترة الإلكترونية | جزئي / محظور جزئيًا | XML وفق UBL 2.1، البصمة، ICV وPIH، توقيع ECDSA + XAdES، QR بالوسوم 1-9، محاكي محلي، التوقيع داخل معاملة البيع، بطاقة الحالة في الرئيسية. محظور: التحقق بحزمة SDK الرسمية، والربط الفعلي (OTP → CSID) — يحتاجان حساب المالك في بوابة فاتورة. ناقص: الفواتير القياسية B2B، عامل إعادة المحاولة، أسباب الإعفاء للأصناف الصفرية. |
 | M6 بدون إنترنت | منجز بدليل (مع بنود مفتوحة) | PWA، IndexedDB (Dexie)، صندوق صادر بمفاتيح تكرار آمنة، مزامنة مرتبة، شريط حالة الاتصال، المسار 13 (20 بيعة بدون إنترنت). ناقص: التوقيع على الجهاز بدون اتصال (المبيعات تُوقّع عند المزامنة)، عرض المخزون أثناء الانقطاع. |
 | M7 المصمّم | منجز بدليل (مع بنود مفتوحة) | دُفع في `4740c85`. الحقول والشاشات، السحب والإفلات + أزرار لوحة المفاتيح، تراجع/إعادة بلا حد، النشر مع قائمة التغييرات، النسخ السابقة، سلة المحذوفات 30 يومًا، المساران 8 و9. المراجعة الأمنية M7.8 نُفّذت (مراجعة مركّزة يدوية) في `3e880b0`: ثغرة تغيير `storage` لكيان أساسي أو إنشاء/حذف كيان أساسي من المسودة أُغلقت باختبارين. الفحص الآلي الشامل يبقى ضمن M18. ناقص (M7.7): تخصيص شكل الكاشير، شكل الإيصال، ألوان المنيو العام، مؤشرات الرئيسية، تفعيل/تعطيل الوحدات، معرض الشاشات الجاهزة. |
-| M8 المساعد الذكي | جزئي (M8.1–M8.10 منجزة، وM8.8 أُغلق 2026-12-02؛ M8.11 مفتوح) | انظر جدول M8 أدناه. |
+| M8 المساعد الذكي | منجز (M8.1–M8.11؛ M8.8 وM8.11 أُغلقا 2026-12-02) | انظر جدول M8 أدناه. |
 | M9 – M18 | لم يبدأ | انظر «خارطة الطريق المتبقية». |
 
 ### بنود M8 (المساعد الذكي) بالتفصيل
@@ -34,7 +34,7 @@
 | **M8.8 التقييم `evals/ai`** (204 أوامر + 18 حقن) | **منجز بدليل (2026-12-02)** | الحقيقي الكامل a7 على `ai-2026-11-29.6`: 199/204 (97.5%) وحقن 18/18، متوسط 16.5 ث وأبطأ 41.44 ث. التفاصيل والإخفاقات الخمسة في قسم «M8.8 منجز ونهائي» أدناه. الوهمي 204/204 و18/18 في CI. |
 | M8.9 مسارات e2e 10 و11 و12 | منجز بدليل | `7acb9c5`؛ 18/18 على 6 أجهزة (Chromium وWebKit). المسار 10 كشف خللًا حقيقيًا: بعد «تطبيق» لا يظهر الحقل في الشاشة 60 ثانية (ذاكرة الإعدادات لا تُحدَّث)؛ أُصلح في `assistant/store.ts` باختبار كُتب أولًا. `assistant.spec.ts` 36/36 بعده. المراجعة الأمنية نُقلت إلى M8.12 حسب PRD v3. |
 | M8.10 الميكروفون العربي | منجز بدليل | `a2a59f5`؛ `assistant/voice.ts`؛ Vitest 7/7 (كُتب أولًا، وفحص الطفرة: 4 تفشل بدون المنطق)؛ e2e `assistant-voice.spec.ts` 12/12 على 6 أجهزة؛ verify: API 233، web 60، ui 14. |
-| M8.11 e2e كامل بعد إصلاح اختبار الإلغاء | مفتوح | آخر تشغيل كامل 200/201؛ الفاشل أُصلح ونجح 3/3 وحده و36/36 لملفه؛ **لم يُعد e2e الكامل بعد الإصلاح** — يُعاد في نهاية M8. |
+| M8.11 e2e كامل بعد إصلاح اختبار الإلغاء | منجز بدليل (2026-12-02) | على `dc064c7`: 470/471؛ الفاشل (مهلة axe في WebKit تحت الحمل) أُعيد ×3: 24/24. انظر «M8.11 منجز بدليل». |
 | M8.12 اختبارات store في الواجهة | مسجّل | `apps/web/src/assistant/store.test.ts` **كُتبت بعد الكود** (مخالفة لقاعدة الاختبار أولًا). |
 
 ### آخر أرقام اختبارات حقيقية
@@ -221,7 +221,14 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 
 **انطفاء الجهاز (2026-12-02 ليلًا):** انطفأ أثناء أمر نقل ملفات M9.2؛ تبيّن أن الأمر لم يُنفّذ، فالملفات كانت سليمة في مكانها. نُسخت ثم قورنت (`cmp`) ثم نُقلت إلى `.agent/m92/` (`car-wash.spec.ts`، `test_board_actions.py`، `auth.patch` لدالة `readSms`) حتى لا تُفشل e2e الكامل قبل تنفيذ M9.2.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M8.11 e2e الكامل: `python scripts/tasks.py test-e2e > .agent/e2e_full.txt 2>&1` (في الخلفية، بعد `ollama stop qwen3.5:4b`). ثم M9.2: أعد ملفات `.agent/m92/` إلى أماكنها (`git apply .agent/m92/auth.patch`)، شغّلها لتفشل، ثم نفّذ. أول ملف `services/api/app/config_engine/router.py` (`update_record`).
+**M8.11 منجز بدليل (2026-12-02) على `dc064c7`:** `python scripts/tasks.py test-e2e` (بناء الإنتاج `vite preview`، عاملان، المحوّل الوهمي، Ollama موقوف): **470/471 في 32.9 دقيقة**. لكل جهاز: chromium-desktop 81/81، webkit-desktop 78/79، iphone-13 80/80، iphone-se 77/77، ipad-landscape 77/77، pixel-7 77/77. الفاشل الوحيد: `cafe.spec.ts` axe على `/app/products` في webkit-desktop — تجاوز مهلة 30 ث داخل `AxeBuilder.analyze` (لا مخالفة). أُعيد وحده بالملف كاملًا ×3 على webkit-desktop: **24/24** (كل اختبار 11–16 ث). الحكم: بطء تحت حمل التشغيل الكامل، لا عيب في الصفحة. **لم تُرفع المهلة.** الأمر يعيد حاوية api إلى Ollama في نهايته.
+
+**M9.2 منجز (2026-12-02) — المسار 2 من PRD 18.2 (مغسلة سيارات):** لوحة المراحل تقبل في الإعدادات حقولًا اختيارية جديدة للعرض `kanban`: `ready_stage` و`ready_message` (`car`/`order`، نص الخادم من `MESSAGES`: `SMS_READY_CAR` «سيارتك جاهزة — {المحل}. رقم اللوحة: {…}.») و`payable` و`call_screen`؛ مفعّلة لـ`car_board` في `templates/gallery.json` (المحلات الجديدة فقط؛ القائمة لا تتغير). الخادم (`app/config_engine/board.py`): عند نقل عنصر إلى مرحلة الجاهز تُرسل رسالة واحدة لأول حقل جوال، ولا تُعاد بعدها؛ فشل المزوّد لا يمنع النقل ويُعاد عند النقل التالي. استجابة PATCH فيها `message` (`sent`/`failed`/null) وكل سجل فيه `paid`. الهجرة الإضافية `0007_board_actions`: جدول `message_log` (للإضافة فقط، RLS مفروضة، آخر 4 أرقام من الجوال فقط) و`orders.record_id`. البيع يقبل `record_id`: عنصر محذوف أو لمحل آخر 404، مدفوع ولم يُسترجع كاملًا 409 «دُفعت هذه العملية من قبل.»، يُقفل الصف أثناء الدفع. الواجهة: «دفع» و«مدفوعة» على البطاقة، «الدفع عن: …» في الكاشير مع «إلغاء الربط»، «أُرسلت الرسالة إلى العميل.»، رابط «شاشة الانتظار» إلى `/call/:viewKey` (لوحة للعرض فقط تتحدّث كل 10 ث). البيع بلا إنترنت يحمل `record_id` معه.
+- **ترتيب الاختبار بصراحة:** الاختبارات (`tests/test_board_actions.py`، `e2e/tests/car-wash.spec.ts`) كُتبت قبل الكود لكنها **لم تُشغّل قبل كتابة التنفيذ** (كان e2e الكامل يعمل). لإثبات الأحمر: e2e شُغّل على صورة Docker القديمة ففشل؛ ثم خُبّئ التنفيذ بـ`git stash` فشلت API 6/6 وواجهة `board.test.tsx` 2/3 (الثالث يتحقق من غياب الدفع، ينجح بطبيعته)، ثم أُعيد التنفيذ.
+- **الأرقام:** API `test_board_actions` 6/6؛ web `src/renderer` 23/23؛ `tsc -b` نظيف. e2e على 8080 بعد `--build` (وهمي) لملفات car-wash, cafe, templates, gallery, relevance, no-clipped, pos, offline على الأجهزة الستة: **233/234**؛ الفاشل `pos.spec` المسار 1 على webkit-desktop بمهلة 30 ث تحت الحمل، أُعيد وحده ×4: 12/12. لقطات 390/1440 فاتح/داكن للوحة والكاشير وشاشة الانتظار فُحصت بالعين.
+- **لم يُختبر:** إرسال SMS حقيقي (لا مزوّد سعودي حتى M12؛ في التطوير صندوق Redis). **ملاحظات لم تُلمس:** اللوحة تتمرّر أفقيًا على الجوال (قائم من قبل)؛ «دفع» يظهر في كل المراحل لا في «جاهزة» فقط؛ لم تُفعّل الرسالة/الدفع للمغسلة الملابس والصيانة بعد.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.3 (الخياط: العربون والمتبقي يُحسب تلقائيًا). اقرأ أولًا بند M9.3 في القسم 18 من `docs/research/PRD_v1.md` (grep «M9.3» أو «العربون»). أول ملف `templates/gallery.json` (`tailor_order`). أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -333,7 +340,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M8.11 full e2e, then M9.2 (tests parked in .agent/m92)","cycle":22,"last_full_suite":"see HANDOFF M9.1","open_items":"M8.11, M9.2-M18"}
+{"current_item":"M9.3 tailor deposit/remaining","cycle":23,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.3-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -473,7 +480,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M8.8 | evals/ai real full run | منجز بدليل 2026-12-02 — a7 ai-2026-11-29.6: 199/204 (97.5%) + 18/18, avg 16.5s max 41.44s |
 | M8.9 | e2e paths 10, 11, 12 (security review moved to M8.12 per PRD v3) | منجز بدليل (7acb9c5; 18/18 on 6 devices; found+fixed config refresh bug) |
 | M8.10 | microphone ar-SA + hide on missing/refused Arabic recognition | منجز بدليل (see HANDOFF; unit 7/7, e2e 12/12) |
-| M8.11 | full e2e re-run after the cancel-test fix (last full run 200/201 on 84f05fd minus fix) — at end of M8 | مفتوح |
+| M8.11 | full e2e after last change | منجز بدليل 2026-12-02 on dc064c7: 470/471; the 1 (webkit axe timeout under load) re-run 24/24 |
 | M8.12 | web store tests were written AFTER the code (TDD rule broken, recorded) | مسجّل — لا إجراء |
 
 ## M9–M18
@@ -488,7 +495,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | id | item | status |
 |---|---|---|
 | M9.1 | every business starts with its own screens (gallery items composed into the template), 8 new ready-made screens | منجز بدليل |
-| M9.2 | path 2 car wash: pay from the board, «سيارتك جاهزة» message (fake adapter), call screen | مفتوح |
+| M9.2 | path 2 car wash: ready SMS once, pay from board, call screen | منجز بدليل 2026-12-02 (API 6/6, e2e 233/234 + flaky 12/12) |
 | M9.3 | path 4 tailor: deposit and remaining computed and collected at the cashier (today typed by hand) | مفتوح |
 | M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | مفتوح |
 | M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | مفتوح |

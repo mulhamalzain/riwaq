@@ -182,6 +182,10 @@
         "sections": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Section" } },
         "stage_field": { "$ref": "#/$defs/Key", "description": "kanban: a select field whose options are the stages." },
         "date_field": { "$ref": "#/$defs/Key", "description": "calendar: a date or datetime field." },
+        "ready_stage": { "$ref": "#/$defs/Key", "description": "kanban: moving an item into this stage tells the customer once (ready_message)." },
+        "ready_message": { "enum": ["car", "order"], "description": "kanban: which Arabic server template tells the customer the item is ready." },
+        "payable": { "type": "boolean", "default": false, "description": "kanban: each item can be paid for at the cashier." },
+        "call_screen": { "type": "boolean", "default": false, "description": "kanban: a read-only screen for a TV in the waiting area." },
         "metrics": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/Metric" } },
         "hidden": { "type": "boolean", "default": false },
         "deleted_at": { "type": "string", "format": "date-time" }

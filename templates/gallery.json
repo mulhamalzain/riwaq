@@ -38,7 +38,8 @@
         ]
       },
       "views": [
-        { "key": "car_board", "label": "طابور السيارات", "type": "kanban", "stage_field": "stage" },
+        { "key": "car_board", "label": "طابور السيارات", "type": "kanban", "stage_field": "stage",
+          "ready_stage": "ready", "ready_message": "car", "payable": true, "call_screen": true },
         { "key": "car_form", "label": "سيارة جديدة", "type": "form", "sections": [{ "key": "main", "label": "بيانات السيارة", "fields": ["plate", "phone", "car_type", "color", "stage"] }] }
       ]
     },

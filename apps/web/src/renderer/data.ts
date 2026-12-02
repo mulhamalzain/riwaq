@@ -51,10 +51,11 @@ export function editPermission(entity: Entity): string | null {
   return null;
 }
 
-export function useRecords(entity: Entity, enabled: boolean) {
+export function useRecords(entity: Entity, enabled: boolean, refetchInterval?: number) {
   return useQuery({
     queryKey: ['records', entity.key],
     enabled,
+    refetchInterval,
     queryFn: async (): Promise<Row[]> => {
       const rows: Row[] = [];
       let cursor: string | null = null;

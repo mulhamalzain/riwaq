@@ -17,6 +17,12 @@ export async function readOtp(phone: string): Promise<string> {
   return body.message.match(/\d{6}/)?.[0] ?? '';
 }
 
+/** The latest message sent to a phone (development inbox). */
+export async function readSms(phone: string): Promise<string> {
+  const res = await fetch(`${API}/api/v1/dev/sms/${phone}`);
+  return res.ok ? ((await res.json()) as { message: string }).message : '';
+}
+
 export async function loginWithOtp(page: Page, phone: string): Promise<void> {
   await page.goto('/login');
   await settle(page);

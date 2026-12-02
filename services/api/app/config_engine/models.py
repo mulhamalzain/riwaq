@@ -213,6 +213,27 @@ class View(BaseModel):
             pattern='^[a-z][a-z0-9_]{0,39}$',
         ),
     ] = None
+    ready_stage: Annotated[
+        str | None,
+        Field(
+            description='kanban: moving an item into this stage tells the customer once (ready_message).',
+            pattern='^[a-z][a-z0-9_]{0,39}$',
+        ),
+    ] = None
+    ready_message: Annotated[
+        Literal['car', 'order'] | None,
+        Field(
+            description='kanban: which Arabic server template tells the customer the item is ready.'
+        ),
+    ] = None
+    payable: Annotated[
+        bool | None,
+        Field(description='kanban: each item can be paid for at the cashier.'),
+    ] = False
+    call_screen: Annotated[
+        bool | None,
+        Field(description='kanban: a read-only screen for a TV in the waiting area.'),
+    ] = False
     metrics: Annotated[list[Metric] | None, Field(max_length=12)] = None
     hidden: bool | None = False
     deleted_at: AwareDatetime | None = None

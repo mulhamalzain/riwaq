@@ -1,8 +1,8 @@
 import { MagnifyingGlass, Minus, Plus, Trash } from '@phosphor-icons/react';
 import { Button, Card, IconButton, Money, Skeleton, TextField } from '@riwaq/ui';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, api } from '../lib/api';
 import { moduleOn } from '../lib/modules';
 import { useConfig, useItemWords } from '../renderer/data';
@@ -10,7 +10,7 @@ import { MediaImage } from '../renderer/media';
 import { StarterItems } from '../renderer/StarterItems';
 import { parseRiyals } from '../renderer/format';
 import { useCatalog, useCurrentShift, useRefreshPos, type Catalog, type Sale } from './api';
-import { useCart } from './cart';
+import { useCart, type PayFor } from './cart';
 import { orderCategories, posLayout, type CardSize } from './layout';
 import { computeTotals } from './money';
 import { PaymentPanel } from './PaymentPanel';
@@ -188,6 +188,17 @@ export function PosPage() {
   const shift = useCurrentShift();
   const refresh = useRefreshPos();
   const lines = useCart((s) => s.lines);
+  const payFor = useCart((s) => s.payFor);
+  const setPayFor = useCart((s) => s.setPayFor);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // M9.2: «دفع» on a board item opens the cashier for it; the link's state is read once.
+  const incoming = (location.state as { payFor?: PayFor } | null)?.payFor;
+  useEffect(() => {
+    if (!incoming) return;
+    setPayFor(incoming);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [incoming, setPayFor, navigate, location.pathname]);
   const [mode, setMode] = useState<'sell' | 'pay' | 'receipt' | 'queued'>('sell');
   const [queued, setQueued] = useState<{ name: string; qtyMilli: number; price: number }[]>([]);
   const tenantId = useSession((st) => st.me?.tenant.id ?? '');
@@ -239,6 +250,12 @@ export function PosPage() {
           <Link to="/pos/close" className="text-sm text-primary underline">{t('pos.closeShift')}</Link>
         </div>
       </div>
+      {payFor ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-primary-tint p-3">
+          <p className="font-medium text-text wrap-break-word">{t('pos.payFor', { title: payFor.title })}</p>
+          <Button variant="secondary" onClick={() => setPayFor(null)}>{t('pos.payForClear')}</Button>
+        </div>
+      ) : null}
       <div className="grid gap-4 lg:grid-cols-[62fr_38fr]">
         <ProductGrid catalog={catalog.data} />
         <div className={`${cartOpen ? 'fixed inset-0 z-40 overflow-y-auto bg-bg p-4' : 'hidden'} lg:static lg:block lg:p-0`}>

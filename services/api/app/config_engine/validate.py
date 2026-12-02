@@ -136,6 +136,8 @@ def _semantic(cfg: TenantConfig) -> list[Problem]:
             stage = fields.get(view.stage_field or "")
             if stage is None or stage.type != "select" or not stage.options:
                 out.append(_problem("BAD_STAGE_FIELD", f"views.{view.key}", view=view.label))
+            elif view.ready_stage and view.ready_stage not in {o.value for o in stage.options}:
+                out.append(_problem("BAD_STAGE_FIELD", f"views.{view.key}", view=view.label))
         if view.type == "calendar":
             date = fields.get(view.date_field or "")
             if date is None or date.type not in DATES:

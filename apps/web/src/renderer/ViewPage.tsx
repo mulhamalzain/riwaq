@@ -123,6 +123,8 @@ function Body({ entity, view, canEdit, addPath, addLabel }: { entity: Entity; vi
   const navigate = useNavigate();
   const records = useRecords(entity, true);
   const save = useSaveRecord(entity);
+  // M9.2: «أُرسلت الرسالة إلى العميل.» after a move into the ready stage.
+  const [notice, setNotice] = useState<string>();
 
   if (records.isPending) {
     return (
@@ -169,13 +171,24 @@ function Body({ entity, view, canEdit, addPath, addLabel }: { entity: Entity; vi
       return <CardGrid entity={entity} view={view} rows={rows} hrefFor={hrefFor} />;
     case 'kanban':
       return (
+        <>
+        <p role="status" className={notice ? 'text-text' : 'sr-only'}>
+          {notice === 'sent' ? t('renderer.messageSent') : notice === 'failed' ? t('renderer.messageFailed') : ''}
+        </p>
         <KanbanBoard
           entity={entity}
           view={view}
           rows={rows}
           hrefFor={hrefFor}
-          onMove={(row, stage) => save.mutate({ id: row.id, data: { [view.stage_field ?? '']: stage } })}
+          onMove={(row, stage) => {
+            setNotice(undefined);
+            save.mutate(
+              { id: row.id, data: { [view.stage_field ?? '']: stage } },
+              { onSuccess: (res) => setNotice((res as { message?: string | null }).message ?? undefined) },
+            );
+          }}
         />
+        </>
       );
     case 'calendar':
       return <CalendarView entity={entity} view={view} rows={rows} hrefFor={hrefFor} />;
@@ -252,10 +265,17 @@ export function ViewPage() {
             {t('renderer.backTo', { name: view.label })}
           </Link>
         ) : canEdit && !isForm ? (
-          <Link to={addPath} className={PRIMARY_LINK}>
-            <Plus aria-hidden className="size-5" />
-            {addLabel}
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            {view.call_screen ? (
+              <Link to={`/call/${view.key}`} target="_blank" className="inline-flex min-h-11 items-center text-primary underline">
+                {t('renderer.callScreen')}
+              </Link>
+            ) : null}
+            <Link to={addPath} className={PRIMARY_LINK}>
+              <Plus aria-hidden className="size-5" />
+              {addLabel}
+            </Link>
+          </div>
         ) : null}
       </div>
       {recordId ? (

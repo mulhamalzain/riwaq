@@ -22,7 +22,7 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
 }) {
   const tenantId = useSession((s) => s.me?.tenant.id ?? '');
   const { t } = useTranslation();
-  const { lines, idempotencyKey, reset } = useCart();
+  const { lines, idempotencyKey, reset, payFor } = useCart();
   const methods = posLayout(useConfig().data?.config).paymentMethods; // M7.7a: chosen in the designer
   const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
   const [tenderedText, setTenderedText] = useState(halalasToInput(total));
@@ -43,6 +43,7 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
       order_type: 'takeaway',
       items: lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
       payments: [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
+      ...(payFor ? { record_id: payFor.id } : {}),
     };
     const queue = async () => {
       // Offline: keep the sale on this device with its key; it is sent when back online.

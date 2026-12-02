@@ -8,11 +8,12 @@ import json
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config_engine.board import tell_customer_if_ready
 from app.config_engine.diff import describe_changes
 from app.config_engine.models import Entity, TenantConfig
 from app.config_engine.records_validate import validate_record
@@ -355,6 +356,7 @@ def _record(row: Any) -> dict[str, Any]:
     return {
         "id": str(row.id),
         "data": row.data,
+        "paid": row.paid,
         "created_at": row.created_at.isoformat(),
         "updated_at": row.updated_at.isoformat(),
     }
@@ -364,7 +366,10 @@ async def _get_record(db: AsyncSession, entity: str, record_id: uuid.UUID) -> An
     row = (
         await db.execute(
             text(
-                "select id, data, created_at, updated_at from records "
+                "select id, data, created_at, updated_at, "
+                # M9.2: paid at the cashier, and not fully refunded since.
+                "exists(select 1 from orders o where o.record_id=records.id "
+                "and o.status <> 'refunded') as paid from records "
                 "where id=:id and entity=:e and deleted_at is null"
             ),
             {"id": record_id, "e": entity},
@@ -398,7 +403,10 @@ async def list_records(
     rows = (
         await ctx.db.execute(
             text(
-                "select id, data, created_at, updated_at from records where entity=:e "
+                "select id, data, created_at, updated_at, "
+                # M9.2: paid at the cashier, and not fully refunded since.
+                "exists(select 1 from orders o where o.record_id=records.id "
+                "and o.status <> 'refunded') as paid from records where entity=:e "
                 "and deleted_at is null and (cast(:after as uuid) is null or id < :after) "
                 "order by id desc limit :n"
             ),
@@ -449,7 +457,7 @@ async def get_record(entity: str, record_id: uuid.UUID, ctx: RecordsView) -> dic
 
 @router.patch("/records/{entity}/{record_id}")
 async def update_record(
-    entity: str, record_id: uuid.UUID, body: RecordIn, ctx: RecordsEdit
+    entity: str, record_id: uuid.UUID, body: RecordIn, ctx: RecordsEdit, request: Request
 ) -> dict[str, Any]:
     definition = await _records_entity(ctx.db, entity)
     before = await _get_record(ctx.db, entity, record_id)
@@ -471,7 +479,17 @@ async def update_record(
         before=before.data,
         after=changes,
     )
-    return _record(await _get_record(ctx.db, entity, record_id))
+    message = await tell_customer_if_ready(
+        ctx.db,
+        request.app.state.sms,
+        tenant_id=ctx.principal.tenant_id,
+        config=await published_config(ctx.db),
+        entity=definition,
+        record_id=record_id,
+        before=before.data,
+        after=merged,
+    )
+    return {**_record(await _get_record(ctx.db, entity, record_id)), "message": message}
 
 
 @router.delete("/records/{entity}/{record_id}", status_code=204)

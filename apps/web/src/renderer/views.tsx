@@ -5,7 +5,7 @@
  */
 import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import type { Entity, Field, View } from '@riwaq/config-schema';
-import { Button, Card, EmptyState, Money } from '@riwaq/ui';
+import { Button, Card, Chip, EmptyState, Money } from '@riwaq/ui';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -17,6 +17,8 @@ export interface Row {
   /** Products only. */
   category?: string | null;
   available?: boolean;
+  /** Board items paid at the cashier (M9.2). */
+  paid?: boolean;
 }
 
 /** Opens an item for editing; missing when the person may only look. */
@@ -166,7 +168,7 @@ export function EntityForm({
 
 export function KanbanBoard({
   entity, view, rows, onMove, hrefFor,
-}: { entity: Entity; view: View; rows: Row[]; onMove: (row: Row, stage: string) => void; hrefFor?: HrefFor }) {
+}: { entity: Entity; view: View; rows: Row[]; onMove?: (row: Row, stage: string) => void; hrefFor?: HrefFor }) {
   const { t } = useTranslation();
   const stageField = liveFields(entity).find((f) => f.key === view.stage_field);
   const stages = stageField?.options ?? [];
@@ -197,21 +199,29 @@ export function KanbanBoard({
                     {preview.map((f) => (
                       <p key={f.key} className="text-sm text-text-muted"><FieldDisplay field={f} value={row.data[f.key]} /></p>
                     ))}
-                    {/* Buttons, not drag-only: every move works with keyboard and screen readers. */}
-                    <div className="flex flex-wrap gap-2">
-                      {prev ? (
+                    {view.payable && row.paid ? <Chip tone="success">{t('renderer.paid')}</Chip> : null}
+                    {/* Buttons, not drag-only: every move works with keyboard and screen readers.
+                        Without onMove (the waiting-area screen) the board only shows. */}
+                    {onMove || (view.payable && !row.paid) ? <div className="flex flex-wrap gap-2">
+                      {view.payable && !row.paid && onMove ? (
+                        <Link to="/pos" state={{ payFor: { id: row.id, title: titleOf(entity, row) } }}
+                          className="inline-flex min-h-11 items-center rounded-button border border-border-input px-4 font-medium text-primary">
+                          {t('renderer.pay')}
+                        </Link>
+                      ) : null}
+                      {prev && onMove ? (
                         <Button variant="secondary" onClick={() => onMove(row, prev.value)}
                           icon={<CaretRight aria-hidden className="size-4 rtl:-scale-x-100" />}>
                           {t('renderer.moveTo', { stage: prev.label })}
                         </Button>
                       ) : null}
-                      {next ? (
+                      {next && onMove ? (
                         <Button onClick={() => onMove(row, next.value)}
                           icon={<CaretLeft aria-hidden className="size-4 rtl:-scale-x-100" />}>
                           {t('renderer.moveTo', { stage: next.label })}
                         </Button>
                       ) : null}
-                    </div>
+                    </div> : null}
                   </Card>
                 </li>
               ))}

@@ -402,6 +402,22 @@ export interface View {
    */
   date_field?: string;
   /**
+   * kanban: moving an item into this stage tells the customer once (ready_message).
+   */
+  ready_stage?: string;
+  /**
+   * kanban: which Arabic server template tells the customer the item is ready.
+   */
+  ready_message?: 'car' | 'order';
+  /**
+   * kanban: each item can be paid for at the cashier.
+   */
+  payable?: boolean;
+  /**
+   * kanban: a read-only screen for a TV in the waiting area.
+   */
+  call_screen?: boolean;
+  /**
    * @maxItems 12
    */
   metrics?:
