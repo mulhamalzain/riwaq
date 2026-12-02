@@ -21,6 +21,7 @@ from app.config_engine.board import (
 from app.config_engine.diff import describe_changes
 from app.config_engine.models import Entity, TenantConfig
 from app.config_engine.records_validate import validate_record
+from app.config_engine.schedule import free_slot, hold_slot
 from app.config_engine.templates import template_config
 from app.config_engine.validate import ConfigInvalidError, check_change, live, validate_config
 from app.core import audit
@@ -444,6 +445,7 @@ async def create_record(entity: str, body: RecordIn, ctx: RecordsEdit) -> dict[s
             "u": ctx.principal.user_id,
         },
     )
+    await hold_slot(ctx.db, ctx.principal.tenant_id, definition, record_id, data)
     await audit.record(
         ctx.db,
         tenant_id=ctx.principal.tenant_id,
@@ -477,6 +479,7 @@ async def update_record(
         text("update records set data=cast(:d as jsonb), updated_at=now() where id=:id"),
         {"d": json.dumps(merged, ensure_ascii=False), "id": record_id},
     )
+    await hold_slot(ctx.db, ctx.principal.tenant_id, definition, record_id, merged)
     await audit.record(
         ctx.db,
         tenant_id=ctx.principal.tenant_id,
@@ -508,6 +511,7 @@ async def delete_record(entity: str, record_id: uuid.UUID, ctx: RecordsEdit) -> 
     await ctx.db.execute(
         text("update records set deleted_at=now() where id=:id"), {"id": record_id}
     )
+    await free_slot(ctx.db, record_id)
     await audit.record(
         ctx.db,
         tenant_id=ctx.principal.tenant_id,
@@ -534,6 +538,8 @@ async def restore_record(entity: str, record_id: uuid.UUID, ctx: RecordsEdit) ->
     ).first()
     if found is None:
         raise AppError("NOT_FOUND", status_code=404)
+    row = await _get_record(ctx.db, entity, record_id)
+    await hold_slot(ctx.db, ctx.principal.tenant_id, definition, record_id, row.data)
     await audit.record(
         ctx.db,
         tenant_id=ctx.principal.tenant_id,
@@ -542,4 +548,4 @@ async def restore_record(entity: str, record_id: uuid.UUID, ctx: RecordsEdit) ->
         entity=entity,
         entity_id=record_id,
     )
-    return _record(await _get_record(ctx.db, entity, record_id), definition)
+    return _record(row, definition)

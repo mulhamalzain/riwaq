@@ -155,6 +155,18 @@
             "remaining_field": { "$ref": "#/$defs/Key" }
           }
         },
+        "schedule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider_field", "start_field", "duration_field"],
+          "description": "Appointments (M9.4, PRD 13.8): each item takes its provider's time from start for duration minutes plus the gap; the database refuses overlaps.",
+          "properties": {
+            "provider_field": { "$ref": "#/$defs/Key" },
+            "start_field": { "$ref": "#/$defs/Key" },
+            "duration_field": { "$ref": "#/$defs/Key" },
+            "gap_minutes": { "type": "integer", "minimum": 0, "maximum": 120 }
+          }
+        },
         "fields": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Field" } },
         "deleted_at": { "type": "string", "format": "date-time" }
       }

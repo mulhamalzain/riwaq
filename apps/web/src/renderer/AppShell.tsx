@@ -79,7 +79,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const config = useConfig();
-  const [more, setMore] = useState<string | null>(null); // path on which «المزيد» is open
+  // «المزيد» belongs to one visit (location.key): any navigation, also back to the same screen or a
+  // link to the screen already open, closes it, so it never stays over a form's «حفظ».
+  const [more, setMore] = useState<string | null>(null);
   const canSell = useSession((st) => st.me?.permissions.includes('pos.sell') ?? false);
   const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
   const canAsk = useSession((st) => st.me?.permissions.includes('ai.use') ?? false);
@@ -87,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const showPos = canSell && moduleOn(config.data?.config, 'pos'); // M7.7e: module off hides the link
   const views = new Map((config.data?.config.views ?? []).map((v) => [v.key, v]));
   const items = (config.data?.config.navigation ?? []).filter((n) => !n.hidden && views.get(n.view) && !views.get(n.view)?.hidden);
-  const moreOpen = more === location.pathname;
+  const moreOpen = more === location.key;
 
   useEffect(() => {
     // Phones: the assistant is a bottom sheet; going to another screen closes it so it never
@@ -136,7 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {rest.length ? (
               <li className="max-md:flex-1 md:hidden">
                 <button type="button" aria-expanded={moreOpen} aria-controls="nav-more" className={`${LINK} ${TAB} w-full`}
-                  onClick={() => setMore(moreOpen ? null : location.pathname)}>
+                  onClick={() => setMore(moreOpen ? null : location.key)}>
                   <DotsThree aria-hidden className="size-5 shrink-0" />
                   <span>{t('shell.more')}</span>
                 </button>

@@ -158,6 +158,15 @@ export interface Entity {
     remaining_field: Key;
   };
   /**
+   * Appointments (M9.4, PRD 13.8): each item takes its provider's time from start for duration minutes plus the gap; the database refuses overlaps.
+   */
+  schedule?: {
+    provider_field: Key;
+    start_field: Key;
+    duration_field: Key;
+    gap_minutes?: number;
+  };
+  /**
    * @maxItems 200
    */
   fields: Field[];

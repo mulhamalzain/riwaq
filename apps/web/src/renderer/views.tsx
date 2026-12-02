@@ -258,6 +258,18 @@ export function KanbanBoard({
 const WEEKDAYS = new Intl.DateTimeFormat('ar-SA-u-nu-latn', { weekday: 'short', timeZone: 'Asia/Riyadh' });
 const MONTH = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' });
 
+const DAY_NAME = new Intl.DateTimeFormat('ar-SA-u-nu-latn', { weekday: 'long', timeZone: 'UTC' });
+const DAY_DATE = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const CLOCK = new Intl.DateTimeFormat('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
+
+/** M9.4: the provider's option label (for example «الكرسي 1»). */
+function providerLabel(entity: Entity, row: Row): string {
+  const key = entity.schedule?.provider_field;
+  const value = key ? row.data[key] : undefined;
+  const field = liveFields(entity).find((f) => f.key === key);
+  return field?.options?.find((o) => o.value === value)?.label ?? (typeof value === 'string' ? value : '');
+}
+
 function riyadhDay(iso: string): string {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00+03:00`) : new Date(iso);
   return new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
@@ -276,8 +288,19 @@ export function CalendarView({
       const day = riyadhDay(v);
       map.set(day, [...(map.get(day) ?? []), row]);
     }
+    if (entity.schedule) {
+      const at = (row: Row) => new Date(String(row.data[view.date_field ?? ''])).getTime();
+      for (const list of map.values()) list.sort((a, b) => at(a) - at(b));
+    }
     return map;
-  }, [rows, view.date_field]);
+  }, [rows, view.date_field, entity.schedule]);
+  const label = (row: Row) => entity.schedule
+    ? t('renderer.slot', {
+      time: CLOCK.format(new Date(String(row.data[view.date_field ?? '']))),
+      provider: providerLabel(entity, row),
+      title: titleOf(entity, row),
+    })
+    : titleOf(entity, row);
 
   const [y, m] = month.split('-').map(Number) as [number, number];
   const first = new Date(Date.UTC(y, m - 1, 1));
@@ -316,11 +339,18 @@ export function CalendarView({
                 {day ? (
                   <>
                     <span className="tabular text-sm text-text-muted">{Number(day.slice(8))}</span>
-                    <ul className="flex flex-col gap-1">
+                    <ul className="flex flex-col gap-1 max-md:hidden">
                       {(byDay.get(day) ?? []).map((row) => (
-                        <li key={row.id} className="rounded-field bg-primary-tint px-1 text-xs text-primary wrap-break-word"><TitleLink href={hrefFor?.(row)}>{titleOf(entity, row)}</TitleLink></li>
+                        <li key={row.id} className="rounded-field bg-primary-tint px-1 text-xs text-primary wrap-break-word"><TitleLink href={hrefFor?.(row)}>{label(row)}</TitleLink></li>
                       ))}
                     </ul>
+                    {byDay.get(day)?.length ? (
+                      // Phones: day cells are too narrow for names; the count here, the list below.
+                      <span aria-label={t('renderer.dayCount', { count: byDay.get(day)!.length })}
+                        className="tabular mt-1 flex size-6 items-center justify-center rounded-full bg-primary-tint text-xs text-primary md:hidden">
+                        {byDay.get(day)!.length}
+                      </span>
+                    ) : null}
                   </>
                 ) : null}
               </div>
@@ -328,6 +358,21 @@ export function CalendarView({
           </div>
         ))}
       </div>
+      <section aria-label={t('renderer.monthAgenda')} className="flex flex-col gap-3 md:hidden">
+        {cells.filter((d): d is string => !!d && !!byDay.get(d)?.length).map((d) => {
+          const noon = new Date(`${d}T12:00:00Z`);
+          return (
+            <div key={d} className="flex flex-col gap-1">
+              <h4 className="text-sm font-semibold text-text">{t('renderer.dayTitle', { weekday: DAY_NAME.format(noon), date: DAY_DATE.format(noon) })}</h4>
+              <ul className="flex flex-col gap-1">
+                {byDay.get(d)!.map((row) => (
+                  <li key={row.id} className="rounded-field bg-primary-tint px-3 py-2 text-sm text-primary wrap-break-word"><TitleLink href={hrefFor?.(row)}>{label(row)}</TitleLink></li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </section>
     </section>
   );
 }

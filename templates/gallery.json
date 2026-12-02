@@ -49,15 +49,19 @@
       "summary": "مواعيد الحلاقة على تقويم واضح.",
       "entity": {
         "key": "chair_booking", "label": "حجز", "label_plural": "حجوزات الكراسي", "storage": "records", "title_field": "customer_name",
+        "schedule": { "provider_field": "chair", "start_field": "starts_at", "duration_field": "duration", "gap_minutes": 0 },
         "fields": [
           { "key": "customer_name", "label": "اسم العميل", "type": "short_text", "required": true, "searchable": true, "max_length": 120, "show_in": ["list", "detail"] },
           { "key": "phone", "label": "رقم الجوال", "type": "phone", "show_in": ["list", "detail"] },
-          { "key": "starts_at", "label": "الموعد", "type": "datetime", "required": true, "show_in": ["list", "detail"] }
+          { "key": "chair", "label": "الكرسي", "type": "select", "required": true, "default": "chair_1", "show_in": ["list", "detail"], "options": [{ "value": "chair_1", "label": "الكرسي 1" }, { "value": "chair_2", "label": "الكرسي 2" }, { "value": "chair_3", "label": "الكرسي 3" }] },
+          { "key": "service", "label": "الخدمة", "type": "short_text", "max_length": 120, "show_in": ["list", "detail"] },
+          { "key": "starts_at", "label": "الموعد", "type": "datetime", "required": true, "show_in": ["list", "detail"] },
+          { "key": "duration", "label": "المدة بالدقائق", "type": "number", "required": true, "default": 30, "min": 5, "max": 480, "show_in": ["list", "detail"] }
         ]
       },
       "views": [
         { "key": "chair_calendar", "label": "مواعيد الكراسي", "type": "calendar", "date_field": "starts_at" },
-        { "key": "chair_form", "label": "حجز جديد", "type": "form", "sections": [{ "key": "main", "label": "بيانات الحجز", "fields": ["customer_name", "phone", "starts_at"] }] }
+        { "key": "chair_form", "label": "حجز جديد", "type": "form", "sections": [{ "key": "main", "label": "بيانات الحجز", "fields": ["customer_name", "phone", "chair", "service", "starts_at", "duration"] }] }
       ]
     },
     {

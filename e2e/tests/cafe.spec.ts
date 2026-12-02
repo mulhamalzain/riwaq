@@ -64,6 +64,8 @@ test('cafe: config-driven screens, create, move on the board, calendar @api', as
   await expect(page.getByRole('heading', { name: next.title })).toBeVisible();
   const day1 = page.getByRole('gridcell').filter({ hasText: /^1شركة الأفق/ });
   await expect(day1).toBeVisible();
+  // Desktop: in the day cell; phones: in the month list under the grid. Visible once either way.
+  await expect(page.getByText('شركة الأفق', { exact: true }).filter({ visible: true })).toHaveCount(1);
 });
 
 // One test per page (a single sweep of 7 pages with axe exceeded the 30s budget).

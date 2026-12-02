@@ -154,6 +154,16 @@ class Payment(BaseModel):
     remaining_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
 
 
+class Schedule(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    provider_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
+    start_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
+    duration_field: Annotated[str, Field(pattern='^[a-z][a-z0-9_]{0,39}$')]
+    gap_minutes: Annotated[int | None, Field(ge=0, le=120)] = None
+
+
 class Entity(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -172,6 +182,12 @@ class Entity(BaseModel):
         Payment | None,
         Field(
             description='Deposit and remaining (M9.3): money fields; the server computes remaining = total - deposit and what each payment collects.'
+        ),
+    ] = None
+    schedule: Annotated[
+        Schedule | None,
+        Field(
+            description="Appointments (M9.4, PRD 13.8): each item takes its provider's time from start for duration minutes plus the gap; the database refuses overlaps."
         ),
     ] = None
     fields: Annotated[list[FieldModel], Field(max_length=200)]

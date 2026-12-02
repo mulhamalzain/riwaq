@@ -162,6 +162,15 @@
     "loading": "جارٍ التحميل…"
   },
   "renderer": {
+    "slot": "{{time}} · {{provider}} · {{title}}",
+    "monthAgenda": "مواعيد الشهر",
+    "dayTitle": "{{weekday}} {{date}}",
+    "dayCount_zero": "لا مواعيد",
+    "dayCount_one": "موعد واحد",
+    "dayCount_two": "موعدان",
+    "dayCount_few": "{{count}} مواعيد",
+    "dayCount_many": "{{count}} موعدًا",
+    "dayCount_other": "{{count}} موعد",
     "yes": "نعم",
     "no": "لا",
     "empty": "—",

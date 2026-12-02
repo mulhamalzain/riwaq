@@ -46,6 +46,10 @@ MESSAGES: dict[str, str] = {
     "BAD_RELATION": "الحقل «{field}» مربوط بكيان غير موجود.",
     "BAD_TITLE_FIELD": "حقل العنوان في «{entity}» غير موجود.",
     "BAD_PAYMENT_FIELD": "المبلغ والعربون والمتبقي في «{entity}» يجب أن تكون حقول مبالغ موجودة.",
+    "BAD_SCHEDULE_FIELD": (
+        "مقدّم الخدمة ووقت البدء والمدة في «{entity}» يجب أن تكون: اختيار من قائمة، "
+        "وتاريخ ووقت، ورقم."
+    ),
     "BAD_RANGE": "في الحقل «{field}» الحد الأدنى أكبر من الحد الأعلى.",
     "TOO_LARGE": "وصلت للحد الأعلى لحجم الإعدادات. احذف عنصرًا غير مستخدم أو تواصل معنا.",
     "LOCKED_FIELD": "هذا الحقل مطلوب نظاميًا ولا يمكن حذفه. تستطيع إخفاءه من هذه الشاشة فقط.",
@@ -119,6 +123,17 @@ def _semantic(cfg: TenantConfig) -> list[Problem]:
             if wrong or len(set(keys)) < 3:
                 out.append(
                     _problem("BAD_PAYMENT_FIELD", f"entities.{entity.key}", entity=entity.label)
+                )
+        if entity.schedule is not None:
+            sched = entity.schedule
+            kinds = (
+                (sched.provider_field, "select"),
+                (sched.start_field, "datetime"),
+                (sched.duration_field, "number"),
+            )
+            if any(k not in fields or fields[k].type != t for k, t in kinds):
+                out.append(
+                    _problem("BAD_SCHEDULE_FIELD", f"entities.{entity.key}", entity=entity.label)
                 )
         for f in fields.values():
             out.extend(_field_problems(entity, f, entities))

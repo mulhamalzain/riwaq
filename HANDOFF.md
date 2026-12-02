@@ -236,7 +236,15 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الأرقام:** API deposits+board_actions 12/12؛ web board 4/4؛ lint (ruff، mypy، eslint، tsc) نظيف. e2e على 8080 بعد `--build` (وهمي) tailor, car-wash, cafe, templates, gallery, relevance, no-clipped, pos, offline, designer على الأجهزة الستة: **252/252**. لقطات 390/1440 فاتح/داكن للدفع واللوحة فُحصت.
 - **لم يُختبر/لم يُلمس:** الاسترجاع الجزئي لعربون يُحسب كأنه مدفوع كاملًا (المجموع يستثني المسترجع كاملًا فقط)؛ الحجوزات والمتدربون فيها عربون ومتبقٍ لكن لم يُفعّل لها `payment` بعد؛ بطاقة اللوحة تعرض «—» للحقول الفارغة (قائم من قبل).
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.4 (الحلاق: مواعيد لكل مقدّم خدمة بمدة، ورفض الحجز المتداخل بالعربية؛ الجزء الأونلاين ينتظر M13). اقرأ المسار 3 في 18.2 وقسم الحجوزات في PRD (grep «الحجوزات»). أول ملف `templates/gallery.json` (`bookings`). أول أمر: `git fetch origin && git status`.
+**M9.4 منجز (2026-12-02) — المسار 3 من PRD 18.2 (حلاق)، الجزء الذي لا يحتاج المنيو العام:** حقل اختياري جديد في الكيان `schedule` (`provider_field` اختيار من قائمة، `start_field` تاريخ ووقت، `duration_field` رقم، `gap_minutes` 0–120؛ التحقق `BAD_SCHEDULE_FIELD`). جدول جديد `appointments` (الترحيل `0008_appointments`، يحتاج الامتداد `btree_gist`) فيه صف لكل حجز حي، و**قيد استبعاد في قاعدة البيانات** `appointments_no_overlap` (نفس المستأجر + نفس الكيان + نفس مقدّم الخدمة + وقت متداخل) كما يطلب PRD 13.8. الخادم يحجز الوقت عند الإنشاء والتعديل والاسترجاع ويحرّره عند الحذف (`app/config_engine/schedule.py`)، والتداخل يُرد 409 «هذا الموعد محجوز عند الكرسي 1. اختر وقتًا آخر.» تحت حقل «الموعد». الفترة = البداية حتى البداية + المدة + الوقت الفاصل؛ حجز ملاصق مسموح. قالب «حجز كرسي» صار فيه «الكرسي» (الكرسي 1/2/3) و«الخدمة» و«المدة بالدقائق» (افتراضيًا 30). التقويم يعرض لكل حجز «10:00 ص · الكرسي 1 · سالم» مرتبًا بالوقت.
+- **إصلاح وجده المسار:** على الجوال كانت قائمة «المزيد» تعود مفتوحة عند الرجوع إلى صفحة فُتحت عليها (الحالة مربوطة بالمسار)، فتغطي زر «حفظ». صارت مربوطة بالزيارة (`location.key`) في `AppShell.tsx`. اختبار `e2e/tests/nav-more.spec.ts` فشل على البناء القديم (iphone-13، pixel-7: Expected "false" Received "true") ثم نجح.
+- **الاختبار أولًا:** `tests/test_appointments.py` (7) شُغّل قبل الكود: 7 فشلت (الحقول غير موجودة، الجدول غير موجود)، ثم 7/7. `appointments.test.tsx` فشل ثم 2/2. `e2e/tests/barber.spec.ts` فشل على صورة Docker القديمة (حقل المدة غير موجود) ثم نجح.
+- **الأرقام:** API كامل 409 ناجح؛ web 107، ui 14؛ ruff وmypy وeslint وtsc نظيفة؛ التدقيق العربي 0، RLS سليم، الصلاحيات 0. e2e على 8080 بعد `--build` (وهمي): barber, nav-more, tailor, car-wash, cafe, templates, gallery, relevance, no-clipped, pos, designer, dialog-backdrop على الأجهزة الستة **246/246**؛ ثم بعد تعديل التقويم للجوال barber, nav-more, cafe, templates, no-clipped **144/144**. لقطات 390/1440 فاتح/داكن للتقويم والنموذج مع رسالة الرفض فُحصت بالعين.
+- **التقويم على الجوال:** أول لقطة 390 أظهرت الأسماء تنكسر وسط الكلمة في خلايا الأيام الضيقة؛ صارت الخلية تعرض عددًا («موعدان») وتحت التقويم قائمة «مواعيد الشهر» مرتبة باليوم (لكل التقاويم). اختبار Vitest فشل ثم نجح، و`cafe.spec.ts` أُضيف له تحقق أن الطلب ظاهر مرة واحدة على كل جهاز.
+- **فشل بناء Docker مرتين** بسبب انقطاع الشبكة أثناء تنزيل pnpm (ETIMEDOUT)، لا بسبب الكود؛ أُعيد البناء ونجح وتحققت أن الحزمة الجديدة داخل الحاوية قبل الاختبار.
+- **لم يُنفّذ بعد (من 13.8 و11.2، بنود لاحقة):** جدول عمل كل مقدّم خدمة وإجازاته، التذكير قبل الموعد (يحتاج مزوّد رسائل M12)، قائمة انتظار الحضور بدون موعد، عمولة كل حلاق، الحجز الأونلاين من المنيو العام (M13). مقدّمو الخدمة هم خيارات حقل «الكرسي» يغيّرها المالك من المصمّم.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.5 (البقالة: البيع بالباركود والوزن، تنبيه الصلاحية، دفتر الآجل وكشف الحساب). اقرأ المسار 5 في 18.2 و13.9 (دفتر الآجل) في PRD. أول ملف `templates/profiles.json` (`grocery`) و`services/api/app/pos/router.py`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -348,7 +356,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.4 barber appointments","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M9.5 grocery","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -505,7 +513,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.1 | every business starts with its own screens (gallery items composed into the template), 8 new ready-made screens | منجز بدليل |
 | M9.2 | path 2 car wash: ready SMS once, pay from board, call screen | منجز بدليل 2026-12-02 (API 6/6, e2e 233/234 + flaky 12/12) |
 | M9.3 | path 4 tailor: deposit and remaining computed by the server and collected at the cashier | منجز بدليل 2026-12-02 (API 12/12, e2e 252/252) |
-| M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | مفتوح |
+| M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | منجز بدليل 2026-12-02 (API 7/7 + DB exclusion constraint, e2e 12/12) |
 | M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | مفتوح |
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | مفتوح |
 | M9.7 | change business type later: merge or replace (PRD 11.4) | مفتوح |
