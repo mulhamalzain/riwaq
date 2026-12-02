@@ -33,6 +33,7 @@
   --radius-field: 6px; --radius-button: 10px; --radius-card: 14px; --radius-sheet: 20px;
   --shadow-1: 0 1px 2px rgb(28 26 23 / .06);
   --shadow-2: 0 8px 24px rgb(28 26 23 / .10);
+  --overlay: color-mix(in srgb, var(--text) 40%, transparent);
   --ease: cubic-bezier(.2, 0, 0, 1);
   --dur-press: 120ms; --dur-panel: 200ms; --dur-sheet: 280ms;
   --touch-min: 44px; --touch-pos: 56px;
@@ -63,6 +64,7 @@
   --focus: #4FB3A2;
   --shadow-1: none;
   --shadow-2: none;
+  --overlay: color-mix(in srgb, var(--surface-2) 80%, transparent);
   color-scheme: dark;
   }
 }
@@ -88,6 +90,7 @@
   --focus: #4FB3A2;
   --shadow-1: none;
   --shadow-2: none;
+  --overlay: color-mix(in srgb, var(--surface-2) 80%, transparent);
   color-scheme: dark;
 }
 

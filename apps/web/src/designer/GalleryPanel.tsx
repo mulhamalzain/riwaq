@@ -1,15 +1,15 @@
 import type { TenantConfig } from '@riwaq/config-schema';
-import { Button, Card } from '@riwaq/ui';
+import { Button, Card, Chip } from '@riwaq/ui';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../lib/session';
 import gallery from '../../../../templates/gallery.json';
-import { addFromGallery, type GalleryItem } from './ops';
+import { addFromGallery, galleryItemAdded, type GalleryItem } from './ops';
 
 type Run = (change: (cfg: TenantConfig) => TenantConfig) => boolean;
 const ITEMS = gallery.items as unknown as GalleryItem[];
 
 /** «معرض الشاشات الجاهزة» (M7.7f, PRD 9.4): add a ready-made screen to the draft in one tap. */
-export function GalleryPanel({ run }: { run: Run }) {
+export function GalleryPanel({ config, run }: { config: TenantConfig; run: Run }) {
   const { t } = useTranslation();
   const fits = useSession((s) => s.me?.profile?.screens) ?? [];
   const mine = ITEMS.filter((i) => fits.includes(i.id));
@@ -22,10 +22,14 @@ export function GalleryPanel({ run }: { run: Run }) {
             <p className="font-medium text-text">{item.title}</p>
             <p className="text-sm text-text-muted">{item.summary}</p>
           </div>
-          <Button variant="secondary" aria-label={t('designer.gallery.addNamed', { name: item.title })}
-            onClick={() => run((c) => addFromGallery(c, item))}>
-            {t('designer.gallery.add')}
-          </Button>
+          {galleryItemAdded(config, item) ? (
+            <Chip tone="success">{t('designer.gallery.added')}</Chip>
+          ) : (
+            <Button variant="secondary" aria-label={t('designer.gallery.addNamed', { name: item.title })}
+              onClick={() => run((c) => addFromGallery(c, item))}>
+              {t('designer.gallery.add')}
+            </Button>
+          )}
         </li>
       ))}
     </ul>

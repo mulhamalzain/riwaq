@@ -296,11 +296,11 @@ export function Dialog({
     <RadixDialog.Root open={open} onOpenChange={setOpen}>
       <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 bg-text/40" />
+        <RadixDialog.Overlay className="fixed inset-0 z-50 bg-overlay" />
         <RadixDialog.Content
           dir="rtl"
           className={cx(
-            'fixed start-1/2 top-1/2 w-[min(92vw,28rem)] -translate-y-1/2 rtl:translate-x-1/2 ltr:-translate-x-1/2',
+            'fixed start-1/2 top-1/2 z-50 w-[min(92vw,28rem)] -translate-y-1/2 rtl:translate-x-1/2 ltr:-translate-x-1/2',
             'rounded-card border border-border bg-surface p-6 shadow-2',
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}

@@ -271,7 +271,7 @@ export function FieldsTab({ config, run }: { config: TenantConfig; run: Run }) {
             </form>
           ) : null}
         </Card>
-        <GalleryPanel run={run} />
+        <GalleryPanel config={config} run={run} />
       </section>
     </div>
   );

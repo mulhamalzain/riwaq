@@ -305,6 +305,15 @@ export interface GalleryItem {
   views: Omit<View, 'entity'>[];
 }
 
+/** The shop already has this ready-made screen (as built at sign-up, or an added copy). */
+export function galleryItemAdded(cfg: TenantConfig, item: GalleryItem): boolean {
+  // Copies are keyed `${key}_` + newKey's random part.
+  const own = new RegExp(`^${item.entity.key}(_[a-z0-9]{1,6})?$`);
+  const entities = new Set(cfg.entities.filter((e) => !e.deleted_at && own.test(e.key)).map((e) => e.key));
+  const screens = new Set(item.views.filter((v) => v.type !== 'form').map((v) => v.type));
+  return cfg.views.some((v) => !v.deleted_at && entities.has(v.entity) && screens.has(v.type));
+}
+
 /** Adds a ready-made screen to the draft: its entity, screens and menu links, with fresh keys
  * when the gallery keys are taken (the same item can be added twice). */
 export function addFromGallery(cfg: TenantConfig, item: GalleryItem): TenantConfig {

@@ -5,6 +5,7 @@ import gallery from '../../../../templates/gallery.json';
 import {
   DesignerError,
   addFromGallery,
+  galleryItemAdded,
   addField,
   addView,
   deleteField,
@@ -183,6 +184,24 @@ describe('ready-made screens gallery (M7.7f)', () => {
     // Forms are reached from their list or board, so only non-form screens go in the menu.
     expect(twice.navigation.length - base.navigation.length).toBe(2);
     expect(base.entities).toHaveLength(cafeEntities); // input untouched
+  });
+});
+
+describe('gallery: what the shop already has (UX-1.13)', () => {
+  const queue = gallery.items.find((i) => i.id === 'car_queue')! as never;
+  it('is not offered again while its screen is live, and is offered after it is deleted', () => {
+    expect(galleryItemAdded(base, queue)).toBe(false);
+    const once = addFromGallery(base, queue);
+    expect(galleryItemAdded(once, queue)).toBe(true);
+    expect(galleryItemAdded(deleteView(once, 'car_board'), queue)).toBe(false);
+    // A second copy gets its own keys and still counts.
+    const copy = addFromGallery(deleteView(once, 'car_board'), queue);
+    expect(galleryItemAdded(copy, queue)).toBe(true);
+  });
+  it('does not mistake another entity with a longer name for a copy', () => {
+    const other = structuredClone(base);
+    other.entities.push({ ...other.entities[0]!, key: 'car_visit_notes_archive' });
+    expect(galleryItemAdded(other, queue)).toBe(false);
   });
 });
 const cafeEntities = (cafe.config as unknown as TenantConfig).entities.length;

@@ -24,6 +24,7 @@
   --color-focus: var(--focus);
   --color-gray-400: var(--gray-400);
   --color-gray-500: var(--gray-500);
+  --color-overlay: var(--overlay);
   --color-transparent: transparent;
 
   --font-sans: var(--font-ui);

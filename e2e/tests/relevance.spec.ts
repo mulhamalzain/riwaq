@@ -44,11 +44,15 @@ for (const c of CASES) {
     await expect(page.getByRole('tab')).toHaveText(['الشاشات والحقول', 'الكاشير والإيصال', 'الشعار', 'الرئيسية', 'متقدم']);
     for (const g of gallery.items) {
       const add = region.getByRole('button', { name: `أضف شاشة ${g.title}` });
-      if (types[c.key]!.screens.includes(g.id)) await expect(add).toBeVisible();
-      else await expect(add).toBeHidden(); // folded under «شاشات أخرى»
+      // A new shop already has the screens of its business (M9.1): shown as «مضافة», not offered
+      // again (UX-1.13). Everything else is folded under «شاشات أخرى».
+      if (types[c.key]!.screens.includes(g.id)) {
+        await expect(add).toHaveCount(0);
+        await expect(region.getByRole('listitem').filter({ hasText: g.title }).getByText('مضافة', { exact: true })).toBeVisible();
+      } else await expect(add).toBeHidden();
     }
     await region.getByText('شاشات أخرى').click();
-    await expect(region.getByRole('button')).toHaveCount(gallery.items.length);
+    await expect(region.getByRole('button')).toHaveCount(gallery.items.length - types[c.key]!.screens.length);
   });
 }
 
