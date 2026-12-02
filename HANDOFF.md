@@ -273,7 +273,14 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الاختبار أولًا:** `tests/test_other_business.py` (4) فشل كله ثم نجح؛ e2e «path 7» فشل على البناء القديم عند حقل الوصف ثم نجح.
 - **الأرقام:** API كامل 426؛ web 116، ui 15؛ ruff وmypy وeslint وtsc والتدقيق نظيفة. e2e other-business + products على الأجهزة الستة 17/18 والفاشل (webkit، زر الحذف في المنتجات، مهلة) نجح وحده. e2e واسع (وهمي) other-business, relevance, no-clipped, products, grocery, designer, pos: **115/126** في 38.4 دقيقة، و`--last-failed` أعاد 9/11؛ الاثنان الباقيان `pos.spec` المساران 14 و15 على webkit-desktop. شُغّل `pos.spec` وحده على webkit مرتين بالإعداد العادي: 3/3 ثم 1/3 (الحقل ظهر بعد مهلة 30 ث — بطء لا خطأ)، ثم بعامل واحد `--workers=1` مرتين: **3/3 و3/3**. هذا بطء WebKit عند التوازي المعروف في **M18.x** (مفتوح)، ولم تُرفع المهلات. لقطات «اختر ما تحتاجه» و«النظام المقترح» 390/1440 فاتح/داكن فُحصت.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.7 تغيير نوع النشاط لاحقًا: دمج أو استبدال (PRD 11.4). اقرأ 11.4 أولًا. أول ملف `services/api/app/config_engine/router.py` (`reset_template`) و`apps/web/src/designer/DesignerPage.tsx`. أول أمر: `git fetch origin && git status`.
+**M9.7 منجز (2026-12-03) — تغيير نوع النشاط لاحقًا (PRD 11.4).**
+- **الخادم** (`app/config_engine/router.py`): `POST /config/business-type/preview` (لا يحفظ شيئًا؛ قائمة الفرق من `describe_changes`) و`POST /config/business-type` (`builder.publish`). «دمج» يضيف كيانات وشاشات وعناصر قائمة ووحدات القالب الجديد التي ليست موجودة ولا يغيّر الموجود؛ «استبدال» يأخذ كيانات القالب الجديد وشاشاته وقائمته ووحداته ويُبقي باقي الإعدادات (الكاشير والإيصال والرئيسية). كلاهما يمر بـ`_checked` (الحقول المقفلة والتحويلات الآمنة)، ويُنشر نسخة جديدة مصدرها `template` فتبقى السابقة في «النسخ السابقة» قابلة للاسترجاع، ويُحدَّث `tenants.business_type` (فتتغير الترويسة والكلمات عبر `/me`)، ويُسجَّل في التدقيق. **البيانات لا تُحذف**: سجلات الشاشات التي لم تعد ظاهرة تبقى في الجدول، واسترجاع النسخة السابقة يعيدها (مختبر). نوع غير معروف أو نفس النوع ← 422.
+- **الواجهة:** في المصمّم ← «متقدم» قسم «تغيير نوع النشاط»: منتقي النوع نفسه من التسجيل، «دمج»/«استبدال» بشرح، «البيانات لا تُحذف أبدًا، ونحفظ نسخة…»، «معاينة الفرق» ← قائمة «الفرق» ← «تطبيق التغيير» ← «تغيّر نوع النشاط.».
+- **الاختبار أولًا:** `tests/test_change_business_type.py` (3) فشل كله ثم نجح؛ `e2e/tests/change-type.spec.ts` فشل على البناء القديم ثم نجح 6/6.
+- **ملاحظة لم تُلمس:** قائمة الفرق (القائمة نفسها المستخدمة قبل النشر في المصمّم) تقول «إضافة كيان «حجز»» — كلمة «كيان» تقنية ويجب أن تصير «شاشة»/«بيانات»؛ مصدرها `app/config_engine/diff.py` القائم من M7، يحتاج بندًا مستقلًا.
+- **الأرقام:** API كامل 429؛ web 116، ui 15؛ ruff وmypy وeslint وtsc نظيفة. e2e change-type على الأجهزة الستة **6/6**. e2e (وهمي) change-type, designer, no-clipped, other-business, relevance: **81/84**؛ الثلاثة webkit-desktop (designer المساران 8 و9، relevance البحث) وأُعيدت بعامل واحد **3/3** (M18.x، شغّلتُ اختبارات API في الوقت نفسه فزاد الحمل). لقطات القسم 390/1440 فاتح/داكن فُحصت.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.8 حذف كل الأمثلة بضغطة، قوائم مبدئية 10–25 عنصرًا، ومحل تجريبي لكل قالب (`make seed`). اقرأ 11.1 في PRD. أول ملف `templates/profiles.json` و`services/api/app/pos/router.py` (`seed_catalog`، `is_sample`). أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -385,7 +392,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.7 change business type","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M9.8 samples and seed","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -545,7 +552,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.4 | path 3 barber: appointments per provider, duration, double booking refused in Arabic (online part needs M13) | منجز بدليل 2026-12-02 (API 7/7 + DB exclusion constraint, e2e 12/12) |
 | M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | منجز بدليل 2026-12-02 (5a e07eb77، 5b 4e0a6b5، 5c؛ grocery e2e 18/18) |
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | منجز بدليل 2026-12-03 (قواعد حتمية؛ التوليد بالنموذج لم يُنفّذ) |
-| M9.7 | change business type later: merge or replace (PRD 11.4) | مفتوح |
+| M9.7 | change business type later: merge or replace (PRD 11.4) | منجز بدليل 2026-12-03 |
 | M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | مفتوح |
 
 ## UX-1 — owner walkthrough fixes (2026-11-29)

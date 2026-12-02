@@ -15,6 +15,7 @@ import { ModulesPanel } from './ModulesPanel';
 import { DesignerError, recycleBin, restoreField, restoreView } from './ops';
 import { PosPanel } from './PosPanel';
 import { ReceiptPanel } from './ReceiptPanel';
+import { BusinessTypePanel } from './BusinessTypePanel';
 import { useDesigner } from './store';
 
 interface Draft { draft_version: number; published_version: number; config: TenantConfig }
@@ -201,6 +202,7 @@ export function DesignerPage() {
                 )}
               </Card>
             </section>
+            <BusinessTypePanel onChanged={reloadAll} />
             <section aria-label={t('designer.versions')}>
               <Card className="flex flex-col gap-2">
                 <h2 className="text-lg font-semibold text-text">{t('designer.versions')}</h2>

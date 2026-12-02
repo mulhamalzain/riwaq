@@ -4,9 +4,10 @@ version history, restore, reset to template; and CRUD for fully custom records."
 from __future__ import annotations
 
 import base64
+import copy
 import json
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
@@ -22,12 +23,13 @@ from app.config_engine.diff import describe_changes
 from app.config_engine.models import Entity, TenantConfig
 from app.config_engine.records_validate import validate_record
 from app.config_engine.schedule import free_slot, hold_slot
-from app.config_engine.templates import needs_config, template_config
+from app.config_engine.templates import business_types, needs_config, template_config
 from app.config_engine.validate import ConfigInvalidError, check_change, live, validate_config
 from app.core import audit
 from app.core.deps import TenantContext, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
+from app.core.messages import VALIDATION_MESSAGES
 
 router = APIRouter(prefix="/api/v1", tags=["config"])
 
@@ -325,6 +327,86 @@ async def reset_template(ctx: Publisher) -> dict[str, Any]:
         ctx, candidate.model_dump(mode="json", exclude_none=True), "template", reset_draft=True
     )
     return {"version": new_version}
+
+
+# ---------------------------------------------------------------- business type
+
+
+class BusinessTypeIn(BaseModel):
+    business_type: str = Field(min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_]*$")
+    mode: Literal["merge", "replace"]
+
+
+_STRUCTURE = ("entities", "views", "navigation", "modules")
+
+
+def _merged(current: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+    """«دمج»: the new type's parts are added; nothing the shop has is removed or changed."""
+    out = copy.deepcopy(current)
+    for part, key in (("entities", "key"), ("views", "key"), ("navigation", "view")):
+        have = {item[key] for item in out.get(part, [])}
+        out[part] = out.get(part, []) + [i for i in target.get(part, []) if i[key] not in have]
+    out["modules"] = out.get("modules", []) + [
+        m for m in target.get("modules", []) if m not in out.get("modules", [])
+    ]
+    out["business_type"] = target["business_type"]
+    return out
+
+
+def _replaced(current: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+    """«استبدال»: the screens become the new type's; the look and cashier settings stay."""
+    out = {k: v for k, v in copy.deepcopy(current).items() if k not in _STRUCTURE}
+    out.update({k: copy.deepcopy(target[k]) for k in _STRUCTURE if k in target})
+    out["business_type"] = target["business_type"]
+    return out
+
+
+async def _type_change(
+    ctx: TenantContext, body: BusinessTypeIn
+) -> tuple[TenantConfig, TenantConfig]:
+    current = await published_config(ctx.db)
+    if body.business_type not in business_types() or body.business_type == current.business_type:
+        raise AppError(
+            "VALIDATION_ERROR",
+            status_code=422,
+            extra={"fields": {"business_type": VALIDATION_MESSAGES["invalid"]}},
+        )
+    now = current.model_dump(mode="json", exclude_none=True)
+    target = template_config(body.business_type)
+    raw = _merged(now, target) if body.mode == "merge" else _replaced(now, target)
+    return current, await _checked(ctx.db, raw, current)
+
+
+@router.post("/config/business-type/preview")
+async def preview_business_type(body: BusinessTypeIn, ctx: Publisher) -> dict[str, Any]:
+    """M9.7 (PRD 11.4): the difference before anything changes (nothing is saved)."""
+    current, candidate = await _type_change(ctx, body)
+    return {"changes": describe_changes(current, candidate)}
+
+
+@router.post("/config/business-type")
+async def change_business_type(body: BusinessTypeIn, ctx: Publisher) -> dict[str, Any]:
+    """M9.7: publish the merged or replaced setup. The previous version stays in the history
+    (restorable) and no data is deleted: records of screens no longer shown are kept."""
+    current, candidate = await _type_change(ctx, body)
+    version = await _publish(
+        ctx, candidate.model_dump(mode="json", exclude_none=True), "template", reset_draft=True
+    )
+    await ctx.db.execute(
+        text("update tenants set business_type=:b where id=:t"),
+        {"b": body.business_type, "t": ctx.principal.tenant_id},
+    )
+    await audit.record(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        actor=ctx.principal.user_id,
+        action="tenant.business_type_changed",
+        entity="tenant",
+        entity_id=ctx.principal.tenant_id,
+        before={"business_type": current.business_type},
+        after={"business_type": body.business_type, "mode": body.mode},
+    )
+    return {"version": version}
 
 
 # -------------------------------------------------------------------------- records
