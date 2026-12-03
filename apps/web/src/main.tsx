@@ -54,6 +54,16 @@ const CountPage = withShell(() =>
     default: () => <s.AppShell><m.CountPage /></s.AppShell>,
   })),
 );
+const RecipesPage = withShell(() =>
+  Promise.all([import('./recipes/RecipesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.RecipesPage /></s.AppShell>,
+  })),
+);
+const RecipePage = withShell(() =>
+  Promise.all([import('./recipes/RecipePage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.RecipePage /></s.AppShell>,
+  })),
+);
 const TablesPage = withShell(() =>
   Promise.all([import('./tables/TablesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.TablesPage /></s.AppShell>,
@@ -122,6 +132,8 @@ if (root) {
             <Route path="/kitchen" element={<RequireSession need="tenant"><KitchenPage /></RequireSession>} />
             <Route path="/stock" element={<RequireSession need="tenant"><StockPage /></RequireSession>} />
             <Route path="/stock/counts/:countId" element={<RequireSession need="tenant"><CountPage /></RequireSession>} />
+            <Route path="/recipes" element={<RequireSession need="tenant"><RecipesPage /></RequireSession>} />
+            <Route path="/recipes/:productId" element={<RequireSession need="tenant"><RecipePage /></RequireSession>} />
             <Route path="/tables" element={<RequireSession need="tenant"><TablesPage /></RequireSession>} />
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />

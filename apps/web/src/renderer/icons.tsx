@@ -3,6 +3,7 @@ import {
   CashRegister,
   Car,
   ChartBar,
+  ClipboardText,
   Circle,
   ForkKnife,
   CookingPot,
@@ -35,6 +36,7 @@ const ICONS: Record<string, Icon> = {
   tables: ForkKnife,
   kitchen: CookingPot,
   stock: Stack,
+  recipes: ClipboardText,
 };
 
 export function NavIcon({ name, className }: { name: string; className?: string }) {

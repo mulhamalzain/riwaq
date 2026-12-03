@@ -208,6 +208,7 @@ async def me(ctx: Member) -> dict[str, Any]:
             "screens": fits["screens"],
             "ask": fits["ask"],
             "tables": bool(fits.get("tables")),  # M10.1: seats customers at tables
+            "recipes": bool(fits.get("recipes")),  # M11.4: food made from ingredients
         },
         "tenants": [
             {

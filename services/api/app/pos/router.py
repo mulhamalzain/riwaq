@@ -26,6 +26,7 @@ from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import MESSAGES
 from app.pos.money import Line, compute_line
+from app.pos.recipes import move_stock
 from app.zatca.service import qr_svg, sign_invoice
 
 router = APIRouter(prefix="/api/v1", tags=["pos"])
@@ -1136,22 +1137,18 @@ async def create_sale(
                 "gross": line["gross"],
             },
         )
-        if line["track_stock"]:
-            await ctx.db.execute(
-                text(
-                    "insert into stock_ledger (id, tenant_id, branch_id, product_id, "
-                    "qty_milli, reason, ref_id, "
-                    "created_by) values (:id, :t, :b, :p, :q, 'sale', :o, :u)"
-                ),
-                {
-                    "id": uuid7(),
-                    "t": ctx.principal.tenant_id,
-                    "b": branch,
-                    "p": line["product_id"],
-                    "q": -line["qty_milli"],
-                    "o": order_id,
-                    "u": ctx.principal.user_id,
-                },
+        if line["product_id"]:
+            # M11.4: a dish with a recipe takes its ingredients out, not itself.
+            await move_stock(
+                ctx.db,
+                tenant_id=ctx.principal.tenant_id,
+                user_id=ctx.principal.user_id,
+                branch_id=branch,
+                product_id=line["product_id"],
+                qty_milli=-line["qty_milli"],
+                reason="sale",
+                ref_id=order_id,
+                tracked=bool(line["track_stock"]),
             )
     for pay in body.payments:
         change = (pay.tendered - pay.amount) if pay.method == "cash" and pay.tendered else None
@@ -1297,23 +1294,17 @@ async def refund_sale(
                     {"p": line["product_id"]},
                 )
             ).scalar()
-            if tracked:
-                await ctx.db.execute(
-                    text(
-                        "insert into stock_ledger (id, tenant_id, branch_id, product_id, "
-                        "qty_milli, reason, "
-                        "ref_id, created_by) values (:id, :t, :b, :p, :q, 'refund', :r, :u)"
-                    ),
-                    {
-                        "id": uuid7(),
-                        "t": ctx.principal.tenant_id,
-                        "b": order.branch_id,
-                        "p": line["product_id"],
-                        "q": line["qty_milli"],
-                        "r": refund_id,
-                        "u": ctx.principal.user_id,
-                    },
-                )
+            await move_stock(
+                ctx.db,
+                tenant_id=ctx.principal.tenant_id,
+                user_id=ctx.principal.user_id,
+                branch_id=order.branch_id,
+                product_id=line["product_id"],
+                qty_milli=line["qty_milli"],
+                reason="refund",
+                ref_id=refund_id,
+                tracked=bool(tracked),
+            )
     if body.method == "cash" and session is not None:
         await ctx.db.execute(
             text(

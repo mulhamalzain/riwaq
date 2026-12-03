@@ -14,7 +14,7 @@ export interface Me {
   /** Every shop this person belongs to (the header's switcher). */
   tenants: { id: string; name: string; business_type: string; business_type_name: string }[];
   /** What fits this business type (templates/profiles.json). */
-  profile: { kind: 'product' | 'service'; screens: string[]; ask: string[]; tables?: boolean };
+  profile: { kind: 'product' | 'service'; screens: string[]; ask: string[]; tables?: boolean; recipes?: boolean };
   role: { key: string; name: string };
   permissions: string[];
 }

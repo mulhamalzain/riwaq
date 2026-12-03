@@ -87,6 +87,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const seesKitchen = useSession((st) => st.me?.permissions.includes('kds.view') ?? false);
   // M11.1: shops that sell goods keep stock; service shops do not see the screen.
   const seesStock = useSession((st) => (st.me?.permissions.includes('inventory.view') ?? false) && st.me?.profile.kind === 'product');
+  // M11.4: food shops write recipes (who may edit the catalogue).
+  const seesRecipes = useSession((st) => (st.me?.profile.recipes ?? false) && (st.me?.permissions.includes('catalog.edit') ?? false));
   const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
   const canAsk = useSession((st) => st.me?.permissions.includes('ai.use') ?? false);
   const assistantOpen = useAssistant((s) => s.open) && canAsk;
@@ -110,6 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ...(seesKitchen && hasTables ? [{ to: '/kitchen', icon: 'kitchen', label: t('nav.kitchen') }] : []),
     ...items.map((n) => ({ to: `/app/${n.view}`, icon: n.icon, label: views.get(n.view)?.label ?? '' })),
     ...(seesStock ? [{ to: '/stock', icon: 'stock', label: t('nav.stock') }] : []),
+    ...(seesRecipes ? [{ to: '/recipes', icon: 'recipes', label: t('nav.recipes') }] : []),
     ...(canDesign ? [{ to: '/designer', icon: 'designer', label: t('nav.designer') }] : []),
   ];
   const tabs = links.length > BOTTOM_TABS + 1 ? links.slice(0, BOTTOM_TABS) : links;
