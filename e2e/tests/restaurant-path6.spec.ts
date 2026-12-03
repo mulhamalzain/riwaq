@@ -7,7 +7,10 @@ import { expectNothingClipped } from './clip';
 test.use({ serviceWorkers: 'block' });
 
 test('path 6: table order, kitchen, split bill, table free again @api', async ({ page, context }) => {
-  test.slow(); // sign-up, shift, kitchen tab, two payments
+  // The longest path (sign-up, drawer, kitchen tab, two payments). Measured on the 8080 build
+  // with one worker: 6 runs in 6.7 min (~67 s each, several over the 90 s of test.slow()),
+  // every failure a whole-test timeout at a late step that had passed the steps before it.
+  test.setTimeout(180_000);
   await signupOwner(page, 'مطعم المسار', 'restaurant');
   await openNav(page, 'الكاشير');
   await page.getByLabel('المبلغ الافتتاحي').fill('0');
