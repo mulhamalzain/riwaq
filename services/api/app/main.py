@@ -25,6 +25,7 @@ from app.media.router import router as media_router
 from app.pos.kitchen import router as kitchen_router
 from app.pos.router import router as pos_router
 from app.pos.stock import router as stock_router
+from app.pos.stock_count import router as stock_count_router
 from app.pos.tickets import router as tickets_router
 from app.reports.router import router as reports_router
 from app.tenancy.router import router as tenancy_router
@@ -110,6 +111,7 @@ def create_app(
     app.include_router(pos_router)
     app.include_router(tickets_router)
     app.include_router(kitchen_router)
+    app.include_router(stock_count_router)
     app.include_router(stock_router)
     app.include_router(zatca_router)
     app.include_router(ai_router)

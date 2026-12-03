@@ -49,6 +49,11 @@ const StockPage = withShell(() =>
     default: () => <s.AppShell><m.StockPage /></s.AppShell>,
   })),
 );
+const CountPage = withShell(() =>
+  Promise.all([import('./stock/CountPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.CountPage /></s.AppShell>,
+  })),
+);
 const TablesPage = withShell(() =>
   Promise.all([import('./tables/TablesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.TablesPage /></s.AppShell>,
@@ -116,6 +121,7 @@ if (root) {
             <Route path="/order-status" element={<RequireSession need="tenant"><OrderStatusPage /></RequireSession>} />
             <Route path="/kitchen" element={<RequireSession need="tenant"><KitchenPage /></RequireSession>} />
             <Route path="/stock" element={<RequireSession need="tenant"><StockPage /></RequireSession>} />
+            <Route path="/stock/counts/:countId" element={<RequireSession need="tenant"><CountPage /></RequireSession>} />
             <Route path="/tables" element={<RequireSession need="tenant"><TablesPage /></RequireSession>} />
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />

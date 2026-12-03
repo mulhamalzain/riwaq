@@ -1,11 +1,12 @@
 import { Button, Card, Chip, Dialog, EmptyState, Money, ShelfIllustration, Skeleton, TextField, formatMoney } from '@riwaq/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ApiError, api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { parseRiyals } from '../renderer/format';
-import { useRefreshStock, useStock, useWaste, type StockItem } from './api';
+import { useCounts, useRefreshStock, useStock, useWaste, type StockItem } from './api';
+import { StartCount } from './StartCount';
 import { formatQty, moveBody, parseQty, type Action } from './qty';
 
 const ACTIONS: Action[] = ['receive', 'increase', 'decrease', 'waste'];
@@ -139,6 +140,30 @@ function WasteLog() {
   );
 }
 
+/** M11.3: counts still waiting (open or sent for approval), so the approver can find them. */
+function PendingCounts() {
+  const { t } = useTranslation();
+  const counts = useCounts();
+  const pending = (counts.data?.items ?? []).filter((c) => c.status === 'open' || c.status === 'submitted');
+  if (pending.length === 0) return null;
+  return (
+    <section aria-label={t('stock.count.pending')}>
+      <Card className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold text-text">{t('stock.count.pending')}</h2>
+        <ul className="flex flex-col">
+          {pending.map((c) => (
+            <li key={c.id}>
+              <Link to={`/stock/counts/${c.id}`} className="inline-flex min-h-11 items-center text-primary underline">
+                {t('stock.count.link', { number: c.number, status: t(`stock.count.status.${c.status}`) })}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
 /** M11.1 (PRD 13.5): what is in stock, and the one place to receive goods or correct the count. */
 export function StockPage() {
   const { t } = useTranslation();
@@ -151,9 +176,13 @@ export function StockPage() {
 
   return (
     <main className="flex flex-col gap-4 p-4">
-      <h1 className="text-2xl text-text">{t('stock.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl text-text">{t('stock.title')}</h1>
+        {canEdit && items.length > 0 ? <StartCount items={items} /> : null}
+      </div>
       <p className="text-sm text-text-muted">{t('stock.hint')}</p>
       <p role="status" className={notice ? 'text-sm text-success' : 'sr-only'}>{notice}</p>
+      <PendingCounts />
       {stock.isPending ? (
         <div aria-busy="true" className="flex flex-col gap-3"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
       ) : stock.isError ? (

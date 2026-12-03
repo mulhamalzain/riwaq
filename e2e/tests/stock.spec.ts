@@ -74,3 +74,39 @@ test('waste: recorded with its reason and valued at the cost @api', async ({ pag
   await expect(waste).toContainText('9.00');
   await expectNothingClipped(page, 'المخزون مع الهدر');
 });
+
+test('stock count: chosen products, differences, approval @api', async ({ page }) => {
+  test.slow(); // sign-up, receipt, count, approval
+  await signupOwner(page, 'بقالة الجرد', 'grocery');
+  await openNav(page, 'المخزون');
+  const milk = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'حليب لتر', exact: true }) });
+  await milk.getByRole('button', { name: 'تحديث مخزون حليب لتر' }).click();
+  const update = page.getByRole('dialog', { name: 'تحديث مخزون حليب لتر' });
+  await update.getByLabel('الكمية', { exact: true }).fill('10');
+  await update.getByLabel('تكلفة القطعة').fill('4.50');
+  await update.getByRole('button', { name: 'حفظ' }).click();
+  await expect(milk).toContainText('الكمية: 10');
+
+  await page.getByRole('button', { name: 'جرد المخزون' }).click();
+  const start = page.getByRole('dialog', { name: 'جرد المخزون' });
+  await start.getByLabel('منتجات أختارها').check();
+  await start.getByLabel('حليب لتر', { exact: true }).check();
+  await start.getByRole('button', { name: 'بدء الجرد' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'جرد رقم 1' })).toBeVisible();
+  await expect(page.getByText('المتوقع: 10')).toBeVisible();
+
+  await page.getByRole('button', { name: 'إرسال للاعتماد' }).click();
+  await expect(page.getByText('أدخل الكمية الموجودة لكل منتج في الجرد.')).toBeVisible();
+  await page.getByLabel('الموجود من حليب لتر').fill('8');
+  await page.getByLabel('الموجود من حليب لتر').blur();
+  await expect(page.getByText('الفرق: -2')).toBeVisible();
+  await page.getByRole('button', { name: 'إرسال للاعتماد' }).click();
+  await expect(page.getByText('بانتظار الاعتماد')).toBeVisible();
+  await expect(page.locator('p').filter({ hasText: 'قيمة الفروقات' })).toContainText('-9.00');
+  await expectNothingClipped(page, 'الجرد');
+  await page.getByRole('button', { name: 'اعتماد الجرد' }).click();
+  await expect(page.getByText('معتمد', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'العودة إلى المخزون' }).click();
+  await expect(milk).toContainText('الكمية: 8');
+});

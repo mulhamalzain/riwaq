@@ -14,6 +14,7 @@ PERMISSIONS: Final[dict[str, str]] = {
     "catalog.edit": "تعديل المنتجات والأسعار",
     "inventory.view": "عرض المخزون",
     "inventory.edit": "تعديل المخزون",
+    "inventory.approve": "اعتماد الجرد",
     "customers.view": "عرض العملاء",
     "customers.edit": "تعديل العملاء",
     "records.view": "عرض السجلات المخصصة",

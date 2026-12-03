@@ -42,3 +42,37 @@ export function useWaste() {
     queryFn: () => api<{ items: WasteEntry[]; total_value: number; without_cost: number }>('/stock/waste'),
   });
 }
+
+/** M11.3: a stock count. Differences and values come from the server. */
+export type CountStatus = 'open' | 'submitted' | 'approved' | 'cancelled';
+
+export interface CountLine {
+  product_id: string;
+  name: string;
+  by_weight: boolean;
+  expected_milli: number;
+  counted_milli: number | null;
+  difference_milli: number | null;
+  value: number | null;
+}
+
+export interface StockCount {
+  id: string;
+  number: number;
+  status: CountStatus;
+  full_count: boolean;
+  created_at: string;
+  lines: CountLine[];
+  counted: number;
+  total_value: number;
+}
+
+export type CountSummary = Omit<StockCount, 'lines' | 'counted' | 'total_value'>;
+
+export function useCounts() {
+  return useQuery({ queryKey: ['stock', 'counts'], queryFn: () => api<{ items: CountSummary[] }>('/stock/counts') });
+}
+
+export function useCount(id: string) {
+  return useQuery({ queryKey: ['stock', 'count', id], queryFn: () => api<StockCount>(`/stock/counts/${id}`) });
+}
