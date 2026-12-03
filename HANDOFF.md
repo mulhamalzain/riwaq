@@ -326,7 +326,12 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 **بعد M10.4 (2026-12-03):** عاد بناء Docker بعد انقطاع DNS (تنزيل الحزم أخذ ~20 دقيقة)، والحاويتان على آخر التزام (النسخة اليدوية لم تعد لازمة). على 8080 الجديد فشل path6 على 4 أجهزة ثم 3 بعامل واحد — **كلها تجاوز مهلة الاختبار كله (90 ث) في خطوات متأخرة بعد نجاح ما قبلها**؛ القياس: 6 تشغيلات بعامل واحد في 6.7 دقيقة (~67 ث للواحد، وبعضها فوق 90). رُفعت مهلة **هذا الاختبار وحده** إلى 180 ث مع القياس مكتوبًا في الملف (`c746621`). بعدها 4/6، والاثنان (خطأ كتابة ملف تتبع على القرص، وشاشة المطبخ في التبويب الثاني أبطأ من 10 ث) نجحا عند الإعادة 2/2.
 - **حادثة صادقة:** الالتزام `c746621` دخل بدون تحديث HANDOFF لأن خطوة Python تعطلت بخطأ نظام (`Failed to import encodings`، قراءة `python314.zip`) والأوامر لم تُربط بـ`&&` — الخطأ نفسه في قاعدة CLAUDE.md. أُضيف التحديث في الالتزام التالي.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.5 حجز الطاولات (التاريخ والوقت والعدد والقسم، «لم يحضر»، منع حجز متداخل لنفس الطاولة بقيد قاعدة البيانات نفسه من M9.4). اقرأ 13.8 (الحجوزات). أول ملف `templates/gallery.json` و`services/api/app/config_engine/schedule.py`. أول أمر: `git fetch origin && git status`.
+**M10.5 منجز (2026-12-03) — حجز الطاولات (PRD 13.8 «الحجوزات»).** شاشة جاهزة «حجز الطاولات» في `templates/gallery.json` (`table_booking`) مفعّلة للمطعم (`profiles.json`): «الطاولة» (طاولة 1–6 خيارات يعدّلها المالك)، «عدد الأشخاص»، «الموعد»، «المدة بالدقائق» (90 افتراضيًا)، «حالة الحجز» (مؤكد/حضر/لم يحضر)، بتقويم ونموذج. تعيد استعمال `schedule` وقيد قاعدة البيانات من M9.4: الطاولة نفسها في وقت متداخل ← «هذا الموعد محجوز عند طاولة 1. اختر وقتًا آخر.». لا كود واجهة جديد (الشاشة من الإعدادات).
+- **الاختبار أولًا:** `tests/test_table_booking.py` (2) فشل الأول قبل الكود (الثاني يحرس أن البقالة لا تراها فنجح من البداية) ثم 188 ناجحًا مع المعرض والملفات والقوائم. `e2e/tests/table-booking.spec.ts` فشل على البناء القديم (لا رابط) ثم 2/6 بالتوازي و**4/4 الباقية بعامل واحد** (الحجز الثالث كان أبطأ من 10 ث تحت الحمل).
+- **حدود معروفة:** خيارات «الطاولة» في الحجز منفصلة عن قائمة الطاولات في `/tables` (M10.1) — ربطهما مع M10.7. التذكير قبل الحجز وقائمة الانتظار والعربون الاختياري لم تُنفّذ.
+- **⚠ Docker:** انقطع DNS داخل Docker مرة ثانية فلم تُبنَ الصور؛ نُسخ `templates/profiles.json` و`gallery.json` إلى حاوية api (`/srv/templates`) وأُعيد تشغيلها — مؤقت حتى يعود البناء: `docker compose --env-file .env -f infra/docker-compose.yml up -d --build`.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.6 e2e المسار 6 كاملًا + تشغيل M10 الكامل (`python scripts/tasks.py test-e2e`) بعد إعادة بناء Docker، ثم M10.7 مخطط الطاولات البصري (وربط خيارات حجز الطاولة بقائمة الطاولات، وتعليم «الطاولات» في القائمة في وضع الطاولة). أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -438,7 +443,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M10.5 table reservations","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M10.6 path 6 + full M10 run","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -608,7 +613,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M10.2 | kitchen screen (KDS): new items appear in real time in a second tab (SSE over Redis pub/sub), «بدأ التحضير» → «جاهز» | منجز بدليل 2026-12-03 (API 9/9، e2e 12/12) |
 | M10.3 | order status screen for customers: «قيد التحضير» / «جاهز» numbers, read-only | منجز بدليل 2026-12-03 (API 11/11، e2e 6/6) |
 | M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | منجز بدليل 2026-12-03 (API 16/16، e2e 23/24 + webkit وحده 2/2) |
-| M10.5 | table reservations: date, time, people, section; no-show; reuses the appointments constraint per table | مفتوح |
+| M10.5 | table reservations: date, time, people, section; no-show; reuses the appointments constraint per table | منجز بدليل 2026-12-03 (API 188، e2e 2/6 + 4/4 بعامل واحد) |
 | M10.6 | e2e path 6 (two tabs) + full M10 run | مفتوح |
 | M10.7 | visual table plan (drag and drop, shapes, seats) — after M10.1-M10.6 | مفتوح |
 

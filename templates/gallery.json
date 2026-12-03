@@ -44,6 +44,28 @@
       ]
     },
     {
+      "id": "table_booking",
+      "title": "حجز الطاولات",
+      "summary": "حجوزات الطاولات بالوقت وعدد الأشخاص، بلا حجز متداخل.",
+      "entity": {
+        "key": "table_booking", "label": "حجز طاولة", "label_plural": "حجوزات الطاولات", "storage": "records", "title_field": "customer_name",
+        "schedule": { "provider_field": "table", "start_field": "starts_at", "duration_field": "duration", "gap_minutes": 0 },
+        "fields": [
+          { "key": "customer_name", "label": "اسم العميل", "type": "short_text", "required": true, "searchable": true, "max_length": 120, "show_in": ["list", "detail"] },
+          { "key": "phone", "label": "رقم الجوال", "type": "phone", "show_in": ["list", "detail"] },
+          { "key": "people", "label": "عدد الأشخاص", "type": "number", "required": true, "default": 2, "min": 1, "max": 50, "show_in": ["list", "detail"] },
+          { "key": "table", "label": "الطاولة", "type": "select", "required": true, "default": "table_1", "show_in": ["list", "detail"], "options": [{ "value": "table_1", "label": "طاولة 1" }, { "value": "table_2", "label": "طاولة 2" }, { "value": "table_3", "label": "طاولة 3" }, { "value": "table_4", "label": "طاولة 4" }, { "value": "table_5", "label": "طاولة 5" }, { "value": "table_6", "label": "طاولة 6" }] },
+          { "key": "starts_at", "label": "الموعد", "type": "datetime", "required": true, "show_in": ["list", "detail"] },
+          { "key": "duration", "label": "المدة بالدقائق", "type": "number", "required": true, "default": 90, "min": 15, "max": 600, "show_in": ["detail"] },
+          { "key": "status", "label": "حالة الحجز", "type": "select", "required": true, "default": "confirmed", "show_in": ["list", "detail"], "options": [{ "value": "confirmed", "label": "مؤكد" }, { "value": "arrived", "label": "حضر" }, { "value": "no_show", "label": "لم يحضر" }] }
+        ]
+      },
+      "views": [
+        { "key": "table_booking_calendar", "label": "حجز الطاولات", "type": "calendar", "date_field": "starts_at" },
+        { "key": "table_booking_form", "label": "حجز طاولة جديد", "type": "form", "sections": [{ "key": "main", "label": "بيانات الحجز", "fields": ["customer_name", "phone", "people", "table", "starts_at", "duration", "status"] }] }
+      ]
+    },
+    {
       "id": "chair_booking",
       "title": "حجز كرسي",
       "summary": "مواعيد الحلاقة على تقويم واضح.",
