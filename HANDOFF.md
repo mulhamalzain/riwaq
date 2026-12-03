@@ -291,7 +291,12 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الاختبار أولًا:** `tests/test_starter_catalogs.py` (49 حالة: الحجم 10–25، أسماء غير مكررة، فئة موجودة، سعر 1–50,000 ر.س بمضاعفات 25 هللة) فشل في 45 نوعًا ثم نجح كله. اختبار قائم `test_starter_items_can_be_added_later_once` كان يثبت عدد الخياط 6؛ صار يأخذ العدد من القالب (10) — نتيجة مباشرة للمطلوب لا إضعاف.
 - **الأرقام:** starter_catalogs + profiles + pos_api + gallery: 196 ناجحًا.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.8c `python scripts/tasks.py seed`: محل تجريبي لكل قالب في قاعدة Compose المحلية (مستخدم تجريبي، صندوق مفتوح، بعض المبيعات والسجلات)، يمكن إعادة تشغيله دون تكرار. السطر `"seed": not_yet(...)` في `scripts/tasks.py`. أول أمر: `git fetch origin && git status`.
+**M9.8c منجز (2026-12-03) — `python scripts/tasks.py seed`: محل تجريبي لكل نوع نشاط (49).** `services/api/app/seed.py` يبني كل محل عبر الواجهة البرمجية العامة كما يفعل المالك: رمز تحقق من صندوق التطوير (`/api/v1/dev/sms/{phone}`، بيئة dev فقط)، محل باسم «محل تجريبي: {النوع}»، فتح الصندوق بـ200 ر.س، وبيعة واحدة نقدًا لأول منتج غير وزني حتى لا تكون الرئيسية فارغة. أرقام ثابتة: `0559000000` + ترتيب النوع في `business_types.json` (المطعم 0559000000، المقهى 0559000001، البقالة 0559000014، الحلاق 0559000030، الخياط 0559000032، المغسلة 0559000034). إعادة التشغيل لا تكرر شيئًا (يتخطى رقمًا له محل)، ويرفض أي خادم غير هذا الجهاز. المخرجات UTF-8 حتى لا يتعطل على نافذة ويندوز.
+- **الاختبار أولًا:** `tests/test_seed.py` (6: محل جاهز ومنتجات ≥10 وبيعة واحدة، عدم التكرار، الأرقام، رفض الخوادم الأخرى) فشل (الوحدة غير موجودة) ثم نجح.
+- **تشغيل حقيقي على Compose:** الأول تعطل عند الطباعة العربية (UnicodeEncodeError cp1252) بعد إنشاء أول محل ← أُصلح؛ الثاني `seed_exit=0`: «جاهز» 48 و«موجود من قبل» 1؛ الثالث: «موجود من قبل» 49 و«جاهز» 0. فتحتُ محل الحلاق 0559000030 على 8080 بنفسي: «أهلًا بك في محل تجريبي: حلاق رجالي».
+- **ملاحظة:** Docker أعاد التشغيل وحده أثناء العمل (حاويتا web وs3 كانتا متوقفتين)؛ شُغّلت الحزمة كاملة بـ`up -d`.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** نهاية M9: e2e الكامل `python scripts/tasks.py test-e2e` (خلفية) ومراجعة الفرق، ثم M10 (المطبخ والطاولات — المسار 6 في 18.2). اقرأ 13.7 و13.8 في PRD أولًا. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -403,7 +408,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.8c seed","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M9 end: full e2e, then M10","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -564,7 +569,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | منجز بدليل 2026-12-02 (5a e07eb77، 5b 4e0a6b5، 5c؛ grocery e2e 18/18) |
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | منجز بدليل 2026-12-03 (قواعد حتمية؛ التوليد بالنموذج لم يُنفّذ) |
 | M9.7 | change business type later: merge or replace (PRD 11.4) | منجز بدليل 2026-12-03 |
-| M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | جزئي: 8a و8b منجزان بدليل 2026-12-03؛ 8c (seed) مفتوح |
+| M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | منجز بدليل 2026-12-03 (8a e9ac151، 8b fdffa9f، 8c) |
 
 ## UX-1 — owner walkthrough fixes (2026-11-29)
 | id | item | status |

@@ -118,6 +118,11 @@ def test_api() -> None:
     run(["uv", "run", "pytest", "-q"], cwd=API)
 
 
+def seed() -> None:
+    # M9.8c: one demo shop per business type on the running Compose stack (http://localhost:8080).
+    run(["uv", "run", "python", "-m", "app.seed"], cwd=API)
+
+
 def test_web() -> None:
     # Unit tests only. E2E is its own step (PRD 18.6); running it here in parallel with
     # Vitest starved WebKit and caused axe timeouts.
@@ -177,7 +182,7 @@ TASKS: dict[str, Callable[[], None]] = {
     "test-web": test_web,
     "build": build,
     "test-e2e": test_e2e,
-    "seed": not_yet("M9 (templates)"),
+    "seed": seed,
     "test-all": test_all,
     "verify": verify,
     "hooks": hooks,
