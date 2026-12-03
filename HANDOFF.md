@@ -287,7 +287,11 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الاختبار أولًا:** `tests/test_samples.py` فشل (KeyError ids) ثم نجح؛ `e2e/tests/samples.spec.ts` فشل على البناء القديم (الزر غير موجود) ثم نجح.
 - **الأرقام:** API ذات الصلة 121؛ e2e samples+products على الأجهزة الستة 17/18؛ الفاشل `products.spec` على webkit عند زر «حذف» في صفحة المنتج (السطر 49) — تكرر في M9.6 أيضًا، ونجح وحده بعامل واحد **3/3** — دليل إضافي لـ**M18.x**.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.8b قوائم مبدئية 10–25 منتجًا/خدمة لكل قالب بأسعار مقترحة واقعية (`templates/profiles.json` → `catalog`)، مع اختبار في `tests/test_profiles.py` يفشل أولًا (كل نوع ≥ 10 و≤ 25، والمقهى له كتالوجه في `templates/cafe.json`). ثم M9.8c `python scripts/tasks.py seed` (السطر `"seed": not_yet(...)` في `scripts/tasks.py`). أول أمر: `git fetch origin && git status`.
+**M9.8b منجز (2026-12-03) — قوائم مبدئية 10–25 عنصرًا لكل نوع نشاط (PRD 11.1).** أُضيفت عناصر واقعية بأسعار مقترحة (بالهللة، مضاعفات 25) في فئات كل نوع الموجودة، دون تغيير أي عنصر قائم، لـ45 نوعًا (`templates/profiles.json`؛ المطعم والبقالة كانا ≥10، والمقهى له قائمته في `cafe.json` 14 عنصرًا، و«نشاط آخر» بلا أمثلة لأنه يُبنى من اختيارات المالك).
+- **الاختبار أولًا:** `tests/test_starter_catalogs.py` (49 حالة: الحجم 10–25، أسماء غير مكررة، فئة موجودة، سعر 1–50,000 ر.س بمضاعفات 25 هللة) فشل في 45 نوعًا ثم نجح كله. اختبار قائم `test_starter_items_can_be_added_later_once` كان يثبت عدد الخياط 6؛ صار يأخذ العدد من القالب (10) — نتيجة مباشرة للمطلوب لا إضعاف.
+- **الأرقام:** starter_catalogs + profiles + pos_api + gallery: 196 ناجحًا.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M9.8c `python scripts/tasks.py seed`: محل تجريبي لكل قالب في قاعدة Compose المحلية (مستخدم تجريبي، صندوق مفتوح، بعض المبيعات والسجلات)، يمكن إعادة تشغيله دون تكرار. السطر `"seed": not_yet(...)` في `scripts/tasks.py`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -399,7 +403,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9.8b starter catalogs","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M9.8c seed","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -560,7 +564,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.5 | path 5 grocery: barcode and weight sale, expiry alert, credit book and statement | منجز بدليل 2026-12-02 (5a e07eb77، 5b 4e0a6b5، 5c؛ grocery e2e 18/18) |
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | منجز بدليل 2026-12-03 (قواعد حتمية؛ التوليد بالنموذج لم يُنفّذ) |
 | M9.7 | change business type later: merge or replace (PRD 11.4) | منجز بدليل 2026-12-03 |
-| M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | جزئي: 8a (الحذف بضغطة) منجز بدليل 2026-12-03؛ 8b و8c مفتوحان |
+| M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | جزئي: 8a و8b منجزان بدليل 2026-12-03؛ 8c (seed) مفتوح |
 
 ## UX-1 — owner walkthrough fixes (2026-11-29)
 | id | item | status |

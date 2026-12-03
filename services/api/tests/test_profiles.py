@@ -148,7 +148,12 @@ async def test_starter_items_can_be_added_later_once(client: AsyncClient) -> Non
     s = await signup_tenant(client, name="خياط", business_type="tailor_men")
     await client.post("/api/v1/products/delete-samples", headers=s.auth)
     res = await client.post("/api/v1/data/products/add-samples", headers=s.auth)
-    assert res.status_code == 200 and res.json()["added"] == 6
+    # M9.8b: the tailor's starter list grew to 10 items; the count comes from the template.
+    from app.config_engine.templates import template_catalog
+
+    expected = len(template_catalog("tailor_men")["products"])
+    assert expected == 10
+    assert res.status_code == 200 and res.json()["added"] == expected
     items = (await client.get("/api/v1/data/products", headers=s.auth)).json()["items"]
     assert "تفصيل ثوب رسمي" in {i["data"]["name"] for i in items}
     again = await client.post("/api/v1/data/products/add-samples", headers=s.auth)
