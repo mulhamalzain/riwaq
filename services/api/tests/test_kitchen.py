@@ -124,3 +124,32 @@ async def test_the_stream_subscribes_before_it_says_connected() -> None:
     first = await response.body_iterator.__anext__()  # type: ignore[union-attr]
     events.append(f"sent {str(first).strip()}")
     assert events[:2] == ["subscribed", "sent : connected"]
+
+
+async def test_the_signal_comes_after_the_order_is_saved(
+    client: AsyncClient, owner_engine: Any
+) -> None:
+    """The kitchen refreshes the moment it hears «changed». If the signal went out before the
+    order was committed, that refresh would find nothing and wait for the 15 s timer (M10 run:
+    the order missed the kitchen on 3 devices)."""
+    from types import SimpleNamespace
+
+    from sqlalchemy import text
+
+    s = await signup_tenant(client, name="مطعم الإشارة", business_type="restaurant")
+    await open_shift(client, s)
+    app = client._transport.app  # type: ignore[attr-defined]
+    seen: list[int] = []
+
+    async def publish(_channel: str, _message: str) -> None:
+        async with owner_engine.connect() as conn:  # another connection: sees committed rows only
+            count = text("select count(*) from tickets where tenant_id = cast(:t as uuid)")
+            seen.append(int((await conn.execute(count, {"t": str(s.tenant_id)})).scalar_one()))
+
+    old = app.state.redis
+    app.state.redis = SimpleNamespace(publish=publish)
+    try:
+        await _order(client, s)
+    finally:
+        app.state.redis = old
+    assert seen == [1]

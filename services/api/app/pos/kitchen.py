@@ -10,7 +10,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 
@@ -35,8 +35,7 @@ def channel(tenant_id: uuid.UUID) -> str:
     return f"t/{tenant_id}/kitchen"
 
 
-async def notify_kitchen(request: Request, tenant_id: uuid.UUID) -> None:
-    """Tell open kitchen screens to refresh. Best effort: the timer covers a missed signal."""
+async def _publish(request: Request, tenant_id: uuid.UUID) -> None:
     redis = getattr(request.app.state, "redis", None)
     if redis is None:
         return
@@ -44,6 +43,13 @@ async def notify_kitchen(request: Request, tenant_id: uuid.UUID) -> None:
         await redis.publish(channel(tenant_id), "changed")
     except Exception:  # noqa: BLE001 - a lost signal must never fail the order itself
         return
+
+
+def notify_kitchen(tasks: BackgroundTasks, request: Request, tenant_id: uuid.UUID) -> None:
+    """Tell open kitchen screens to refresh. Best effort: the timer covers a missed signal.
+    Sent as a background task, i.e. after the response, so after the transaction committed:
+    a screen that refreshes on the signal must find the change (M10 end run)."""
+    tasks.add_task(_publish, request, tenant_id)
 
 
 @router.get("/kitchen")
@@ -69,6 +75,7 @@ async def kitchen_step(
     step: Literal["start", "ready", "served"],
     ctx: Kitchen,
     request: Request,
+    tasks: BackgroundTasks,
 ) -> dict[str, Any]:
     await _ticket(ctx.db, ticket_id, lock=True)  # 404 for another shop's ticket (RLS)
     sources, target = STEPS[step]
@@ -79,7 +86,7 @@ async def kitchen_step(
         ),
         {"to": target, "t": ticket_id, "from": list(sources)},
     )
-    await notify_kitchen(request, ctx.principal.tenant_id)
+    notify_kitchen(tasks, request, ctx.principal.tenant_id)
     return await ticket_payload(ctx.db, ticket_id)
 
 

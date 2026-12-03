@@ -337,7 +337,13 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الاختبار أولًا:** `tests/test_table_plan.py` (3) فشل 2 قبل الكود (الثالث، عزل محل آخر، نجح لأن المسار لم يكن موجودًا فأعاد 404) ثم نجح، و8/8 مع الطلبات. `e2e/tests/table-plan.spec.ts` فشل على البناء القديم (لا «ترتيب الطاولات») ثم مع tables **12/12** على الأجهزة الستة. لقطات 1440/390 فاتح/داكن فُحصت.
 - **لم يُنفّذ:** السحب بالفأرة (البديل بالاختيار ثم المكان يغطي الحاجة ويعمل للجميع)، وربط خيارات «الطاولة» في «حجز الطاولات» بقائمة الطاولات (ما زالت خيارات يعدّلها المالك في المصمّم)، والأقسام المتعددة من الواجهة (الخادم يقبل `section` في `POST /tables`).
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** نهاية M10: e2e الكامل بعد آخر تغيير (`python scripts/tasks.py test-e2e`)، ثم M11 المخزون المتقدم (اقرأ قسم المخزون في PRD 13.x). أول أمر: `git fetch origin && git status`.
+**نهاية M10 (2026-12-03):** التشغيل الكامل `python scripts/tasks.py test-e2e` بعد M10.7 (`7ebfd38`): **559/567** في 53.9 دقيقة. الفاشلة: kitchen المباشر (chromium، iphone-se، pixel-7)، order-status (chromium)، axe لشاشة المقهى ×2 على webkit، cafe على iphone-13، templates الخياط على iphone-13.
+- **السبب الجذري لفشل المطبخ (بدليل):** إشارة «changed» كانت تُرسل داخل الطلب **قبل** حفظ المعاملة (الحفظ عند انتهاء الاعتمادية)، فتحدّث شاشة المطبخ فورًا ولا تجد الطلب، ثم تنتظر مؤقت 15 ث. اختبار `test_the_signal_comes_after_the_order_is_saved` (يعدّ طلبات المحل من اتصال آخر لحظة الإشارة) فشل أولًا `assert [0] == [1]`.
+- **الإصلاح:** `notify_kitchen` صارت مهمة خلفية (`BackgroundTasks`) تعمل بعد الرد، أي بعد الحفظ (الاعتمادية بنطاق `function` تحفظ قبل الرد). في `open_ticket` و`add_round` و`kitchen_step`. الاختبار نجح، و13/13 مع الطلبات وحالة الطلب. (أول نسخة من الاختبار عدّت طلبات كل المحلات لأن اتصال المالك يتجاوز RLS فأعطت `[4]` في الحزمة؛ قيّدتُها بـ`tenant_id` وتأكدتُ أنها ما زالت تفشل على الكود القديم `[0]`.)
+- **e2e بعد الإصلاح على 8080 (بناء جديد، المحوّل الوهمي):** kitchen + order-status + restaurant-path6 على الأجهزة الستة **18/18** في 3.0 دقيقة. ثم أُعيدت حاوية api إلى Ollama.
+- **لم يُعَد التشغيل الكامل** بعد هذا الإصلاح الصغير (الخادم فقط)؛ يدخل في التشغيل الكامل لنهاية M11. فشل axe/cafe/templates على webkit وiphone-13 مسجّل للمتابعة في M18.x (نجحت عند الإعادة في M10.6).
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M11.1 شاشة المخزون. الاختبار مكتوب وغير مُشغّل بعد: `services/api/tests/test_stock.py` (غير ملتزم عند هذا الالتزام، نُقل جانبًا أثناء الدفع). أول أمر: `cd services/api && uv run pytest tests/test_stock.py -q` (يجب أن يفشل).
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -620,8 +626,22 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M10.3 | order status screen for customers: «قيد التحضير» / «جاهز» numbers, read-only | منجز بدليل 2026-12-03 (API 11/11، e2e 6/6) |
 | M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | منجز بدليل 2026-12-03 (API 16/16، e2e 23/24 + webkit وحده 2/2) |
 | M10.5 | table reservations: date, time, people, section; no-show; reuses the appointments constraint per table | منجز بدليل 2026-12-03 (API 188، e2e 2/6 + 4/4 بعامل واحد) |
-| M10.6 | e2e path 6 (two tabs) + full M10 run | منجز بدليل 2026-12-03 (559/561، الاثنان نجحا عند الإعادة) |
+| M10.6 | e2e path 6 (two tabs) + full M10 run | منجز بدليل 2026-12-03 (559/561، الاثنان نجحا عند الإعادة؛ بعد M10.7: 559/567 وإصلاح إشارة المطبخ، 18/18) |
 | M10.7 | visual table plan (drag and drop, shapes, seats) — after M10.1-M10.6 | منجز بدليل 2026-12-03 (API 8/8، e2e 12/12) |
+
+## M11 — advanced stock (split 2026-12-03, PRD 13.5)
+| id | item | status |
+|---|---|---|
+| M11.1 | stock screen: balance per product, receive (purchase) and adjust with a reason, per-product low-stock level, negative allowed with a warning | مفتوح |
+| M11.2 | waste: record with reason and value (cost) | مفتوح |
+| M11.3 | stock count: full or partial, differences and their value, manager approval | مفتوح |
+| M11.4 | recipes: ingredients with quantities and units (g, ml, piece) with conversion, deducted on sale, computed cost | مفتوح |
+| M11.5 | production orders: a batch deducts ingredients and adds the product | مفتوح |
+| M11.6 | suppliers and purchase invoices: partial receipt, paid and remaining, weighted average cost | مفتوح |
+| M11.7 | transfers between branches: request → send → receive | مفتوح |
+| M11.8 | reorder suggestion from average sales + «أرسل الطلب للمورّد عبر واتساب» (wa.me link, no API) | مفتوح |
+| M11.9 | batches with expiry, first-expiring sold first | مفتوح |
+| M11.10 | bulk edit (prices, categories, tax) and Excel import/export | مفتوح |
 
 ## UX-1 — owner walkthrough fixes (2026-11-29)
 | id | item | status |
