@@ -14,12 +14,13 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 
-from app.core.deps import TenantContext, require
+from app.core.deps import TenantContext, member, require
 from app.pos.tickets import _ticket, ticket_payload
 
 router = APIRouter(prefix="/api/v1", tags=["kitchen"])
 
 Kitchen = Annotated[TenantContext, Depends(require("kds.view"))]
+Member = Annotated[TenantContext, Depends(member())]
 
 HEARTBEAT_S = 15.0
 # Which items each step moves, and where to.
@@ -82,9 +83,7 @@ async def kitchen_step(
     return await ticket_payload(ctx.db, ticket_id)
 
 
-@router.get("/kitchen/stream")
-async def kitchen_stream(ctx: Kitchen, request: Request, once: bool = False) -> StreamingResponse:
-    tenant_id = ctx.principal.tenant_id
+def _event_stream(request: Request, tenant_id: uuid.UUID, once: bool) -> StreamingResponse:
     redis = getattr(request.app.state, "redis", None)
 
     async def events() -> AsyncIterator[str]:
@@ -113,3 +112,36 @@ async def kitchen_stream(ctx: Kitchen, request: Request, once: bool = False) -> 
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/kitchen/stream")
+async def kitchen_stream(ctx: Kitchen, request: Request, once: bool = False) -> StreamingResponse:
+    return _event_stream(request, ctx.principal.tenant_id, once)
+
+
+# ---------------------------------------------------------- order status (M10.3)
+
+
+@router.get("/orders/status")
+async def order_status(ctx: Member) -> dict[str, list[int]]:
+    """For the customers' screen: numbers only, no names or amounts."""
+    rows = await ctx.db.execute(
+        text(
+            "select t.number, bool_and(i.kitchen_status = 'ready') as ready "
+            "from tickets t join ticket_items i on i.ticket_id = t.id "
+            "where t.status = 'open' and i.kitchen_status <> 'served' "
+            "group by t.id, t.number order by t.number"
+        )
+    )
+    preparing: list[int] = []
+    ready: list[int] = []
+    for r in rows:
+        (ready if r.ready else preparing).append(int(r.number))
+    return {"preparing": preparing, "ready": ready}
+
+
+@router.get("/orders/status/stream")
+async def order_status_stream(
+    ctx: Member, request: Request, once: bool = False
+) -> StreamingResponse:
+    return _event_stream(request, ctx.principal.tenant_id, once)

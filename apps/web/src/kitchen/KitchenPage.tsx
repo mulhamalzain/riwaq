@@ -1,44 +1,15 @@
 import { Button, Card, EmptyState, ReceiptIllustration, Skeleton } from '@riwaq/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import { useLiveRefresh } from '../lib/liveRefresh';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
-import { useSession } from '../lib/session';
 import { formatKilos } from '../pos/weigh';
 import type { Ticket } from '../tables/api';
 
 const REFRESH_MS = 15_000; // safety net if the live stream drops
 const STEPS = ['start', 'ready', 'served'] as const;
-
-/** Listens to the server's stream and refreshes the list the moment a table sends an order. */
-function useKitchenStream() {
-  const client = useQueryClient();
-  const token = useSession((s) => s.accessToken);
-  useEffect(() => {
-    if (!token) return;
-    const stop = new AbortController();
-    void (async () => {
-      try {
-        const res = await fetch('/api/v1/kitchen/stream', {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: stop.signal,
-        });
-        const reader = res.body?.getReader();
-        const decoder = new TextDecoder();
-        while (reader) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          if (decoder.decode(value, { stream: true }).includes('data: changed')) {
-            void client.invalidateQueries({ queryKey: ['kitchen'] });
-          }
-        }
-      } catch {
-        // Stream closed or offline: the timer keeps the list fresh.
-      }
-    })();
-    return () => stop.abort();
-  }, [token, client]);
-}
 
 function minutesAgo(iso: string, now: number): number {
   return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
@@ -53,7 +24,7 @@ export function KitchenPage() {
     queryFn: () => api<{ items: (Ticket & { created_at: string })[] }>('/kitchen'),
     refetchInterval: REFRESH_MS,
   });
-  useKitchenStream();
+  useLiveRefresh('/kitchen/stream', ['kitchen']);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -77,7 +48,11 @@ export function KitchenPage() {
 
   return (
     <main className="flex flex-col gap-4 p-4">
-      <h1 className="text-2xl text-text">{t('kitchen.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl text-text">{t('kitchen.title')}</h1>
+        {/* M10.3: the customers' screen opens in its own tab (often a TV in the shop). */}
+        <Link to="/order-status" target="_blank" className="inline-flex min-h-11 items-center text-primary underline">{t('kitchen.statusScreen')}</Link>
+      </div>
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       {board.isPending ? (
         <div aria-busy="true" className="grid gap-3 md:grid-cols-3"><Skeleton className="h-40" /><Skeleton className="h-40" /></div>

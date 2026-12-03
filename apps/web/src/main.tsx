@@ -23,6 +23,7 @@ const ViewPage = lazy(() =>
   }),
 );
 
+const OrderStatusPage = lazy(() => import('./kitchen/OrderStatusPage').then((m) => ({ default: m.OrderStatusPage })));
 const CallPage = lazy(() => import('./renderer/CallPage').then((m) => ({ default: m.CallPage })));
 
 const withShell = (load: () => Promise<{ default: () => React.ReactElement }>) => lazy(load);
@@ -107,6 +108,7 @@ if (root) {
                 </RequireSession>
               }
             />
+            <Route path="/order-status" element={<RequireSession need="tenant"><OrderStatusPage /></RequireSession>} />
             <Route path="/kitchen" element={<RequireSession need="tenant"><KitchenPage /></RequireSession>} />
             <Route path="/tables" element={<RequireSession need="tenant"><TablesPage /></RequireSession>} />
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />

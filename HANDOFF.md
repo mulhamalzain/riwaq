@@ -312,7 +312,10 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **أثر جانبي أُصلح في الاختبارات:** على جوال المطعم صار «الطاولات» و«شاشة المطبخ» في الشريط السفلي و«المنتجات» تحت «المزيد»؛ مساعد `menuLoaded` كان يفترض «المنتجات» ظاهرة، فصار يقبل «المنتجات» أو زر «المزيد» (كلاهما يظهر بعد تحميل شاشات المحل).
 - **الأرقام:** API tickets+kitchen 9/9؛ e2e kitchen+tables على الأجهزة الستة **12/12**. لقطات 390/1440 فاتح/داكن فُحصت.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.3 شاشة حالة الطلبات للعملاء («قيد التحضير» / «جاهز» بالأرقام، للقراءة فقط، تتحدث من البث نفسه). أول ملف `services/api/app/pos/kitchen.py`. أول أمر: `git fetch origin && git status`.
+**M10.3 منجز (2026-12-03) — شاشة حالة الطلبات للعملاء (PRD 13.8).** `GET /orders/status` (أي عضو في المحل: شاشة في المحل تعمل بحساب أي موظف؛ أرقام فقط بلا أسماء ولا مبالغ): «قيد التحضير» = طلب مفتوح فيه صنف لم يجهز، «جاهز» = كل أصنافه غير المقدّمة جاهزة، ويختفي بعد «قُدّم». `GET /orders/status/stream` بالبث نفسه (`_event_stream` مشترك في `app/pos/kitchen.py`). الواجهة: `/order-status` بلا قائمة، عمودان كبيران «قيد التحضير» و«جاهز» (الجاهز بحد ولون النجاح)، ورابط «شاشة حالة الطلبات» في شاشة المطبخ يفتح تبويبًا جديدًا. خطّاف البث صار مشتركًا `apps/web/src/lib/liveRefresh.ts`.
+- **الاختبار أولًا:** `tests/test_order_status.py` (2) كتبتُه أثناء دفع M10.2 فرفض الخطاف الدفع (2 فاشلان من 497) — خطأ مني في التوقيت، وهو في الوقت نفسه دليل الفشل أولًا؛ نُفّذ الخادم ثم نجح 11/11 مع المطبخ والطاولات، وأُعيد الدفع فنجح. `e2e/tests/order-status.spec.ts` فشل على البناء القديم (لا رابط) ثم فشل 6/6 لخطأ في الاختبار نفسه (ضغط «جاهز» قبل «بدأ التحضير»)، وبعد إصلاحه **6/6** (الرقم ينتقل إلى «جاهز» خلال 5 ث). kitchen.spec أُعيد: 5/6 والسادس `ERR_NETWORK_CHANGED` من الجهاز عند فتح صفحة الدخول، ونجح وحده مرتين.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.4 دفع طلب الطاولة: كاملًا، أو مقسومًا بالتساوي (عدة دفعات على فاتورة واحدة)، أو بالأصناف (فاتورة لكل شخص)؛ الطلب يصير `paid` والطاولة «متاحة». أول ملف `services/api/app/pos/tickets.py` و`services/api/app/pos/router.py` (`create_sale`). أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -424,7 +427,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M10.3 order status screen","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M10.4 pay a ticket, split bill","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -592,7 +595,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 |---|---|---|
 | M10.1 | open tickets: dine-in order on a table, items added in rounds, not paid yet; tables and sections (simple list, status «متاحة»/«مشغولة»/«تنتظر الحساب» with text) | منجز بدليل 2026-12-03 (API 14/14، e2e 6/6) |
 | M10.2 | kitchen screen (KDS): new items appear in real time in a second tab (SSE over Redis pub/sub), «بدأ التحضير» → «جاهز» | منجز بدليل 2026-12-03 (API 9/9، e2e 12/12) |
-| M10.3 | order status screen for customers: «قيد التحضير» / «جاهز» numbers, read-only | مفتوح |
+| M10.3 | order status screen for customers: «قيد التحضير» / «جاهز» numbers, read-only | منجز بدليل 2026-12-03 (API 11/11، e2e 6/6) |
 | M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | مفتوح |
 | M10.5 | table reservations: date, time, people, section; no-show; reuses the appointments constraint per table | مفتوح |
 | M10.6 | e2e path 6 (two tabs) + full M10 run | مفتوح |

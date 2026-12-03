@@ -151,11 +151,17 @@
     "startDesigner": "ابدأ ثم عدّل في المصمّم",
     "change": "تعديل الاختيارات"
   },
+  "orderStatus": {
+    "title": "حالة الطلبات — {{shop}}",
+    "preparing": "قيد التحضير",
+    "ready": "جاهز"
+  },
   "kitchen": {
     "title": "شاشة المطبخ",
     "empty": "لا توجد طلبات للتحضير الآن.",
     "ticket": "طلب {{number}} · {{table}}",
     "takeaway": "سفري",
+    "statusScreen": "شاشة حالة الطلبات",
     "line": "{{qty}} × {{name}}",
     "minutes_zero": "الآن",
     "minutes_one": "منذ دقيقة",
