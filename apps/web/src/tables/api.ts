@@ -11,6 +11,11 @@ export interface DiningTable {
   section: string | null;
   status: TableStatus;
   ticket_id: string | null;
+  /** M10.7: place on the section's plan (12 columns x 8 rows), shape, minutes seated. */
+  shape: 'square' | 'round' | 'rect';
+  x: number;
+  y: number;
+  seated_minutes: number | null;
 }
 
 export interface TicketItem {

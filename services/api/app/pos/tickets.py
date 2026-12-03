@@ -34,6 +34,19 @@ class TableIn(BaseModel):
     section: str | None = Field(default=None, min_length=1, max_length=60)
 
 
+PLAN_COLUMNS = frozenset({"name", "seats", "shape", "x", "y"})
+
+
+class TablePatch(BaseModel):
+    """M10.7: what the owner edits on the plan (place, shape, seats, name)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    seats: int | None = Field(default=None, ge=1, le=50)
+    shape: Literal["square", "round", "rect"] | None = None
+    x: int | None = Field(default=None, ge=0, le=11)
+    y: int | None = Field(default=None, ge=0, le=7)
+
+
 class TicketItemIn(BaseModel):
     product_id: uuid.UUID
     qty_milli: int = Field(gt=0, le=1_000_000)
@@ -73,18 +86,23 @@ async def add_table(
     db: AsyncSession, tenant_id: uuid.UUID, name: str, seats: int, section: str
 ) -> uuid.UUID:
     tid = uuid7()
+    section_id = await _section_id(db, tenant_id, section)
+    # M10.7: the next free place on the section's grid, row by row.
+    taken = {
+        (r.x, r.y)
+        for r in await db.execute(
+            text("select x, y from dining_tables where section_id=:s and deleted_at is null"),
+            {"s": section_id},
+        )
+    }
+    x, y = next(((c, r) for r in range(8) for c in range(12) if (c, r) not in taken), (0, 0))
     await db.execute(
         text(
-            "insert into dining_tables (id, tenant_id, section_id, name, seats, sort) values "
-            "(:id, :t, :s, :n, :seats, (select coalesce(max(sort), -1) + 1 from dining_tables))"
+            "insert into dining_tables (id, tenant_id, section_id, name, seats, sort, x, y) values "
+            "(:id, :t, :s, :n, :seats, (select coalesce(max(sort), -1) + 1 from dining_tables), "
+            ":x, :y)"
         ),
-        {
-            "id": tid,
-            "t": tenant_id,
-            "s": await _section_id(db, tenant_id, section),
-            "n": name,
-            "seats": seats,
-        },
+        {"id": tid, "t": tenant_id, "s": section_id, "n": name, "seats": seats, "x": x, "y": y},
     )
     return tid
 
@@ -208,8 +226,10 @@ async def _notify(request: Request, ctx: TenantContext) -> None:
 async def list_tables(ctx: Seller) -> dict[str, Any]:
     rows = await ctx.db.execute(
         text(
-            "select d.id, d.name, d.seats, s.name as section, t.id as ticket_id, "
-            "t.bill_requested_at from dining_tables d "
+            "select d.id, d.name, d.seats, d.shape, d.x, d.y, s.name as section, "
+            "t.id as ticket_id, t.bill_requested_at, "
+            "floor(extract(epoch from now() - t.created_at) / 60) as seated "
+            "from dining_tables d "
             "left join table_sections s on s.id = d.section_id "
             "left join tickets t on t.table_id = d.id and t.status = 'open' "
             "where d.deleted_at is null order by s.sort nulls first, d.sort, d.id"
@@ -228,6 +248,10 @@ async def list_tables(ctx: Seller) -> dict[str, Any]:
                 "section": r.section,
                 "status": status,
                 "ticket_id": str(r.ticket_id) if r.ticket_id else None,
+                "shape": r.shape,
+                "x": r.x,
+                "y": r.y,
+                "seated_minutes": int(r.seated) if r.ticket_id else None,
             }
         )
     return {"items": items}
@@ -248,6 +272,44 @@ async def create_table(body: TableIn, ctx: CatalogEditor) -> dict[str, Any]:
         after=body.model_dump(),
     )
     return {"id": str(tid)}
+
+
+@router.patch("/tables/{table_id}")
+async def update_table(table_id: uuid.UUID, body: TablePatch, ctx: CatalogEditor) -> dict[str, Any]:
+    """M10.7: move a table on the plan, or change its shape, seats or name."""
+    found = (
+        await ctx.db.execute(
+            text("select id from dining_tables where id=:id and deleted_at is null for update"),
+            {"id": table_id},
+        )
+    ).first()
+    if found is None:  # missing or another shop's (RLS)
+        raise AppError("NOT_FOUND", status_code=404)
+    changes = body.model_dump(exclude_none=True)
+    try:
+        async with ctx.db.begin_nested():
+            # One statement for all changes: moving to (4, 2) must not pass through (4, 0).
+            # Column names come from TablePatch's fixed fields only, never from the request.
+            sets = ", ".join(f"{column}=:{column}" for column in changes if column in PLAN_COLUMNS)
+            if sets:
+                await ctx.db.execute(
+                    text(f"update dining_tables set {sets} where id=:id"),  # noqa: S608
+                    {**changes, "id": table_id},
+                )
+    except IntegrityError as exc:
+        if "dining_tables_one_per_place" not in str(exc.orig):
+            raise
+        raise AppError("TABLE_SPOT_TAKEN", status_code=409) from exc
+    await audit.record(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        actor=ctx.principal.user_id,
+        action="table.updated",
+        entity="table",
+        entity_id=table_id,
+        after=changes,
+    )
+    return {"id": str(table_id)}
 
 
 # ------------------------------------------------------------------------ tickets

@@ -333,7 +333,11 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 
 **M10.6 منجز (2026-12-03) — المسار 6 والتشغيل الكامل لـM10.** اختبار المسار 6 كاملًا موجود من M10.4 (`e2e/tests/restaurant-path6.spec.ts`). أول تشغيل كامل انقطع عند الاختبار 142 (`0xC000013A`: أُنهيت العملية حين انطفأت الجلسة، وتوقف Docker Desktop)؛ شغّلتُ Docker، ونجح البناء هذه المرة (فزالت النسخ اليدوية، والحاويات على `83aafb1`). التشغيل الكامل `python scripts/tasks.py test-e2e`: **559/561** في 42.1 دقيقة. الفاشلان: kitchen على iphone-se (نجح وحده)، وcafe على iphone-13 (مهلة الاختبار 30 ث في انتقال «المنتجات»؛ فشل مرة ثانية وحده على بناء المعاينة، ثم نجح مرتين على 8080 و**8/8** مع kitchen بتكرار مرتين على iphone-13 وiphone-se ببناء المعاينة). مدته المعتادة 6–15 ث على كل الأجهزة، فلم أرفع مهلته؛ يُتابع في M18.x.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.7 مخطط الطاولات البصري (PRD 13.8: سحب وإفلات، أشكال، أعداد مقاعد، مدة الجلوس) مع ربط خيارات «الطاولة» في الحجز بقائمة الطاولات، وتعليم «الطاولات» في القائمة في وضع الطاولة. أول ملف `apps/web/src/tables/TablesPage.tsx` و`services/api/app/pos/tickets.py`. أول أمر: `git fetch origin && git status`.
+**M10.7 منجز (2026-12-03) — مخطط الطاولات (PRD 13.8).** `0012_table_plan`: لكل طاولة شكل (مربعة/دائرية/مستطيلة) ومكان على شبكة قسمها (12 عمودًا × 8 صفوف)؛ الطاولات القائمة أخذت أماكن مختلفة بترتيبها قبل إنشاء الفهرس الفريد `dining_tables_one_per_place`. `PATCH /tables/{id}` (`catalog.edit`) يغيّر المكان والشكل والمقاعد والاسم **بجملة UPDATE واحدة** (التحديث عمودًا عمودًا مرّ بمكان مشغول فرُفض خطأً — كشفه الاختبار)، وطاولتان في مكان واحد ← «في هذا المكان طاولة أخرى.» (409). القائمة تعيد `shape` و`x` و`y` و`seated_minutes` (منذ فتح الطلب). الواجهة: «ترتيب الطاولات» ← «اختيار طاولة N» ← قسم «تعديل الطاولة» («العمود»، «الصف»، «الشكل»، «عدد المقاعد»، «حفظ» ← «حُفظت طاولة N.»)، وعلى الشاشات الواسعة مخطط بشبكة 12 عمودًا ويمكن الضغط على «مكان فارغ» لاختياره (بديل السحب يعمل باللمس ولوحة المفاتيح)؛ على الجوال قائمة بترتيب المخطط. الطاولة المشغولة تعرض «منذ N دقيقة». وفي وضع الطاولة (`/pos?table=`) تُعلَّم «الطاولات» في القائمة لا «الكاشير».
+- **الاختبار أولًا:** `tests/test_table_plan.py` (3) فشل 2 قبل الكود (الثالث، عزل محل آخر، نجح لأن المسار لم يكن موجودًا فأعاد 404) ثم نجح، و8/8 مع الطلبات. `e2e/tests/table-plan.spec.ts` فشل على البناء القديم (لا «ترتيب الطاولات») ثم مع tables **12/12** على الأجهزة الستة. لقطات 1440/390 فاتح/داكن فُحصت.
+- **لم يُنفّذ:** السحب بالفأرة (البديل بالاختيار ثم المكان يغطي الحاجة ويعمل للجميع)، وربط خيارات «الطاولة» في «حجز الطاولات» بقائمة الطاولات (ما زالت خيارات يعدّلها المالك في المصمّم)، والأقسام المتعددة من الواجهة (الخادم يقبل `section` في `POST /tables`).
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** نهاية M10: e2e الكامل بعد آخر تغيير (`python scripts/tasks.py test-e2e`)، ثم M11 المخزون المتقدم (اقرأ قسم المخزون في PRD 13.x). أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -445,7 +449,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M10.7 visual table plan","last_full_suite":"M10 full e2e 559/561 on 83aafb1","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M10 end: full e2e, then M11","last_full_suite":"M10 full e2e 559/561 on 83aafb1","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -617,7 +621,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | منجز بدليل 2026-12-03 (API 16/16، e2e 23/24 + webkit وحده 2/2) |
 | M10.5 | table reservations: date, time, people, section; no-show; reuses the appointments constraint per table | منجز بدليل 2026-12-03 (API 188، e2e 2/6 + 4/4 بعامل واحد) |
 | M10.6 | e2e path 6 (two tabs) + full M10 run | منجز بدليل 2026-12-03 (559/561، الاثنان نجحا عند الإعادة) |
-| M10.7 | visual table plan (drag and drop, shapes, seats) — after M10.1-M10.6 | مفتوح |
+| M10.7 | visual table plan (drag and drop, shapes, seats) — after M10.1-M10.6 | منجز بدليل 2026-12-03 (API 8/8، e2e 12/12) |
 
 ## UX-1 — owner walkthrough fixes (2026-11-29)
 | id | item | status |

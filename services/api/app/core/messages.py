@@ -6,6 +6,7 @@ MESSAGES: Final[dict[str, str]] = {
     "OK": "النظام يعمل.",
     "NOT_FOUND": "غير موجود.",
     "ALREADY_PAID": "دُفعت هذه العملية من قبل.",
+    "TABLE_SPOT_TAKEN": "في هذا المكان طاولة أخرى.",
     "TABLE_BUSY": "على هذه الطاولة طلب مفتوح. أضف إليه.",
     "TICKET_CLOSED": "هذا الطلب مغلق.",
     "CUSTOMER_REQUIRED": "اختر العميل للبيع بالآجل.",

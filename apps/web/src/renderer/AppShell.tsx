@@ -3,7 +3,7 @@ import { BRAND } from '@riwaq/brand';
 import { Menu } from '@riwaq/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { AssistantLauncher } from '../assistant/AssistantPanel';
 import { useAssistant } from '../assistant/store';
 import { moduleOn } from '../lib/modules';
@@ -112,12 +112,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tabs = links.length > BOTTOM_TABS + 1 ? links.slice(0, BOTTOM_TABS) : links;
   const rest = links.slice(tabs.length);
 
-  const link = (l: (typeof links)[number], tab: boolean) => (
-    <NavLink to={l.to} end={l.to === '/pos' || l.to === '/home'} className={tab ? `${LINK} ${TAB}` : LINK}>
-      <NavIcon name={l.icon} className="size-5 shrink-0" />
-      <span className="wrap-break-word">{l.label}</span>
-    </NavLink>
-  );
+  // aria-current marks the menu item of the screen shown.
+  const CURRENT_PAGE = { 'aria-current': 'page' } as const;
+  // M10.7: the cashier on a table («/pos?table=…») belongs to «الطاولات» in the menu.
+  const tableMode = location.pathname === '/pos' && new URLSearchParams(location.search).has('table');
+  const link = (l: (typeof links)[number], tab: boolean) => {
+    const content = (
+      <>
+        <NavIcon name={l.icon} className="size-5 shrink-0" />
+        <span className="wrap-break-word">{l.label}</span>
+      </>
+    );
+    const className = tab ? `${LINK} ${TAB}` : LINK;
+    if (tableMode && (l.to === '/pos' || l.to === '/tables')) {
+      return <Link to={l.to} className={className} {...(l.to === '/tables' ? CURRENT_PAGE : {})}>{content}</Link>;
+    }
+    return <NavLink to={l.to} end={l.to === '/pos' || l.to === '/home'} className={className}>{content}</NavLink>;
+  };
 
   return (
     // The desktop assistant panel sits beside the page, never over it (cashier buttons stay free).
