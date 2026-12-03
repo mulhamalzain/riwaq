@@ -90,5 +90,7 @@ export async function menuAction(page: Page, item: string, action: string): Prom
 /** The menu is drawn from the shop's config: wait for it, not only for the fixed links. */
 async function menuLoaded(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
-  await expect(nav.getByRole('link', { name: /^(المنتجات|الخدمات)$/ })).toBeVisible();
+  // The products link waits for the shop's screens to load; on phones of a restaurant it can sit
+  // under «المزيد» (tables and kitchen take the bottom bar, M10), so either place counts.
+  await expect(nav.getByRole('link', { name: /^(المنتجات|الخدمات)$/ }).or(nav.getByRole('button', { name: 'المزيد' })).first()).toBeVisible();
 }

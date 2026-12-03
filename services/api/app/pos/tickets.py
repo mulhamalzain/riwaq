@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -190,6 +190,12 @@ async def _add_items(
         )
 
 
+async def _notify(request: Request, ctx: TenantContext) -> None:
+    from app.pos.kitchen import notify_kitchen  # the kitchen module imports this one
+
+    await notify_kitchen(request, ctx.principal.tenant_id)
+
+
 # ------------------------------------------------------------------------- tables
 
 
@@ -256,7 +262,7 @@ async def get_ticket(ticket_id: uuid.UUID, ctx: Seller) -> dict[str, Any]:
 
 
 @router.post("/tickets", status_code=201)
-async def open_ticket(body: TicketIn, ctx: Seller) -> dict[str, Any]:
+async def open_ticket(body: TicketIn, ctx: Seller, request: Request) -> dict[str, Any]:
     branch = await resolve_branch(ctx, None)
     if await open_session(ctx.db, branch) is None:
         raise AppError("SHIFT_REQUIRED", status_code=409)
@@ -312,11 +318,14 @@ async def open_ticket(body: TicketIn, ctx: Seller) -> dict[str, Any]:
         entity_id=ticket_id,
         after=body.model_dump(mode="json"),
     )
+    await _notify(request, ctx)
     return await ticket_payload(ctx.db, ticket_id)
 
 
 @router.post("/tickets/{ticket_id}/items")
-async def add_round(ticket_id: uuid.UUID, body: RoundIn, ctx: Seller) -> dict[str, Any]:
+async def add_round(
+    ticket_id: uuid.UUID, body: RoundIn, ctx: Seller, request: Request
+) -> dict[str, Any]:
     t = await _ticket(ctx.db, ticket_id, lock=True)
     if t.status != "open":
         raise AppError("TICKET_CLOSED", status_code=409)
@@ -331,6 +340,7 @@ async def add_round(ticket_id: uuid.UUID, body: RoundIn, ctx: Seller) -> dict[st
         text("update tickets set updated_at=now(), bill_requested_at=null where id=:id"),
         {"id": ticket_id},
     )
+    await _notify(request, ctx)
     return await ticket_payload(ctx.db, ticket_id)
 
 

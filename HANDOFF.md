@@ -305,7 +305,14 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **الاختبار أولًا:** `tests/test_tickets.py` (5) فشل 4/4 قبل الكود (الخامس لـ`/me` أُضيف قبل تنفيذه)، ثم 14/14 مع RLS والوصول. `e2e/tests/tables.spec.ts` فشل 6/6 في e2e الكامل القديم (لا رابط «الطاولات») ثم نجح **6/6** على 8080. لقطات 390/1440 فاتح/داكن فُحصت.
 - **لم يُنفّذ بعد:** الدفع من الطاولة (M10.4)، المطبخ (M10.2)، إلغاء صنف من الطلب، مخطط الطاولات البصري (M10.7). **ملاحظة:** في وضع الطاولة تُعلَّم «الكاشير» في القائمة لا «الطاولات» (يُصلح مع M10.7).
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.2 شاشة المطبخ: أصناف الطلبات الجديدة تظهر لحظيًا في تبويب ثانٍ (SSE عبر Redis pub/sub؛ PRD 7.1 «WebSocket مع SSE احتياطي»)، «بدأ التحضير» ← «جاهز»، ودور «المطبخ/التجهيز» يرى الشاشة فقط. أول ملف `services/api/app/pos/tickets.py`. أول أمر: `git fetch origin && git status`.
+**M10.2 منجز (2026-12-03) — شاشة المطبخ بالوقت الحقيقي (PRD 13.8، المسار 6 «وقت حقيقي في تبويبين»).**
+- **الخادم** (`app/pos/kitchen.py`، صلاحية `kds.view` — دور «المطبخ» يراها ولا يبيع): `GET /kitchen` (الطلبات المفتوحة بأصنافها غير المقدّمة، الأقدم أولًا)، `POST /kitchen/tickets/{id}/start|ready|served`، و`GET /kitchen/stream` (SSE: «: connected» ثم «data: changed» عند كل تغيير ونبضة كل 15 ث) عبر Redis pub/sub على القناة `t/{tenant}/kitchen`؛ فتح طلب أو إضافة جولة أو خطوة مطبخ ترسل الإشارة (فشل الإشارة لا يُفشل الطلب). البث لا يمسك اتصال قاعدة بيانات (اعتماد الصلاحية `scope="function"` يغلق الجلسة قبل البث)، وnginx لا يخزّنه (`X-Accel-Buffering: no`).
+- **الواجهة:** «شاشة المطبخ» في القائمة لمن يملك `kds.view` في محل له طاولات؛ `/kitchen` بطاقات «طلب 1 · طاولة 3» و«منذ … دقائق» والأصناف «2 × كباب لحم» والملاحظة بلون التنبيه، وزر واحد حسب الحالة «بدأ التحضير» ← «جاهز» ← «قُدّم». تقرأ البث بـ`fetch` (لأن EventSource لا يرسل التوكن) وتحدّث فورًا، ومؤقت 15 ث احتياطي.
+- **الاختبار:** `tests/test_kitchen.py` (4: القائمة والخطوات، دور المطبخ يرى ولا يبيع 403، عزل المحلات 404، البث text/event-stream) فشل 4/4 ثم نجح. **ترتيب صريح:** كود واجهة المطبخ كُتب قبل اختبار e2e؛ ثم كُتب `e2e/tests/kitchen.spec.ts` وشُغّل على البناء القديم ففشل (لا شاشة مطبخ)، ثم نجح بعد البناء. الاختبار ينتظر ظهور الطلب في التبويب الثاني خلال 5 ث (أقل من مؤقت 15 ث) فلا ينجح إلا بالبث.
+- **أثر جانبي أُصلح في الاختبارات:** على جوال المطعم صار «الطاولات» و«شاشة المطبخ» في الشريط السفلي و«المنتجات» تحت «المزيد»؛ مساعد `menuLoaded` كان يفترض «المنتجات» ظاهرة، فصار يقبل «المنتجات» أو زر «المزيد» (كلاهما يظهر بعد تحميل شاشات المحل).
+- **الأرقام:** API tickets+kitchen 9/9؛ e2e kitchen+tables على الأجهزة الستة **12/12**. لقطات 390/1440 فاتح/داكن فُحصت.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.3 شاشة حالة الطلبات للعملاء («قيد التحضير» / «جاهز» بالأرقام، للقراءة فقط، تتحدث من البث نفسه). أول ملف `services/api/app/pos/kitchen.py`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -417,7 +424,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M10.2 kitchen screen","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M10.3 order status screen","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -584,7 +591,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | id | item | status |
 |---|---|---|
 | M10.1 | open tickets: dine-in order on a table, items added in rounds, not paid yet; tables and sections (simple list, status «متاحة»/«مشغولة»/«تنتظر الحساب» with text) | منجز بدليل 2026-12-03 (API 14/14، e2e 6/6) |
-| M10.2 | kitchen screen (KDS): new items appear in real time in a second tab (SSE over Redis pub/sub), «بدأ التحضير» → «جاهز» | مفتوح |
+| M10.2 | kitchen screen (KDS): new items appear in real time in a second tab (SSE over Redis pub/sub), «بدأ التحضير» → «جاهز» | منجز بدليل 2026-12-03 (API 9/9، e2e 12/12) |
 | M10.3 | order status screen for customers: «قيد التحضير» / «جاهز» numbers, read-only | مفتوح |
 | M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | مفتوح |
 | M10.5 | table reservations: date, time, people, section; no-show; reuses the appointments constraint per table | مفتوح |

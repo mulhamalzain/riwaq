@@ -37,6 +37,12 @@ const ShiftClosePage = withShell(() =>
   })),
 );
 
+const KitchenPage = withShell(() =>
+  Promise.all([import('./kitchen/KitchenPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.KitchenPage /></s.AppShell>,
+  })),
+);
+
 const TablesPage = withShell(() =>
   Promise.all([import('./tables/TablesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.TablesPage /></s.AppShell>,
@@ -101,6 +107,7 @@ if (root) {
                 </RequireSession>
               }
             />
+            <Route path="/kitchen" element={<RequireSession need="tenant"><KitchenPage /></RequireSession>} />
             <Route path="/tables" element={<RequireSession need="tenant"><TablesPage /></RequireSession>} />
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />

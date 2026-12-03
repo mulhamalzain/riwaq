@@ -1,0 +1,115 @@
+"""Kitchen screen (M10.2, PRD 13.8, 18.2 path 6). Lists what the tables sent, moves it through
+«بدأ التحضير» → «جاهز» → «قُدّم», and tells open kitchen screens about every change at once over
+a stream (Server-Sent Events) fed by Redis pub/sub. The screen also refreshes on a timer, so
+nothing is lost if the stream drops. The stream holds no database connection."""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections.abc import AsyncIterator
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
+from sqlalchemy import text
+
+from app.core.deps import TenantContext, require
+from app.pos.tickets import _ticket, ticket_payload
+
+router = APIRouter(prefix="/api/v1", tags=["kitchen"])
+
+Kitchen = Annotated[TenantContext, Depends(require("kds.view"))]
+
+HEARTBEAT_S = 15.0
+# Which items each step moves, and where to.
+STEPS: dict[str, tuple[tuple[str, ...], str]] = {
+    "start": (("new",), "preparing"),
+    "ready": (("new", "preparing"), "ready"),
+    "served": (("new", "preparing", "ready"), "served"),
+}
+
+
+def channel(tenant_id: uuid.UUID) -> str:
+    return f"t/{tenant_id}/kitchen"
+
+
+async def notify_kitchen(request: Request, tenant_id: uuid.UUID) -> None:
+    """Tell open kitchen screens to refresh. Best effort: the timer covers a missed signal."""
+    redis = getattr(request.app.state, "redis", None)
+    if redis is None:
+        return
+    try:
+        await redis.publish(channel(tenant_id), "changed")
+    except Exception:  # noqa: BLE001 - a lost signal must never fail the order itself
+        return
+
+
+@router.get("/kitchen")
+async def kitchen_board(ctx: Kitchen) -> dict[str, Any]:
+    rows = await ctx.db.execute(
+        text(
+            "select distinct t.id, t.created_at from tickets t join ticket_items i "
+            "on i.ticket_id = t.id where t.status = 'open' and i.kitchen_status <> 'served' "
+            "order by t.created_at, t.id"
+        )
+    )
+    items = []
+    for r in rows:
+        ticket = await ticket_payload(ctx.db, r.id)
+        ticket["items"] = [i for i in ticket["items"] if i["kitchen_status"] != "served"]
+        items.append(ticket)
+    return {"items": items}
+
+
+@router.post("/kitchen/tickets/{ticket_id}/{step}")
+async def kitchen_step(
+    ticket_id: uuid.UUID,
+    step: Literal["start", "ready", "served"],
+    ctx: Kitchen,
+    request: Request,
+) -> dict[str, Any]:
+    await _ticket(ctx.db, ticket_id, lock=True)  # 404 for another shop's ticket (RLS)
+    sources, target = STEPS[step]
+    await ctx.db.execute(
+        text(
+            "update ticket_items set kitchen_status=:to where ticket_id=:t "
+            "and kitchen_status = any(:from)"
+        ),
+        {"to": target, "t": ticket_id, "from": list(sources)},
+    )
+    await notify_kitchen(request, ctx.principal.tenant_id)
+    return await ticket_payload(ctx.db, ticket_id)
+
+
+@router.get("/kitchen/stream")
+async def kitchen_stream(ctx: Kitchen, request: Request, once: bool = False) -> StreamingResponse:
+    tenant_id = ctx.principal.tenant_id
+    redis = getattr(request.app.state, "redis", None)
+
+    async def events() -> AsyncIterator[str]:
+        yield ": connected\n\n"
+        if once:
+            return
+        pubsub = redis.pubsub() if redis is not None else None
+        try:
+            if pubsub is not None:
+                await pubsub.subscribe(channel(tenant_id))
+            while not await request.is_disconnected():
+                message = None
+                if pubsub is not None:
+                    message = await pubsub.get_message(
+                        ignore_subscribe_messages=True, timeout=HEARTBEAT_S
+                    )
+                else:
+                    await asyncio.sleep(HEARTBEAT_S)
+                yield "data: changed\n\n" if message else ": ping\n\n"
+        finally:
+            if pubsub is not None:
+                await pubsub.aclose()
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

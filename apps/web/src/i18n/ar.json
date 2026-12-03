@@ -151,6 +151,30 @@
     "startDesigner": "ابدأ ثم عدّل في المصمّم",
     "change": "تعديل الاختيارات"
   },
+  "kitchen": {
+    "title": "شاشة المطبخ",
+    "empty": "لا توجد طلبات للتحضير الآن.",
+    "ticket": "طلب {{number}} · {{table}}",
+    "takeaway": "سفري",
+    "line": "{{qty}} × {{name}}",
+    "minutes_zero": "الآن",
+    "minutes_one": "منذ دقيقة",
+    "minutes_two": "منذ دقيقتين",
+    "minutes_few": "منذ {{count}} دقائق",
+    "minutes_many": "منذ {{count}} دقيقة",
+    "minutes_other": "منذ {{count}} دقيقة",
+    "status": {
+      "new": "جديد",
+      "preparing": "قيد التحضير",
+      "ready": "جاهز",
+      "served": "قُدّم"
+    },
+    "step": {
+      "start": "بدأ التحضير",
+      "ready": "جاهز",
+      "served": "قُدّم"
+    }
+  },
   "tables": {
     "title": "الطاولات",
     "empty": "لا توجد طاولات بعد.",
@@ -337,6 +361,7 @@
     "home": "الرئيسية",
     "pos": "الكاشير",
     "tables": "الطاولات",
+    "kitchen": "شاشة المطبخ",
     "designer": "المصمّم"
   },
   "pos": {
