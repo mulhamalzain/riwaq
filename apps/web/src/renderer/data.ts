@@ -28,7 +28,7 @@ export function useItemWords(): { item: string; items: string } {
 }
 
 interface RecordsPage {
-  items: { id: string; data: RecordData; category?: string | null; available?: boolean; by_weight?: boolean }[];
+  items: { id: string; data: RecordData; category?: string | null; available?: boolean; by_weight?: boolean; is_sample?: boolean }[];
   next_cursor?: string | null;
 }
 

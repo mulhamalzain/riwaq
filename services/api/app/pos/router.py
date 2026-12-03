@@ -613,11 +613,16 @@ async def delete_product(product_id: uuid.UUID, ctx: CatalogEditor) -> None:
 
 
 @router.post("/products/delete-samples")
-async def delete_samples(ctx: CatalogEditor) -> dict[str, int]:
-    res = await ctx.db.execute(
-        text("update products set deleted_at=now() where is_sample and deleted_at is null")
+async def delete_samples(ctx: CatalogEditor) -> dict[str, Any]:
+    """«حذف كل المنتجات النموذجية»: to the recycle bin; the ids let the screen offer «تراجع»."""
+    rows = await ctx.db.execute(
+        text(
+            "update products set deleted_at=now() where is_sample and deleted_at is null "
+            "returning id"
+        )
     )
-    return {"deleted": int(getattr(res, "rowcount", 0))}
+    ids = [str(r.id) for r in rows]
+    return {"deleted": len(ids), "ids": ids}
 
 
 @router.get("/products/{product_id}/stock")

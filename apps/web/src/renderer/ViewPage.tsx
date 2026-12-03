@@ -4,7 +4,7 @@ import { Button, Card, Dialog, EmptyState, ReceiptIllustration, ShelfIllustratio
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { useSession } from '../lib/session';
 import {
   editPermission, useCategories, useConfig, useDeleteRecord, useRecords, useRestoreRecord, useSaveRecord, type SaveExtra,
@@ -12,6 +12,7 @@ import {
 import type { RecordData } from './fields';
 import { StarterItems } from './StarterItems';
 import { CreditBook } from '../credit/CreditBook';
+import { useQueryClient } from '@tanstack/react-query';
 import { CalendarView, CardGrid, EntityForm, EntityList, KanbanBoard, MetricsBoard, liveFields, type Row } from './views';
 
 const PRIMARY_LINK = 'inline-flex min-h-11 items-center gap-2 rounded-button bg-primary px-4 font-medium text-on-primary hover:bg-primary-pressed';
@@ -233,6 +234,46 @@ function DeletedNotice({ entity }: { entity: Entity }) {
   );
 }
 
+/** M9.8a (PRD 11.1): «حذف كل المنتجات النموذجية» in one tap, with «تراجع». */
+function SamplesBar({ entity }: { entity: Entity }) {
+  const { t } = useTranslation();
+  const records = useRecords(entity, true);
+  const restore = useRestoreRecord(entity);
+  const client = useQueryClient();
+  const [deleted, setDeleted] = useState<string[]>([]);
+  const items = entity.label_plural;
+  const hasSamples = (records.data ?? []).some((r) => r.is_sample);
+
+  async function removeAll() {
+    const res = await api<{ deleted: number; ids: string[] }>('/products/delete-samples', { method: 'POST' });
+    setDeleted(res.ids);
+    await client.invalidateQueries({ queryKey: ['records'] });
+  }
+
+  async function undo() {
+    await Promise.all(deleted.map((id) => restore.mutateAsync(id)));
+    setDeleted([]);
+  }
+
+  if (deleted.length) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-3">
+        <p role="status" className="text-text wrap-break-word">{t('renderer.samplesDeleted', { count: deleted.length, items })}</p>
+        <Button variant="secondary" loading={restore.isPending} onClick={() => void undo()}>{t('renderer.undo')}</Button>
+      </div>
+    );
+  }
+  if (!hasSamples) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-text-muted wrap-break-word">{t('renderer.samplesNote', { items })}</p>
+      <Dialog trigger={<Button variant="ghost">{t('renderer.deleteSamples', { items })}</Button>}
+        title={t('renderer.deleteSamplesConfirm', { items })} description={t('renderer.deleteSamplesHint')}
+        confirmLabel={t('renderer.delete')} cancelLabel={t('actions.cancel')} tone="danger" onConfirm={removeAll} />
+    </div>
+  );
+}
+
 function EditScreen({ entity, view, views, recordId }: { entity: Entity; view: View; views: View[]; recordId: string }) {
   const { t } = useTranslation();
   const records = useRecords(entity, true);
@@ -302,6 +343,7 @@ export function ViewPage() {
       ) : (
         <>
           <DeletedNotice entity={entity} />
+          {entity.key === 'product' && canEdit && view.type === 'list' ? <SamplesBar entity={entity} /> : null}
           <Body entity={entity} view={view} canEdit={canEdit} addPath={addPath} addLabel={addLabel} />
         </>
       )}
