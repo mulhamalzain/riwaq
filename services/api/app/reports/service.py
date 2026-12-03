@@ -129,7 +129,8 @@ async def low_stock(
             "where p.deleted_at is null and p.track_stock "
             "and exists (select 1 from stock_ledger r "
             "  where r.product_id = p.id and r.qty_milli > 0) "
-            "group by p.id, p.name having coalesce(sum(l.qty_milli), 0) <= :t "
+            "group by p.id, p.name "
+            "having coalesce(sum(l.qty_milli), 0) <= coalesce(p.low_stock_milli, :t) "
             "order by qty, p.name limit 20"
         ),
         _params(branches, t=threshold_milli),

@@ -343,7 +343,12 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **e2e بعد الإصلاح على 8080 (بناء جديد، المحوّل الوهمي):** kitchen + order-status + restaurant-path6 على الأجهزة الستة **18/18** في 3.0 دقيقة. ثم أُعيدت حاوية api إلى Ollama.
 - **لم يُعَد التشغيل الكامل** بعد هذا الإصلاح الصغير (الخادم فقط)؛ يدخل في التشغيل الكامل لنهاية M11. فشل axe/cafe/templates على webkit وiphone-13 مسجّل للمتابعة في M18.x (نجحت عند الإعادة في M10.6).
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M11.1 شاشة المخزون. الاختبار مكتوب وغير مُشغّل بعد: `services/api/tests/test_stock.py` (غير ملتزم عند هذا الالتزام، نُقل جانبًا أثناء الدفع). أول أمر: `cd services/api && uv run pytest tests/test_stock.py -q` (يجب أن يفشل).
+**M11.1 منجز (2026-12-03) — شاشة «المخزون» (PRD 13.5).** `0013_stock`: لكل منتج حد تنبيه خاص اختياري (`products.low_stock_milli`، وإلا الحد العام 5 قطع)، وحركة التعديل تحفظ سببها (`stock_ledger.note`، حتى 200 حرف؛ السجل ما زال للإضافة فقط). `app/pos/stock.py`: `GET /stock` (`inventory.view`: الكمية لكل منتج يُتابع مخزونه في الفرع، `low`، `negative`)، `POST /stock/moves` (`inventory.edit`: «استلام» يُسجّل `purchase` بكمية موجبة، و«تعديل» بزيادة أو نقص ويشترط السبب ← «اكتب سبب التعديل.»؛ القطع أعداد صحيحة)، `PATCH /stock/{id}` (حد التنبيه أو null للعام). تقرير `low_stock` (الرئيسية والمساعد) يستخدم حد المنتج إن وُجد. البيع يُنزل الرصيد تحت الصفر ولا يُمنع. الواجهة `/stock` («المخزون» في القائمة لمن لديه `inventory.view` ونشاطه منتجات فقط؛ الحلاق لا يراها): بطاقة لكل منتج «الكمية: 12» (أو بالكيلو للموزون)، «قارب على النفاد» أو «بالسالب: بِيع أكثر من المسجّل»، و«تحديث» ← نافذة «تحديث مخزون {الاسم}»: «نوع الحركة» (استلام بضاعة / زيادة يدوية / نقص يدوي)، «الكمية»، «السبب»، «تنبيه عند وصول الكمية إلى» ← «حُدّث مخزون {الاسم}.».
+- **الاختبار أولًا:** `tests/test_stock.py` (3) فشل كله قبل الكود ثم نجح، و10/10 مع التقارير. `src/stock/qty.test.ts` (3) فشل (لا ملف) ثم نجح؛ الواجهة 121/121. `e2e/tests/stock.spec.ts` فشل على البناء القديم (لا رابط «المخزون») ثم **12/12** على الأجهزة الستة بعد البناء. أُضيف `/stock` إلى `no-clipped-text.spec.ts`.
+- **من اللقطات (1440/390، فاتح/داكن):** في محل جديد ظهرت «قارب على النفاد» على كل المنتجات بكمية 0 (تحذيرات متطابقة بلا معنى). صار التحذير كقاعدة تقرير الرئيسية: لا تحذير قبل أول استلام. اختبار أُضيف أولًا وفشل (`(0, True)`) ثم نجح؛ 10/10 مع التقارير، وe2e المخزون **12/12** بعد إعادة بناء api.
+- **انحدار القائمة (تغيّرت روابطها):** nav-more + relevance + grocery + no-clipped-text على الأجهزة الستة: التشغيل الأول 83/84 وضاع اسم الاختبار الفاشل (مرشّح المخرجات حذف السطر، و`.last-run.json` فارغ)؛ الإعادة بسجل كامل `.agent/e2e-m11-1-nav.log`: **84/84**. التدقيق `audit` خرج 0.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M11.2 الهدر: تسجيل بسبب وقيمة (التكلفة). أول ملف: `services/api/tests/test_waste.py` (يفشل أولًا).
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -632,7 +637,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 ## M11 — advanced stock (split 2026-12-03, PRD 13.5)
 | id | item | status |
 |---|---|---|
-| M11.1 | stock screen: balance per product, receive (purchase) and adjust with a reason, per-product low-stock level, negative allowed with a warning | مفتوح |
+| M11.1 | stock screen: balance per product, receive (purchase) and adjust with a reason, per-product low-stock level, negative allowed with a warning | منجز بدليل 2026-12-03 (API 10/10، e2e 12/12، انحدار القائمة 84/84) |
 | M11.2 | waste: record with reason and value (cost) | مفتوح |
 | M11.3 | stock count: full or partial, differences and their value, manager approval | مفتوح |
 | M11.4 | recipes: ingredients with quantities and units (g, ml, piece) with conversion, deducted on sale, computed cost | مفتوح |

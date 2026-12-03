@@ -1,0 +1,136 @@
+import { Button, Card, Chip, Dialog, EmptyState, ShelfIllustration, Skeleton, TextField } from '@riwaq/ui';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { ApiError, api } from '../lib/api';
+import { useSession } from '../lib/session';
+import { useRefreshStock, useStock, type StockItem } from './api';
+import { formatQty, moveBody, parseQty, type Action } from './qty';
+
+const ACTIONS: Action[] = ['receive', 'increase', 'decrease'];
+
+/** One dialog per product: a movement (receipt or correction with its reason) and its low level. */
+function UpdateStock({ item, onSaved }: { item: StockItem; onSaved: (message: string) => Promise<unknown> }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [action, setAction] = useState<Action>('receive');
+  const [qty, setQty] = useState('');
+  const [reason, setReason] = useState('');
+  const [level, setLevel] = useState('');
+  const [errors, setErrors] = useState<{ qty?: string; reason?: string; level?: string; form?: string }>({});
+  const levelText = (milli: number | null) => (milli === null ? '' : formatQty(milli, item.by_weight));
+
+  function reset(next: boolean) {
+    if (next) {
+      setAction('receive');
+      setQty('');
+      setReason('');
+      setLevel(levelText(item.low_stock_milli));
+      setErrors({});
+    }
+    setOpen(next);
+  }
+
+  async function save(): Promise<boolean> {
+    const found: typeof errors = {};
+    const amount = qty.trim() ? parseQty(qty, item.by_weight) : null;
+    if (qty.trim() && amount === null) found.qty = t(item.by_weight ? 'stock.qtyWeightError' : 'stock.qtyError');
+    if (amount !== null && action !== 'receive' && !reason.trim()) found.reason = t('stock.reasonError');
+    const levelChanged = level.trim() !== levelText(item.low_stock_milli);
+    const newLevel = level.trim() ? parseQty(level, item.by_weight) : null;
+    if (levelChanged && level.trim() && newLevel === null) found.level = t(item.by_weight ? 'stock.qtyWeightError' : 'stock.qtyError');
+    if (amount === null && !qty.trim() && !levelChanged) found.qty = t('stock.nothing');
+    setErrors(found);
+    if (Object.keys(found).length) return false;
+    try {
+      if (amount !== null) await api('/stock/moves', { method: 'POST', body: moveBody(item.product_id, action, amount, reason) });
+      if (levelChanged) await api(`/stock/${item.product_id}`, { method: 'PATCH', body: { low_stock_milli: newLevel } });
+      await onSaved(t('stock.saved', { name: item.name }));
+      return true;
+    } catch (err) {
+      setErrors({ form: err instanceof ApiError ? err.message : t('errors.unexpected') });
+      return false;
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={reset}
+      trigger={<Button variant="secondary" aria-label={t('stock.update', { name: item.name })}>{t('stock.updateShort')}</Button>}
+      title={t('stock.update', { name: item.name })}
+      description={t('stock.now', { qty: formatQty(item.qty_milli, item.by_weight) })}
+      confirmLabel={t('stock.save')}
+      cancelLabel={t('stock.cancel')}
+      onConfirm={save}
+    >
+      <div className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-sm text-text">
+          {t('stock.action')}
+          <select value={action} onChange={(e) => setAction(e.target.value as Action)}
+            className="min-h-11 rounded-field border border-border-input bg-surface px-3 text-base text-text">
+            {ACTIONS.map((a) => <option key={a} value={a}>{t(`stock.actions.${a}`)}</option>)}
+          </select>
+        </label>
+        <TextField label={t(item.by_weight ? 'stock.qtyKilos' : 'stock.qty')} inputMode="decimal" dir="ltr" value={qty} error={errors.qty}
+          onChange={(e) => { setQty(e.target.value); setErrors({ ...errors, qty: undefined }); }} />
+        {action !== 'receive' ? (
+          <TextField label={t('stock.reason')} value={reason} maxLength={200} error={errors.reason}
+            onChange={(e) => { setReason(e.target.value); setErrors({ ...errors, reason: undefined }); }} />
+        ) : null}
+        <TextField label={t('stock.level')} inputMode="decimal" dir="ltr" value={level} error={errors.level}
+          hint={t('stock.levelHint', { qty: formatQty(item.level_milli, item.by_weight) })}
+          onChange={(e) => { setLevel(e.target.value); setErrors({ ...errors, level: undefined }); }} />
+        {errors.form ? <p role="alert" className="text-sm text-danger">{errors.form}</p> : null}
+      </div>
+    </Dialog>
+  );
+}
+
+/** M11.1 (PRD 13.5): what is in stock, and the one place to receive goods or correct the count. */
+export function StockPage() {
+  const { t } = useTranslation();
+  const stock = useStock();
+  const refresh = useRefreshStock();
+  const navigate = useNavigate();
+  const canEdit = useSession((s) => s.me?.permissions.includes('inventory.edit') ?? false);
+  const [notice, setNotice] = useState('');
+  const items = stock.data?.items ?? [];
+
+  return (
+    <main className="flex flex-col gap-4 p-4">
+      <h1 className="text-2xl text-text">{t('stock.title')}</h1>
+      <p className="text-sm text-text-muted">{t('stock.hint')}</p>
+      <p role="status" className={notice ? 'text-sm text-success' : 'sr-only'}>{notice}</p>
+      {stock.isPending ? (
+        <div aria-busy="true" className="flex flex-col gap-3"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
+      ) : stock.isError ? (
+        <p role="status" className="text-text">{stock.error.message}</p>
+      ) : items.length === 0 ? (
+        <Card>
+          <EmptyState illustration={<ShelfIllustration />} text={t('stock.empty')}
+            actionLabel={t('stock.addProduct')} onAction={() => void navigate('/app/products/new')} />
+        </Card>
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((item) => (
+            <li key={item.product_id}>
+              <Card className="flex h-full flex-col gap-3">
+                <h2 className="text-lg font-semibold text-text wrap-break-word">{item.name}</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className={`tabular-nums ${item.negative ? 'font-semibold text-danger' : 'text-text'}`}>
+                    {t(item.by_weight ? 'stock.qtyLineKilos' : 'stock.qtyLine', { qty: formatQty(item.qty_milli, item.by_weight) })}
+                  </p>
+                  {item.negative ? <Chip tone="danger">{t('stock.negative')}</Chip> : item.low ? <Chip tone="warning">{t('stock.low')}</Chip> : null}
+                </div>
+                {canEdit ? (
+                  <UpdateStock item={item} onSaved={async (message) => { await refresh(); setNotice(message); }} />
+                ) : null}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}

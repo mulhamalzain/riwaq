@@ -13,6 +13,7 @@ import {
   Package,
   Receipt,
   Scissors,
+  Stack,
   Users,
   type Icon,
 } from '@phosphor-icons/react';
@@ -33,6 +34,7 @@ const ICONS: Record<string, Icon> = {
   users: Users,
   tables: ForkKnife,
   kitchen: CookingPot,
+  stock: Stack,
 };
 
 export function NavIcon({ name, className }: { name: string; className?: string }) {
