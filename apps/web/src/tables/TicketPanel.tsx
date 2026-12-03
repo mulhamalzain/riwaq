@@ -4,7 +4,7 @@ import { formatKilos } from '../pos/weigh';
 import type { Ticket } from './api';
 
 /** M10.1: what the table already ordered (earlier rounds), with «طلب الحساب». */
-export function TicketPanel({ ticket, onBill, busy }: { ticket: Ticket; onBill: () => void; busy: boolean }) {
+export function TicketPanel({ ticket, onBill, onPay, busy }: { ticket: Ticket; onBill: () => void; onPay: () => void; busy: boolean }) {
   const { t } = useTranslation();
   return (
     <section aria-label={t('tables.ordered')} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
@@ -14,7 +14,7 @@ export function TicketPanel({ ticket, onBill, busy }: { ticket: Ticket; onBill: 
       </div>
       <ul className="flex flex-col divide-y divide-border">
         {ticket.items.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-text">
+          <li key={item.id} className={`flex flex-wrap items-baseline justify-between gap-2 py-2 ${item.paid ? 'text-text-muted' : 'text-text'}`}>
             <span className="flex flex-col">
               <span className="wrap-break-word">{item.name}</span>
               <span className="text-sm text-text-muted">
@@ -23,6 +23,7 @@ export function TicketPanel({ ticket, onBill, busy }: { ticket: Ticket; onBill: 
                   round: item.round,
                 })}
                 {item.note ? ` · ${item.note}` : ''}
+                {item.paid ? ` · ${t('tables.pay.paid')}` : ''}
               </span>
             </span>
             <Money halalas={item.gross} />
@@ -33,11 +34,21 @@ export function TicketPanel({ ticket, onBill, busy }: { ticket: Ticket; onBill: 
         <span>{t('pos.total')}</span>
         <Money halalas={ticket.total} />
       </p>
-      {ticket.bill_requested ? (
-        <p className="text-sm font-medium text-warning">{t('tables.status.bill')}</p>
-      ) : (
-        <Button variant="secondary" loading={busy} onClick={onBill}>{t('tables.requestBill')}</Button>
-      )}
+      {ticket.due < ticket.total ? (
+        <p className="flex items-baseline justify-between text-text">
+          <span className="text-text-muted">{t('tables.pay.due')}</span>
+          <Money halalas={ticket.due} />
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {/* M10.4: pay all, by items or equally. */}
+        <Button className="grow" onClick={onPay}>{t('tables.pay.title')}</Button>
+        {ticket.bill_requested ? (
+          <p className="self-center text-sm font-medium text-warning">{t('tables.status.bill')}</p>
+        ) : (
+          <Button variant="secondary" className="grow" loading={busy} onClick={onBill}>{t('tables.requestBill')}</Button>
+        )}
+      </div>
     </section>
   );
 }

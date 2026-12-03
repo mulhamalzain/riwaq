@@ -22,7 +22,9 @@ export function useLiveRefresh(path: string, queryKey: readonly unknown[]) {
         while (reader) {
           const { value, done } = await reader.read();
           if (done) break;
-          if (decoder.decode(value, { stream: true }).includes('data: changed')) {
+          const chunk = decoder.decode(value, { stream: true });
+          // On connect too: a change between the first load and the subscription is not lost.
+          if (chunk.includes('data: changed') || chunk.includes(': connected')) {
             void client.invalidateQueries({ queryKey: JSON.parse(key) as unknown[] });
           }
         }

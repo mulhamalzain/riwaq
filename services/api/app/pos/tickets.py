@@ -117,15 +117,18 @@ async def ticket_payload(db: AsyncSession, ticket_id: uuid.UUID) -> dict[str, An
     rows = await db.execute(
         text(
             "select id, product_id, name, unit_price, qty_milli, tax_bp, note, round, "
-            "kitchen_status from ticket_items where ticket_id=:t order by round, id"
+            "kitchen_status, paid_order_id from ticket_items where ticket_id=:t "
+            "order by round, id"
         ),
         {"t": ticket_id},
     )
     items: list[dict[str, Any]] = []
     total = 0
+    due = 0  # M10.4: what is still to pay
     for r in rows:
         gross = compute_line(Line(r.unit_price, r.qty_milli, r.tax_bp), inclusive=inclusive).gross
         total += gross
+        due += 0 if r.paid_order_id else gross
         items.append(
             {
                 "id": str(r.id),
@@ -137,6 +140,7 @@ async def ticket_payload(db: AsyncSession, ticket_id: uuid.UUID) -> dict[str, An
                 "round": r.round,
                 "kitchen_status": r.kitchen_status,
                 "gross": gross,
+                "paid": r.paid_order_id is not None,
             }
         )
     return {
@@ -149,6 +153,7 @@ async def ticket_payload(db: AsyncSession, ticket_id: uuid.UUID) -> dict[str, An
         "created_at": t.created_at.isoformat(),
         "items": items,
         "total": total,
+        "due": due,
     }
 
 

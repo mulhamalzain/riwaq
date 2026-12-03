@@ -90,3 +90,37 @@ async def test_the_kitchen_can_listen_for_changes(client: AsyncClient) -> None:
         assert res.headers["content-type"].startswith("text/event-stream")
         first = await res.aiter_lines().__anext__()
     assert first == ": connected"
+
+
+async def test_the_stream_subscribes_before_it_says_connected() -> None:
+    """The screen refreshes on «connected»; a change between that refresh and the subscription
+    would be lost, so the server must already be listening when it says so (M10.4 race)."""
+    import uuid
+    from types import SimpleNamespace
+
+    from app.pos.kitchen import _event_stream
+
+    events: list[str] = []
+
+    class PubSub:
+        async def subscribe(self, _: str) -> None:
+            events.append("subscribed")
+
+        async def get_message(self, **_: object) -> None:
+            return None
+
+        async def aclose(self) -> None:
+            events.append("closed")
+
+    redis = SimpleNamespace(pubsub=lambda: PubSub())
+
+    class Req:
+        app = SimpleNamespace(state=SimpleNamespace(redis=redis))
+
+        async def is_disconnected(self) -> bool:
+            return True
+
+    response = _event_stream(Req(), uuid.uuid4(), once=False)  # type: ignore[arg-type]
+    first = await response.body_iterator.__anext__()  # type: ignore[union-attr]
+    events.append(f"sent {str(first).strip()}")
+    assert events[:2] == ["subscribed", "sent : connected"]

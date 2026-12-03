@@ -87,13 +87,16 @@ def _event_stream(request: Request, tenant_id: uuid.UUID, once: bool) -> Streami
     redis = getattr(request.app.state, "redis", None)
 
     async def events() -> AsyncIterator[str]:
-        yield ": connected\n\n"
         if once:
+            yield ": connected\n\n"
             return
         pubsub = redis.pubsub() if redis is not None else None
         try:
+            # Listen first, then say «connected»: the screen refreshes on it, so a change in
+            # between can no longer slip past (M10.4: the order missed the kitchen for 15 s).
             if pubsub is not None:
                 await pubsub.subscribe(channel(tenant_id))
+            yield ": connected\n\n"
             while not await request.is_disconnected():
                 message = None
                 if pubsub is not None:

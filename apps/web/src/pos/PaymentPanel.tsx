@@ -16,8 +16,10 @@ type Method = PayMethod;
 const QUICK = [1000, 5000, 10000, 50000]; // 10, 50, 100, 500 riyals
 
 /** Payment: cash defaults to the exact amount so a simple sale is three taps (PRD 1.4). */
-export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
+export function PaymentPanel({ total, onPaid, onQueued, onCancel, ticket }: {
   total: number;
+  /** M10.4: a table's order — its items (all, or some) and, when split equally, the shares. */
+  ticket?: { id: string; itemIds?: string[]; shares?: number[] };
   onPaid: (sale: Sale) => void;
   onQueued: (lines: { name: string; qtyMilli: number; price: number }[]) => void;
   onCancel: () => void;
@@ -38,7 +40,7 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
   const change = method === 'cash' && tendered !== null ? tendered - total : 0;
 
   async function confirm() {
-    if (method === 'cash' && (tendered === null || tendered < total)) {
+    if (method === 'cash' && !ticket?.shares && (tendered === null || tendered < total)) {
       setError(t('pos.tenderedLow'));
       return;
     }
@@ -52,8 +54,11 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
       idempotency_key: idempotencyKey,
       order_type: 'takeaway',
       // M9.3: a deposit or the remaining amount is one line the server builds from the order.
-      items: partOnly ? [] : lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
-      payments: [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
+      items: partOnly || ticket ? [] : lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
+      payments: ticket?.shares
+        ? ticket.shares.map((amount) => ({ method, amount, ...(method === 'cash' ? { tendered: amount } : {}) }))
+        : [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
+      ...(ticket ? { ticket_id: ticket.id, order_type: 'dine_in', ...(ticket.itemIds ? { ticket_items: ticket.itemIds } : {}) } : {}),
       ...(payFor ? { record_id: payFor.id } : {}),
       ...(partOnly ? { record_part: payFor?.part } : {}),
       ...(method === 'credit' ? { customer_id: customerId } : {}),
@@ -96,7 +101,17 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel }: {
           </button>
         ))}
       </div>
-      {method === 'cash' ? (
+      {ticket?.shares ? (
+        <ul className="flex flex-col gap-1">
+          {ticket.shares.map((share, i) => (
+            <li key={i} className="flex items-baseline justify-between text-text">
+              <span>{t('tables.pay.person', { n: i + 1 })}</span>
+              <Money halalas={share} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {method === 'cash' && !ticket?.shares ? (
         <div className="flex flex-col gap-3">
           <TextField label={t('pos.tendered')} inputMode="decimal" dir="ltr" value={tenderedText}
             onChange={(e) => setTenderedText(e.target.value)} />

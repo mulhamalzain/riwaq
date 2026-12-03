@@ -21,6 +21,7 @@ export interface TicketItem {
   round: number;
   kitchen_status: 'new' | 'preparing' | 'ready' | 'served';
   gross: number;
+  paid: boolean;
 }
 
 export interface Ticket {
@@ -32,6 +33,7 @@ export interface Ticket {
   bill_requested: boolean;
   items: TicketItem[];
   total: number;
+  due: number;
 }
 
 export function useTables(enabled = true) {

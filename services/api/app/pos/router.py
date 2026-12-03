@@ -101,7 +101,8 @@ class SaleIn(BaseModel):
     order_type: Literal["dine_in", "takeaway", "delivery", "drive_thru", "booking"] = "takeaway"
     branch_id: uuid.UUID | None = None
     items: list[SaleItemIn] = Field(max_length=200)
-    payments: list[PaymentIn] = Field(min_length=1, max_length=5)
+    # Up to 12: a table's bill split equally pays one share per person (M10.4).
+    payments: list[PaymentIn] = Field(min_length=1, max_length=12)
     # Offline sales (PRD 15.1) carry the time they happened on the device.
     occurred_at: datetime | None = None
     # M9.2: the board item (e.g. a car) this sale pays for.
@@ -110,6 +111,9 @@ class SaleIn(BaseModel):
     record_part: Literal["deposit", "remaining"] | None = None
     # M9.5c: who the sale is for; required when part of it is «آجل».
     customer_id: uuid.UUID | None = None
+    # M10.4: pay a table's order (its items at the prices ordered); ticket_items picks some.
+    ticket_id: uuid.UUID | None = None
+    ticket_items: list[uuid.UUID] | None = Field(default=None, max_length=200)
 
 
 class RefundItemIn(BaseModel):
@@ -124,6 +128,77 @@ class RefundIn(BaseModel):
 
 
 # --------------------------------------------------------------------------- helpers
+
+
+async def _ticket_lines(
+    ctx: TenantContext, body: SaleIn, inclusive: bool
+) -> tuple[list[dict[str, Any]], list[uuid.UUID]]:
+    """M10.4: the lines of a table's order still to pay, at the prices the table ordered."""
+    ticket = (
+        await ctx.db.execute(
+            text("select id, status from tickets where id=:id for update"), {"id": body.ticket_id}
+        )
+    ).first()
+    if ticket is None:  # missing or another shop's (RLS)
+        raise AppError("NOT_FOUND", status_code=404)
+    if ticket.status != "open":
+        raise AppError("ALREADY_PAID", status_code=409)
+    unpaid = list(
+        await ctx.db.execute(
+            text(
+                "select i.*, coalesce(p.track_stock and p.kind <> 'service', false) as tracked "
+                "from ticket_items i left join products p on p.id = i.product_id "
+                "where i.ticket_id=:t and i.paid_order_id is null order by i.round, i.id"
+            ),
+            {"t": body.ticket_id},
+        )
+    )
+    if body.ticket_items is not None:
+        wanted = set(body.ticket_items)
+        if not wanted <= {r.id for r in unpaid}:
+            raise AppError("ALREADY_PAID", status_code=409)
+        unpaid = [r for r in unpaid if r.id in wanted]
+    if not unpaid:
+        raise AppError("ALREADY_PAID", status_code=409)
+    lines: list[dict[str, Any]] = []
+    for r in unpaid:
+        amounts = compute_line(Line(r.unit_price, r.qty_milli, r.tax_bp), inclusive=inclusive)
+        lines.append(
+            {
+                "product_id": str(r.product_id),
+                "name": r.name,
+                "unit_price": r.unit_price,
+                "qty_milli": r.qty_milli,
+                "tax_bp": r.tax_bp,
+                "discount": 0,
+                "net": amounts.net,
+                "vat": amounts.vat,
+                "gross": amounts.gross,
+                "track_stock": bool(r.tracked),
+            }
+        )
+    return lines, [r.id for r in unpaid]
+
+
+async def _close_ticket_items(
+    ctx: TenantContext, ticket_id: uuid.UUID | None, item_ids: list[uuid.UUID], order_id: uuid.UUID
+) -> None:
+    """Mark the paid items; when nothing is left the order closes and the table is free."""
+    await ctx.db.execute(
+        text("update ticket_items set paid_order_id=:o where id = any(:ids)"),
+        {"o": order_id, "ids": item_ids},
+    )
+    left = (
+        await ctx.db.execute(
+            text("select count(*) from ticket_items where ticket_id=:t and paid_order_id is null"),
+            {"t": ticket_id},
+        )
+    ).scalar_one()
+    if not left:
+        await ctx.db.execute(
+            text("update tickets set status='paid', updated_at=now() where id=:t"),
+            {"t": ticket_id},
+        )
 
 
 async def add_credit(
@@ -881,7 +956,9 @@ async def create_sale(
             raise AppError("BAD_SALE_TIME", status_code=422)
     if body.record_part is not None and (body.record_id is None or body.items):
         raise AppError("VALIDATION_ERROR", status_code=422)
-    if not body.items and body.record_part is None:
+    if body.ticket_id is not None and (body.items or body.record_id is not None):
+        raise AppError("VALIDATION_ERROR", status_code=422)
+    if not body.items and body.record_part is None and body.ticket_id is None:
         raise AppError("EMPTY_ORDER", status_code=422)
     branch = await resolve_branch(ctx, body.branch_id)
     session = await open_session(ctx.db, branch)
@@ -955,6 +1032,10 @@ async def create_sale(
                 "track_stock": False,
             }
         )
+    ticket_item_ids: list[uuid.UUID] = []
+    if body.ticket_id is not None:
+        ticket_lines, ticket_item_ids = await _ticket_lines(ctx, body, inclusive)
+        lines.extend(ticket_lines)
     for item in body.items:
         p = rows.get(item.product_id)
         if p is None or not p.available:
@@ -1010,9 +1091,9 @@ async def create_sale(
     await ctx.db.execute(
         text(
             "insert into orders (id, tenant_id, branch_id, session_id, order_type, net, vat, "
-            "gross, idempotency_key, created_by, created_at, record_id, customer_id) values "
-            "(:id, :t, :b, :s, :ot, :net, :vat, :gross, :k, :u, "
-            "coalesce(cast(:at as timestamptz), now()), :rec, :cust)"
+            "gross, idempotency_key, created_by, created_at, record_id, customer_id, ticket_id) "
+            "values (:id, :t, :b, :s, :ot, :net, :vat, :gross, :k, :u, "
+            "coalesce(cast(:at as timestamptz), now()), :rec, :cust, :tk)"
         ),
         {
             "id": order_id,
@@ -1028,6 +1109,7 @@ async def create_sale(
             "at": occurred,
             "rec": body.record_id,
             "cust": body.customer_id,
+            "tk": body.ticket_id,
         },
     )
     for line in lines:
@@ -1088,6 +1170,8 @@ async def create_sale(
                 "c": change,
             },
         )
+    if ticket_item_ids:
+        await _close_ticket_items(ctx, body.ticket_id, ticket_item_ids, order_id)
     if on_credit and body.customer_id is not None:
         await add_credit(ctx, body.customer_id, "sale", on_credit, order_id=order_id)
     for line in lines:

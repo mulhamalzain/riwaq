@@ -315,7 +315,15 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 **M10.3 منجز (2026-12-03) — شاشة حالة الطلبات للعملاء (PRD 13.8).** `GET /orders/status` (أي عضو في المحل: شاشة في المحل تعمل بحساب أي موظف؛ أرقام فقط بلا أسماء ولا مبالغ): «قيد التحضير» = طلب مفتوح فيه صنف لم يجهز، «جاهز» = كل أصنافه غير المقدّمة جاهزة، ويختفي بعد «قُدّم». `GET /orders/status/stream` بالبث نفسه (`_event_stream` مشترك في `app/pos/kitchen.py`). الواجهة: `/order-status` بلا قائمة، عمودان كبيران «قيد التحضير» و«جاهز» (الجاهز بحد ولون النجاح)، ورابط «شاشة حالة الطلبات» في شاشة المطبخ يفتح تبويبًا جديدًا. خطّاف البث صار مشتركًا `apps/web/src/lib/liveRefresh.ts`.
 - **الاختبار أولًا:** `tests/test_order_status.py` (2) كتبتُه أثناء دفع M10.2 فرفض الخطاف الدفع (2 فاشلان من 497) — خطأ مني في التوقيت، وهو في الوقت نفسه دليل الفشل أولًا؛ نُفّذ الخادم ثم نجح 11/11 مع المطبخ والطاولات، وأُعيد الدفع فنجح. `e2e/tests/order-status.spec.ts` فشل على البناء القديم (لا رابط) ثم فشل 6/6 لخطأ في الاختبار نفسه (ضغط «جاهز» قبل «بدأ التحضير»)، وبعد إصلاحه **6/6** (الرقم ينتقل إلى «جاهز» خلال 5 ث). kitchen.spec أُعيد: 5/6 والسادس `ERR_NETWORK_CHANGED` من الجهاز عند فتح صفحة الدخول، ونجح وحده مرتين.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.4 دفع طلب الطاولة: كاملًا، أو مقسومًا بالتساوي (عدة دفعات على فاتورة واحدة)، أو بالأصناف (فاتورة لكل شخص)؛ الطلب يصير `paid` والطاولة «متاحة». أول ملف `services/api/app/pos/tickets.py` و`services/api/app/pos/router.py` (`create_sale`). أول أمر: `git fetch origin && git status`.
+**M10.4 منجز (2026-12-03) — دفع حساب الطاولة وتقسيمه (PRD 13.2، المسار 6 كاملًا).**
+- **الخادم:** `0011_ticket_payments` (`ticket_items.paid_order_id`، `orders.ticket_id`). `POST /sales` يقبل `ticket_id` (بلا `items`) و`ticket_items` اختياريًا: الأسطر من أصناف الطلب غير المدفوعة **بأسعار وقت الطلب** (لا سعر الكتالوج الحالي — مختبر بتغيير السعر قبل الدفع)، وقفل الطلب؛ «بالأصناف» = فاتورة لكل شخص بالأصناف المختارة؛ «بالتساوي» = فاتورة واحدة بعدة دفعات (الحد صار 12 دفعة)؛ صنف مدفوع أو طلب مغلق ← «دُفعت هذه العملية من قبل.» (409)؛ عند دفع آخر صنف يصير الطلب `paid` والطاولة «متاحة». حمولة الطلب صارت تعيد `paid` لكل صنف و`due`.
+- **الواجهة:** في «طلبات الطاولة» زر «دفع الحساب» يفتح قسمًا بثلاث طرق «الكل» / «بالأصناف» (مربعات اختيار والمجموع) / «بالتساوي» («عدد الأشخاص» 2–12 و«لكل شخص»؛ الهللات الزائدة على الأوائل)، ثم «متابعة الدفع» إلى لوحة الدفع نفسها (مع قائمة «الشخص 1، 2…» عند التقسيم بالتساوي)، ثم الإيصال. الأصناف المدفوعة تظهر باهتة مع «مدفوع» و«المتبقي للدفع».
+- **سباق وُجد وأُصلح:** في e2e فاتت المطبخَ طلبيةٌ (لم تظهر خلال 5 ث على pixel-7 ثم على webkit/chromium ببناء المعاينة). السبب بالدليل: `/kitchen/stream` كان يرسل «: connected» **قبل** الاشتراك في Redis، فتغيير يقع بين تحميل الشاشة والاشتراك يضيع حتى مؤقت 15 ث. الإصلاح: الاشتراك أولًا ثم «connected» (اختبار `test_the_stream_subscribes_before_it_says_connected` فشل ثم نجح)، والواجهة تحدّث القائمة مرة عند «connected» (`lib/liveRefresh.ts`).
+- **الاختبار:** `tests/test_ticket_pay.py` (3) فشل 3/3 قبل الكود ثم نجح؛ اختبار `paid/due` الرابع **كُتب بعد الكود** (صريحًا)؛ `TicketPay.test.ts` (القسمة بالتساوي) كُتب بعد الكود أيضًا. `e2e/tests/restaurant-path6.spec.ts` (المسار 6 كاملًا: طاولة ← مطبخ حي في تبويب ثانٍ ← جاهز ← دفع شخص بالأصناف ← الباقي بالتساوي بين اثنين ← الطاولة متاحة) فشل على البناء القديم عند «دفع الحساب» ثم نجح.
+- **الأرقام:** API (kitchen, order_status, ticket_pay, tickets) 16/16 بعد إصلاح السباق؛ e2e ببناء المعاينة لـpath6+kitchen+order-status+tables: **23/24**، والفاشل webkit path6 بتجاوز مهلة الاختبار كله (90 ث) بلا خطوة محددة، ونجح وحده مرتين (M18.x).
+- **⚠ حالة Docker:** بعد الإصلاح فشل بناء الصور (DNS داخل Docker لا يحل ghcr.io وauth.docker.io رغم أن الجهاز متصل). للتحقق نسختُ `kitchen.py` المصلح إلى حاوية api العاملة (`docker cp` ثم إعادة تشغيل) — مؤقت؛ **حاوية web على 8080 ما زالت بنسخة M10.3** حتى يعود البناء: `docker compose --env-file .env -f infra/docker-compose.yml up -d --build`.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** إعادة بناء Docker (أعلاه) ثم M10.5 حجز الطاولات (التاريخ والوقت والعدد والقسم، «لم يحضر»، منع حجز متداخل لنفس الطاولة بقيد قاعدة البيانات نفسه من M9.4). اقرأ 13.8 (الحجوزات). أول ملف `templates/gallery.json` و`services/api/app/config_engine/schedule.py`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -427,7 +435,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M10.4 pay a ticket, split bill","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M10.5 table reservations","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -596,7 +604,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M10.1 | open tickets: dine-in order on a table, items added in rounds, not paid yet; tables and sections (simple list, status «متاحة»/«مشغولة»/«تنتظر الحساب» with text) | منجز بدليل 2026-12-03 (API 14/14، e2e 6/6) |
 | M10.2 | kitchen screen (KDS): new items appear in real time in a second tab (SSE over Redis pub/sub), «بدأ التحضير» → «جاهز» | منجز بدليل 2026-12-03 (API 9/9، e2e 12/12) |
 | M10.3 | order status screen for customers: «قيد التحضير» / «جاهز» numbers, read-only | منجز بدليل 2026-12-03 (API 11/11، e2e 6/6) |
-| M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | مفتوح |
+| M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | منجز بدليل 2026-12-03 (API 16/16، e2e 23/24 + webkit وحده 2/2) |
 | M10.5 | table reservations: date, time, people, section; no-show; reuses the appointments constraint per table | مفتوح |
 | M10.6 | e2e path 6 (two tabs) + full M10 run | مفتوح |
 | M10.7 | visual table plan (drag and drop, shapes, seats) — after M10.1-M10.6 | مفتوح |

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useRefreshTables, useTables, useTicket } from '../tables/api';
 import { TicketPanel } from '../tables/TicketPanel';
+import { TicketPay, type TicketPayment } from '../tables/TicketPay';
 import { ApiError, api } from '../lib/api';
 import { moduleOn } from '../lib/modules';
 import { useConfig, useItemWords } from '../renderer/data';
@@ -316,6 +317,9 @@ export function PosPage() {
   const [tableNotice, setTableNotice] = useState('');
   const [tableError, setTableError] = useState('');
   const [sending, setSending] = useState(false);
+  // M10.4: paying the table's order: choosing how (split), then the payment itself.
+  const [splitting, setSplitting] = useState(false);
+  const [ticketPay, setTicketPay] = useState<TicketPayment | null>(null);
 
   async function sendToKitchen() {
     if (!table || lines.length === 0) return;
@@ -401,7 +405,25 @@ export function PosPage() {
         <>
           <p role="status" className={tableNotice ? 'text-text' : 'sr-only'}>{tableNotice}</p>
           {tableError ? <p role="alert" className="text-sm text-danger">{tableError}</p> : null}
-          {ticket.data ? <TicketPanel ticket={ticket.data} busy={sending} onBill={() => void requestBill()} /> : null}
+          {ticket.data && !splitting && !ticketPay ? (
+            <TicketPanel ticket={ticket.data} busy={sending} onBill={() => void requestBill()}
+              onPay={() => { setTableNotice(''); setSplitting(true); }} />
+          ) : null}
+          {ticket.data && splitting ? (
+            <TicketPay ticket={ticket.data} onCancel={() => setSplitting(false)}
+              onContinue={(payment) => { setSplitting(false); setTicketPay(payment); }} />
+          ) : null}
+          {ticket.data && ticketPay ? (
+            <div className="max-w-xl">
+              <PaymentPanel
+                total={ticketPay.total}
+                ticket={{ id: ticket.data.id, ...(ticketPay.itemIds ? { itemIds: ticketPay.itemIds } : {}), ...(ticketPay.shares ? { shares: ticketPay.shares } : {}) }}
+                onCancel={() => setTicketPay(null)}
+                onQueued={(queuedLines) => { setTicketPay(null); setQueued(queuedLines); setMode('queued'); }}
+                onPaid={(s) => { setTicketPay(null); setSale(s); setMode('receipt'); void refresh(); void refreshTables(); }}
+              />
+            </div>
+          ) : null}
         </>
       ) : null}
       {payFor ? (
