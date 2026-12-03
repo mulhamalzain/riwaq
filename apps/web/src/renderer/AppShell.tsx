@@ -83,6 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // link to the screen already open, closes it, so it never stays over a form's «حفظ».
   const [more, setMore] = useState<string | null>(null);
   const canSell = useSession((st) => st.me?.permissions.includes('pos.sell') ?? false);
+  const hasTables = useSession((st) => st.me?.profile.tables ?? false);
   const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
   const canAsk = useSession((st) => st.me?.permissions.includes('ai.use') ?? false);
   const assistantOpen = useAssistant((s) => s.open) && canAsk;
@@ -100,6 +101,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const links = [
     { to: '/home', icon: 'home', label: t('nav.home') },
     ...(showPos ? [{ to: '/pos', icon: 'cash', label: t('nav.pos') }] : []),
+    // M10.1: shops that seat customers take orders on tables.
+    ...(showPos && hasTables ? [{ to: '/tables', icon: 'tables', label: t('nav.tables') }] : []),
     ...items.map((n) => ({ to: `/app/${n.view}`, icon: n.icon, label: views.get(n.view)?.label ?? '' })),
     ...(canDesign ? [{ to: '/designer', icon: 'designer', label: t('nav.designer') }] : []),
   ];

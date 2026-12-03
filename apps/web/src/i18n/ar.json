@@ -151,6 +151,28 @@
     "startDesigner": "ابدأ ثم عدّل في المصمّم",
     "change": "تعديل الاختيارات"
   },
+  "tables": {
+    "title": "الطاولات",
+    "empty": "لا توجد طاولات بعد.",
+    "status": {
+      "free": "متاحة",
+      "busy": "مشغولة",
+      "bill": "تنتظر الحساب"
+    },
+    "seats_zero": "بلا مقاعد",
+    "seats_one": "مقعد واحد",
+    "seats_two": "مقعدان",
+    "seats_few": "{{count}} مقاعد",
+    "seats_many": "{{count}} مقعدًا",
+    "seats_other": "{{count}} مقعد",
+    "send": "إرسال للمطبخ",
+    "sent": "أُرسل الطلب إلى المطبخ.",
+    "ordered": "طلبات الطاولة",
+    "ticketNumber": "طلب رقم {{number}}",
+    "itemLine": "الكمية {{qty}} · الجولة {{round}}",
+    "requestBill": "طلب الحساب",
+    "back": "كل الطاولات"
+  },
   "credit": {
     "title": "دفتر الآجل",
     "balance": "الرصيد المستحق",
@@ -314,6 +336,7 @@
   "nav": {
     "home": "الرئيسية",
     "pos": "الكاشير",
+    "tables": "الطاولات",
     "designer": "المصمّم"
   },
   "pos": {

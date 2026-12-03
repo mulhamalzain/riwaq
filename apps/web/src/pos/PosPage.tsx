@@ -2,7 +2,9 @@ import { MagnifyingGlass, Minus, Plus, Trash } from '@phosphor-icons/react';
 import { Button, Card, Dialog, IconButton, Money, Skeleton, TextField } from '@riwaq/ui';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useRefreshTables, useTables, useTicket } from '../tables/api';
+import { TicketPanel } from '../tables/TicketPanel';
 import { ApiError, api } from '../lib/api';
 import { moduleOn } from '../lib/modules';
 import { useConfig, useItemWords } from '../renderer/data';
@@ -230,7 +232,7 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
   );
 }
 
-function CartPanel({ inclusive, onPay }: { inclusive: boolean; onPay: () => void }) {
+function CartPanel({ inclusive, onPay, onSend, sending }: { inclusive: boolean; onPay: () => void; onSend?: () => void; sending?: boolean }) {
   const { t } = useTranslation();
   const { lines, change, remove, setWeighing } = useCart();
   const totals = computeTotals(lines.map((l) => ({ unitPrice: l.product.price, qtyMilli: l.qtyMilli, taxBp: l.product.tax_bp })), inclusive);
@@ -272,7 +274,12 @@ function CartPanel({ inclusive, onPay }: { inclusive: boolean; onPay: () => void
           <dd className="font-display text-4xl text-text"><Money halalas={totals.gross} /></dd>
         </div>
       </dl>
-      <Button size="pos" disabled={lines.length === 0} onClick={onPay}>{t('pos.pay')}</Button>
+      {onSend ? (
+        // M10.1: on a table the order goes to the kitchen; it is paid later from the table.
+        <Button size="pos" disabled={lines.length === 0} loading={sending} onClick={onSend}>{t('tables.send')}</Button>
+      ) : (
+        <Button size="pos" disabled={lines.length === 0} onClick={onPay}>{t('pos.pay')}</Button>
+      )}
     </section>
   );
 }
@@ -298,6 +305,50 @@ export function PosPage() {
   const [queued, setQueued] = useState<{ name: string; qtyMilli: number; price: number }[]>([]);
   const tenantId = useSession((st) => st.me?.tenant.id ?? '');
   const [sale, setSale] = useState<Sale | null>(null);
+  // M10.1: «/pos?table=…» takes the order for a table (sent to the kitchen, paid later).
+  const [params] = useSearchParams();
+  const tableId = params.get('table');
+  const tables = useTables(!!tableId);
+  const table = tables.data?.items.find((x) => x.id === tableId) ?? null;
+  const ticket = useTicket(table?.ticket_id ?? null);
+  const refreshTables = useRefreshTables();
+  const resetCart = useCart((s) => s.reset);
+  const [tableNotice, setTableNotice] = useState('');
+  const [tableError, setTableError] = useState('');
+  const [sending, setSending] = useState(false);
+
+  async function sendToKitchen() {
+    if (!table || lines.length === 0) return;
+    setSending(true);
+    setTableError('');
+    const items = lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli }));
+    try {
+      await (table.ticket_id
+        ? api(`/tickets/${table.ticket_id}/items`, { method: 'POST', body: { items } })
+        : api('/tickets', { method: 'POST', body: { table_id: table.id, items } }));
+      resetCart();
+      setCartOpen(false);
+      setTableNotice(t('tables.sent'));
+      await refreshTables();
+    } catch (err) {
+      setTableError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function requestBill() {
+    if (!table?.ticket_id) return;
+    setSending(true);
+    try {
+      await api(`/tickets/${table.ticket_id}/bill`, { method: 'POST' });
+      await refreshTables();
+    } catch (err) {
+      setTableError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+    } finally {
+      setSending(false);
+    }
+  }
   const [cartOpen, setCartOpen] = useState(false);
   const posOn = moduleOn(useConfig().data?.config, 'pos'); // offline without config: stays on
   const inclusive = catalog.data?.prices_include_vat ?? true;
@@ -339,12 +390,20 @@ export function PosPage() {
   return (
     <main className="flex flex-col gap-4 p-4 pb-24 lg:pb-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl text-text">{t('pos.title')}</h1>
+        <h1 className="text-2xl text-text wrap-break-word">{table ? table.name : t('pos.title')}</h1>
         <div className="flex flex-wrap items-center gap-3">
           {tenantId ? <ConnectionStatus tenantId={tenantId} /> : null}
+          {table ? <Link to="/tables" className="text-sm text-primary underline">{t('tables.back')}</Link> : null}
           <Link to="/pos/close" className="text-sm text-primary underline">{t('pos.closeShift')}</Link>
         </div>
       </div>
+      {table ? (
+        <>
+          <p role="status" className={tableNotice ? 'text-text' : 'sr-only'}>{tableNotice}</p>
+          {tableError ? <p role="alert" className="text-sm text-danger">{tableError}</p> : null}
+          {ticket.data ? <TicketPanel ticket={ticket.data} busy={sending} onBill={() => void requestBill()} /> : null}
+        </>
+      ) : null}
       {payFor ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-primary-tint p-3">
           <p className="font-medium text-text wrap-break-word">
@@ -387,7 +446,8 @@ export function PosPage() {
               }}
             />
           ) : (
-            <CartPanel inclusive={inclusive} onPay={() => setMode('pay')} />
+            <CartPanel inclusive={inclusive} onPay={() => setMode('pay')} sending={sending}
+              {...(table ? { onSend: () => void sendToKitchen() } : {})} />
           )}
           {cartOpen ? (
             <Button variant="ghost" className="mt-3 w-full lg:hidden" onClick={() => setCartOpen(false)}>{t('actions.close')}</Button>
@@ -405,9 +465,9 @@ export function PosPage() {
             <span>{t('pos.items', { count: lines.length })}</span>
             <Money halalas={total} className="text-on-primary" />
           </button>
-          <button type="button" onClick={() => { setMode('pay'); setCartOpen(true); }}
+          <button type="button" onClick={() => (table ? void sendToKitchen() : (setMode('pay'), setCartOpen(true)))}
             className="border-s border-on-primary/30 px-6 text-lg font-semibold">
-            {t('pos.pay')}
+            {table ? t('tables.send') : t('pos.pay')}
           </button>
         </div>
       ) : null}

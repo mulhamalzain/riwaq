@@ -4,6 +4,7 @@ import {
   Car,
   ChartBar,
   Circle,
+  ForkKnife,
   House,
   Kanban,
   ListBullets,
@@ -29,6 +30,7 @@ const ICONS: Record<string, Icon> = {
   receipt: Receipt,
   scissors: Scissors,
   users: Users,
+  tables: ForkKnife,
 };
 
 export function NavIcon({ name, className }: { name: string; className?: string }) {

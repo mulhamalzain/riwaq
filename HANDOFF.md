@@ -298,7 +298,14 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 
 **نهاية M9 (2026-12-03) — e2e الكامل بـ`python scripts/tasks.py test-e2e`:** التشغيل الأول على `2c22b6b`: **523/531** في 45.8 دقيقة؛ الثمانية على الجوال (iphone-13، iphone-se) وwebkit. أُعيدت وحدها فتكرر 4 منها على الجوال — ليست بطئًا عابرًا. السببان (بالدليل من سجل Playwright): (1) `openNav` يضغط «المزيد» قبل أن ينتهي التنقل السابق (الشاشات تُحمّل عند الطلب؛ العنوان يتغير أولًا ثم يكمل React التنقل)، فيُغلق التنقل المكتمل القائمة («element was detached») — صار المساعد ينتظر أن يعلّم التطبيق الرابط بـ`aria-current="page"` (انتظار العنوان وحده لم يكفِ: جرّبته فبقي فاشلًا). (2) `dialog-backdrop` كان يضغط «حذف» بمطابقة جزئية، وزر M9.8a «حذف كل المنتجات النموذجية» في صفحة القائمة يطابقه على الجوال البطيء ← صار `exact: true`. التطبيق نفسه سليم في الحالتين. التشغيل الثاني بعد الإصلاح: **531 ناجحًا** في 44.5 دقيقة، والفاشلة الستة هي اختبار M10.1 الجديد `tables.spec.ts` (كُتب أثناء التشغيل، ويفشل أولًا كما يجب لأن «الطاولات» غير مبنية في تلك النسخة). أثناء التشغيل الأول شغّلت ملف `test_tickets.py` (~25 ث) مرة واحدة.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.1 (الطاولات والطلبات المفتوحة): الملفات في العمل: `services/api/migrations/versions/0010_tickets.py`، `services/api/app/pos/tickets.py`، `services/api/tests/test_tickets.py` (فشل 4/4 قبل الكود)، `apps/web/src/tables/*`، `e2e/tests/tables.spec.ts`. أول أمر: `cd services/api && uv run pytest tests/test_tickets.py -q`.
+**M10.1 منجز (2026-12-03) — الطاولات والطلبات المفتوحة (PRD 13.8، أول المسار 6).**
+- **قاعدة البيانات** (`0010_tickets`، جملة واحدة لكل استدعاء لأن asyncpg يرفض عدة أوامر): `table_sections`، `dining_tables` (حذف ناعم)، `tickets` (open/paid/void، رقم يومي لكل فرع بقفل استشاري، `bill_requested_at`)، `ticket_items` (السعر والضريبة من الكتالوج، `round`، `kitchen_status` new/preparing/ready/served). RLS مفروضة؛ `riwaq_app` بلا DELETE. **فهرس فريد جزئي** `tickets_one_open_per_table` يمنع طلبين مفتوحين على طاولة واحدة.
+- **الخادم** (`app/pos/tickets.py`): `GET/POST /tables` (الحالة free/busy/bill محسوبة)، `GET/POST /tickets`، `POST /tickets/{id}/items` (جولة جديدة، تلغي «طلب الحساب»)، `POST /tickets/{id}/bill`. يحتاج صندوقًا مفتوحًا؛ القطعة لا تُطلب بكسور؛ «على هذه الطاولة طلب مفتوح. أضف إليه.» (409). المطعم يبدأ بـ«طاولة 1..6» في «الصالة» (`"tables": 6` في `profiles.json`)، و`/me` يعيد `profile.tables`.
+- **الواجهة:** «الطاولات» في القائمة لمن عنده طاولات وصلاحية البيع؛ صفحة `/tables` ببطاقات حالة بالنص واللون («متاحة»/«مشغولة»/«تنتظر الحساب») وعدد المقاعد بصيغ الجمع؛ الضغط يفتح الكاشير `/pos?table=…` بعنوان الطاولة وقسم «طلبات الطاولة» (الجولات والكمية والإجمالي) و«طلب الحساب»، والزر الرئيسي «إرسال للمطبخ» بدل «دفع» (وفي شريط الجوال كذلك).
+- **الاختبار أولًا:** `tests/test_tickets.py` (5) فشل 4/4 قبل الكود (الخامس لـ`/me` أُضيف قبل تنفيذه)، ثم 14/14 مع RLS والوصول. `e2e/tests/tables.spec.ts` فشل 6/6 في e2e الكامل القديم (لا رابط «الطاولات») ثم نجح **6/6** على 8080. لقطات 390/1440 فاتح/داكن فُحصت.
+- **لم يُنفّذ بعد:** الدفع من الطاولة (M10.4)، المطبخ (M10.2)، إلغاء صنف من الطلب، مخطط الطاولات البصري (M10.7). **ملاحظة:** في وضع الطاولة تُعلَّم «الكاشير» في القائمة لا «الطاولات» (يُصلح مع M10.7).
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.2 شاشة المطبخ: أصناف الطلبات الجديدة تظهر لحظيًا في تبويب ثانٍ (SSE عبر Redis pub/sub؛ PRD 7.1 «WebSocket مع SSE احتياطي»)، «بدأ التحضير» ← «جاهز»، ودور «المطبخ/التجهيز» يرى الشاشة فقط. أول ملف `services/api/app/pos/tickets.py`. أول أمر: `git fetch origin && git status`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -410,7 +417,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M10.1 tables and open tickets","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M10.2 kitchen screen","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -576,7 +583,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 ## M10 — kitchen and tables (split 2026-12-03, PRD 13.8 + 18.2 path 6)
 | id | item | status |
 |---|---|---|
-| M10.1 | open tickets: dine-in order on a table, items added in rounds, not paid yet; tables and sections (simple list, status «متاحة»/«مشغولة»/«تنتظر الحساب» with text) | مفتوح |
+| M10.1 | open tickets: dine-in order on a table, items added in rounds, not paid yet; tables and sections (simple list, status «متاحة»/«مشغولة»/«تنتظر الحساب» with text) | منجز بدليل 2026-12-03 (API 14/14، e2e 6/6) |
 | M10.2 | kitchen screen (KDS): new items appear in real time in a second tab (SSE over Redis pub/sub), «بدأ التحضير» → «جاهز» | مفتوح |
 | M10.3 | order status screen for customers: «قيد التحضير» / «جاهز» numbers, read-only | مفتوح |
 | M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | مفتوح |

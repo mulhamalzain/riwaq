@@ -30,6 +30,7 @@ from app.core.security import AccessClaims, hash_password
 from app.core.types import Email, Phone
 from app.db.tenancy import bind_tenant
 from app.pos.router import seed_catalog
+from app.pos.tickets import seed_tables
 
 router = APIRouter(prefix="/api/v1", tags=["tenancy"])
 
@@ -148,6 +149,9 @@ async def create_tenant(
     needs: list[str] | None = list(body.needs) if body.needs is not None else None
     await initialize_config(db, tenant_id, body.business_type, claims.user_id, needs)
     await seed_catalog(db, tenant_id, body.business_type, claims.user_id)
+    tables = int(profile(body.business_type).get("tables", 0))
+    if tables:  # M10.1: dine-in types start with «طاولة 1..n»
+        await seed_tables(db, tenant_id, tables)
     await audit.record(
         db,
         tenant_id=tenant_id,
@@ -199,7 +203,12 @@ async def me(ctx: Member) -> dict[str, Any]:
     names = business_types()
     fits = profile(row.business_type)
     return {
-        "profile": {"kind": fits["kind"], "screens": fits["screens"], "ask": fits["ask"]},
+        "profile": {
+            "kind": fits["kind"],
+            "screens": fits["screens"],
+            "ask": fits["ask"],
+            "tables": bool(fits.get("tables")),  # M10.1: seats customers at tables
+        },
         "tenants": [
             {
                 "id": str(r.tenant_id),
