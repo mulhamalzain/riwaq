@@ -82,3 +82,16 @@ async def test_unknown_or_same_type_is_refused(client: AsyncClient) -> None:
     ):
         res = await client.post(f"{CHANGE}/preview", json=body, headers=s.auth)
         assert res.status_code == 422, body
+
+
+async def test_the_change_list_uses_plain_words(client: AsyncClient) -> None:
+    """No technical words («كيان») for owners: the change names the data by what they call it."""
+    s = await signup_tenant(client, name="مغسلة الكلمات", business_type="car_wash")
+    for mode in ("merge", "replace"):
+        res = await client.post(
+            f"{CHANGE}/preview", json={"business_type": "barber", "mode": mode}, headers=s.auth
+        )
+        changes = res.json()["changes"]
+        assert not any("كيان" in c for c in changes), changes
+        assert "إضافة نوع بيانات: حجوزات الكراسي" in changes
+    assert "إزالة نوع بيانات: طابور السيارات (البيانات المحفوظة تبقى)" in changes

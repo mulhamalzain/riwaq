@@ -38,12 +38,15 @@ def describe_changes(old: TenantConfig, new: TenantConfig) -> list[str]:
     old_entities = {e.key: e for e in live(old.entities)}
     new_entities = {e.key: e for e in live(new.entities)}
 
+    # Plain words for owners (no «كيان»): the data is named the way they see it in the menu.
     for key, entity in new_entities.items():
         if key not in old_entities:
-            out.append(f"إضافة كيان «{entity.label}»")
+            out.append(f"إضافة نوع بيانات: {entity.label_plural or entity.label}")
     for key, entity in old_entities.items():
         if key not in new_entities:
-            out.append(f"حذف كيان «{entity.label}»")
+            out.append(
+                f"إزالة نوع بيانات: {entity.label_plural or entity.label} (البيانات المحفوظة تبقى)"
+            )
 
     for key, new_entity in new_entities.items():
         old_entity = old_entities.get(key)
