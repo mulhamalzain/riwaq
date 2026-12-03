@@ -1,13 +1,14 @@
-import { Button, Card, Chip, Dialog, EmptyState, ShelfIllustration, Skeleton, TextField } from '@riwaq/ui';
+import { Button, Card, Chip, Dialog, EmptyState, Money, ShelfIllustration, Skeleton, TextField, formatMoney } from '@riwaq/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ApiError, api } from '../lib/api';
 import { useSession } from '../lib/session';
-import { useRefreshStock, useStock, type StockItem } from './api';
+import { parseRiyals } from '../renderer/format';
+import { useRefreshStock, useStock, useWaste, type StockItem } from './api';
 import { formatQty, moveBody, parseQty, type Action } from './qty';
 
-const ACTIONS: Action[] = ['receive', 'increase', 'decrease'];
+const ACTIONS: Action[] = ['receive', 'increase', 'decrease', 'waste'];
 
 /** One dialog per product: a movement (receipt or correction with its reason) and its low level. */
 function UpdateStock({ item, onSaved }: { item: StockItem; onSaved: (message: string) => Promise<unknown> }) {
@@ -17,7 +18,9 @@ function UpdateStock({ item, onSaved }: { item: StockItem; onSaved: (message: st
   const [qty, setQty] = useState('');
   const [reason, setReason] = useState('');
   const [level, setLevel] = useState('');
-  const [errors, setErrors] = useState<{ qty?: string; reason?: string; level?: string; form?: string }>({});
+  const [cost, setCost] = useState('');
+  const [errors, setErrors] = useState<{ qty?: string; reason?: string; level?: string; cost?: string; form?: string }>({});
+  const costText = (halalas: number | null) => (halalas === null ? '' : formatMoney(halalas));
   const levelText = (milli: number | null) => (milli === null ? '' : formatQty(milli, item.by_weight));
 
   function reset(next: boolean) {
@@ -26,6 +29,7 @@ function UpdateStock({ item, onSaved }: { item: StockItem; onSaved: (message: st
       setQty('');
       setReason('');
       setLevel(levelText(item.low_stock_milli));
+      setCost(costText(item.cost));
       setErrors({});
     }
     setOpen(next);
@@ -35,16 +39,25 @@ function UpdateStock({ item, onSaved }: { item: StockItem; onSaved: (message: st
     const found: typeof errors = {};
     const amount = qty.trim() ? parseQty(qty, item.by_weight) : null;
     if (qty.trim() && amount === null) found.qty = t(item.by_weight ? 'stock.qtyWeightError' : 'stock.qtyError');
-    if (amount !== null && action !== 'receive' && !reason.trim()) found.reason = t('stock.reasonError');
+    if (amount !== null && action !== 'receive' && !reason.trim()) found.reason = t(action === 'waste' ? 'stock.wasteReasonError' : 'stock.reasonError');
     const levelChanged = level.trim() !== levelText(item.low_stock_milli);
     const newLevel = level.trim() ? parseQty(level, item.by_weight) : null;
     if (levelChanged && level.trim() && newLevel === null) found.level = t(item.by_weight ? 'stock.qtyWeightError' : 'stock.qtyError');
-    if (amount === null && !qty.trim() && !levelChanged) found.qty = t('stock.nothing');
+    const costChanged = cost.trim() !== costText(item.cost);
+    const newCost = cost.trim() ? parseRiyals(cost) : null;
+    if (costChanged && cost.trim() && (newCost === null || newCost < 0)) found.cost = t('stock.costError');
+    if (amount === null && !qty.trim() && !levelChanged && !costChanged) found.qty = t('stock.nothing');
     setErrors(found);
     if (Object.keys(found).length) return false;
     try {
+      // Cost first: a waste recorded in the same save is valued at the new cost.
+      if (levelChanged || costChanged) {
+        await api(`/stock/${item.product_id}`, {
+          method: 'PATCH',
+          body: { ...(levelChanged ? { low_stock_milli: newLevel } : {}), ...(costChanged ? { cost: newCost } : {}) },
+        });
+      }
       if (amount !== null) await api('/stock/moves', { method: 'POST', body: moveBody(item.product_id, action, amount, reason) });
-      if (levelChanged) await api(`/stock/${item.product_id}`, { method: 'PATCH', body: { low_stock_milli: newLevel } });
       await onSaved(t('stock.saved', { name: item.name }));
       return true;
     } catch (err) {
@@ -81,9 +94,48 @@ function UpdateStock({ item, onSaved }: { item: StockItem; onSaved: (message: st
         <TextField label={t('stock.level')} inputMode="decimal" dir="ltr" value={level} error={errors.level}
           hint={t('stock.levelHint', { qty: formatQty(item.level_milli, item.by_weight) })}
           onChange={(e) => { setLevel(e.target.value); setErrors({ ...errors, level: undefined }); }} />
+        <TextField label={t(item.by_weight ? 'stock.costKilo' : 'stock.costPiece')} inputMode="decimal" dir="ltr" value={cost} error={errors.cost}
+          hint={t('stock.costHint')}
+          onChange={(e) => { setCost(e.target.value); setErrors({ ...errors, cost: undefined }); }} />
         {errors.form ? <p role="alert" className="text-sm text-danger">{errors.form}</p> : null}
       </div>
     </Dialog>
+  );
+}
+
+/** M11.2: what was thrown away in the last 30 days, with the reason and its value. */
+function WasteLog() {
+  const { t } = useTranslation();
+  const waste = useWaste();
+  const data = waste.data;
+  if (!data || data.items.length === 0) return null;
+  return (
+    <section aria-label={t('stock.waste.title')}>
+      <Card className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold text-text">{t('stock.waste.title')}</h2>
+          <p className="flex items-baseline gap-2 text-text">
+            <span className="text-text-muted">{t('stock.waste.total')}</span>
+            <Money halalas={data.total_value} className="font-semibold" />
+          </p>
+        </div>
+        {data.without_cost > 0 ? <p className="text-sm text-text-muted">{t('stock.waste.withoutCost', { count: data.without_cost })}</p> : null}
+        <ul className="flex flex-col divide-y divide-border">
+          {data.items.map((w) => (
+            <li key={w.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
+              <span className="flex flex-col">
+                <span className="font-medium text-text wrap-break-word">{w.name}</span>
+                <span className="text-sm text-text-muted wrap-break-word">{w.reason}</span>
+              </span>
+              <span className="flex items-baseline gap-3 tabular-nums text-text">
+                <span>{t(w.by_weight ? 'stock.qtyLineKilos' : 'stock.qtyLine', { qty: formatQty(w.qty_milli, w.by_weight) })}</span>
+                {w.value === null ? <span className="text-sm text-text-muted">{t('stock.waste.noCost')}</span> : <Money halalas={w.value} />}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
   );
 }
 
@@ -131,6 +183,7 @@ export function StockPage() {
           ))}
         </ul>
       )}
+      <WasteLog />
     </main>
   );
 }

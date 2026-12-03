@@ -21,5 +21,7 @@ describe('stock quantities (M11.1)', () => {
     expect(moveBody('p1', 'receive', 3000, '')).toEqual({ product_id: 'p1', kind: 'receive', qty_milli: 3000 });
     expect(moveBody('p1', 'decrease', 2000, ' تالف ')).toEqual({ product_id: 'p1', kind: 'adjust', qty_milli: -2000, reason: 'تالف' });
     expect(moveBody('p1', 'increase', 1000, 'جرد')).toEqual({ product_id: 'p1', kind: 'adjust', qty_milli: 1000, reason: 'جرد' });
+    // M11.2: waste is sent as a positive amount; the server takes it out of stock.
+    expect(moveBody('p1', 'waste', 2000, 'انتهت صلاحيته')).toEqual({ product_id: 'p1', kind: 'waste', qty_milli: 2000, reason: 'انتهت صلاحيته' });
   });
 });

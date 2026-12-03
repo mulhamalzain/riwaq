@@ -10,6 +10,8 @@ export interface StockItem {
   /** The product's own level, or null when it uses the shop default. */
   low_stock_milli: number | null;
   level_milli: number;
+  /** M11.2: cost per piece, or per kilo when sold by weight (halalas); null when not set. */
+  cost: number | null;
   low: boolean;
   negative: boolean;
 }
@@ -21,4 +23,22 @@ export function useStock() {
 export function useRefreshStock() {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: ['stock'] });
+}
+
+/** M11.2: waste of the last 30 days, valued at the cost it had when recorded. */
+export interface WasteEntry {
+  id: string;
+  name: string;
+  by_weight: boolean;
+  qty_milli: number;
+  reason: string;
+  value: number | null;
+  at: string;
+}
+
+export function useWaste() {
+  return useQuery({
+    queryKey: ['stock', 'waste'],
+    queryFn: () => api<{ items: WasteEntry[]; total_value: number; without_cost: number }>('/stock/waste'),
+  });
 }

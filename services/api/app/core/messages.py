@@ -14,6 +14,7 @@ MESSAGES: Final[dict[str, str]] = {
     "OVER_BALANCE": "المبلغ أكبر من الرصيد المستحق.",
     "WHOLE_PIECES": "هذا المنتج يُباع بالقطعة. أدخل عددًا صحيحًا.",
     "STOCK_REASON_REQUIRED": "اكتب سبب التعديل.",
+    "WASTE_REASON_REQUIRED": "اكتب سبب الهدر.",
     "STOCK_QTY_POSITIVE": "أدخل الكمية المستلمة أكبر من صفر.",
     "STOCK_QTY_ZERO": "أدخل كمية التعديل، بالزيادة أو النقص.",
     "STOCK_NOT_TRACKED": "هذا المنتج لا يُتابع مخزونه.",

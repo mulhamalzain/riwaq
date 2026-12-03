@@ -44,3 +44,33 @@ test('a barber has no stock screen @api', async ({ page }) => {
   await expect(nav.getByRole('link', { name: 'الخدمات', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'المخزون', exact: true })).toHaveCount(0);
 });
+
+test('waste: recorded with its reason and valued at the cost @api', async ({ page }) => {
+  test.slow(); // sign-up and three saves
+  await signupOwner(page, 'بقالة الهدر', 'grocery');
+  await openNav(page, 'المخزون');
+  const milk = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'حليب لتر', exact: true }) });
+  await milk.getByRole('button', { name: 'تحديث مخزون حليب لتر' }).click();
+  let dialog = page.getByRole('dialog', { name: 'تحديث مخزون حليب لتر' });
+  await dialog.getByLabel('الكمية', { exact: true }).fill('10');
+  await dialog.getByLabel('تكلفة القطعة').fill('4.50');
+  await dialog.getByRole('button', { name: 'حفظ' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await milk.getByRole('button', { name: 'تحديث مخزون حليب لتر' }).click();
+  dialog = page.getByRole('dialog', { name: 'تحديث مخزون حليب لتر' });
+  await dialog.getByLabel('نوع الحركة').selectOption({ label: 'هدر (تالف أو منتهي)' });
+  await dialog.getByLabel('الكمية', { exact: true }).fill('2');
+  await dialog.getByRole('button', { name: 'حفظ' }).click();
+  await expect(dialog.getByText('اكتب سبب الهدر.')).toBeVisible();
+  await dialog.getByLabel('السبب').fill('انتهت صلاحيته');
+  await dialog.getByRole('button', { name: 'حفظ' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(milk).toContainText('الكمية: 8');
+
+  const waste = page.getByRole('region', { name: 'الهدر في آخر 30 يومًا' });
+  await expect(waste).toContainText('حليب لتر');
+  await expect(waste).toContainText('انتهت صلاحيته');
+  await expect(waste).toContainText('9.00');
+  await expectNothingClipped(page, 'المخزون مع الهدر');
+});

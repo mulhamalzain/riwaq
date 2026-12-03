@@ -25,19 +25,23 @@ Viewer = Annotated[TenantContext, Depends(require("inventory.view"))]
 Editor = Annotated[TenantContext, Depends(require("inventory.edit"))]
 
 MAX_QTY = 100_000_000  # 100,000 units in thousandths
-REASON = {"receive": "purchase", "adjust": "adjust"}
+REASON = {"receive": "purchase", "adjust": "adjust", "waste": "waste"}
+MAX_COST = 100_000_000  # 1,000,000 riyals
 
 
 class MoveIn(BaseModel):
     product_id: uuid.UUID
-    kind: Literal["receive", "adjust"]
+    kind: Literal["receive", "adjust", "waste"]
     qty_milli: int = Field(ge=-MAX_QTY, le=MAX_QTY)
     reason: str | None = Field(default=None, max_length=200)
     branch_id: uuid.UUID | None = None
 
 
 class LevelIn(BaseModel):
+    """Only the fields sent change: the low level (null = the shop default) and the cost."""
+
     low_stock_milli: int | None = Field(default=None, ge=0, le=MAX_QTY)
+    cost: int | None = Field(default=None, ge=0, le=MAX_COST)
 
 
 @router.get("/stock")
@@ -45,7 +49,7 @@ async def stock_list(ctx: Viewer, branch_id: uuid.UUID | None = None) -> dict[st
     branch = await resolve_branch(ctx, branch_id)
     rows = await ctx.db.execute(
         text(
-            "select p.id, p.name, p.kind = 'weighed' as by_weight, p.low_stock_milli, "
+            "select p.id, p.name, p.kind = 'weighed' as by_weight, p.low_stock_milli, p.cost, "
             "coalesce(sum(l.qty_milli), 0) as qty, "
             "coalesce(bool_or(l.qty_milli > 0), false) as received from products p "
             "left join stock_ledger l on l.product_id = p.id and l.branch_id = :b "
@@ -65,6 +69,7 @@ async def stock_list(ctx: Viewer, branch_id: uuid.UUID | None = None) -> dict[st
                 "by_weight": bool(r.by_weight),
                 "qty_milli": qty,
                 "low_stock_milli": r.low_stock_milli,
+                "cost": r.cost,
                 "level_milli": level,
                 # Same rule as the home report: no warning before anything was received.
                 "low": bool(r.received) and qty <= level,
@@ -82,6 +87,11 @@ async def stock_move(body: MoveIn, ctx: Editor) -> dict[str, Any]:
     note = (body.reason or "").strip() or None
     if body.kind == "receive" and body.qty_milli <= 0:
         raise AppError("STOCK_QTY_POSITIVE", status_code=422)
+    if body.kind == "waste":
+        if body.qty_milli <= 0:
+            raise AppError("STOCK_QTY_POSITIVE", status_code=422)
+        if note is None:
+            raise AppError("WASTE_REASON_REQUIRED", status_code=422)
     if body.kind == "adjust":
         if body.qty_milli == 0:
             raise AppError("STOCK_QTY_ZERO", status_code=422)
@@ -94,16 +104,17 @@ async def stock_move(body: MoveIn, ctx: Editor) -> dict[str, Any]:
     await ctx.db.execute(
         text(
             "insert into stock_ledger (id, tenant_id, branch_id, product_id, qty_milli, reason, "
-            "note, created_by) values (:id, :t, :b, :p, :q, :r, :n, :u)"
+            "note, unit_cost, created_by) values (:id, :t, :b, :p, :q, :r, :n, :c, :u)"
         ),
         {
             "id": move_id,
             "t": ctx.principal.tenant_id,
             "b": branch,
             "p": body.product_id,
-            "q": body.qty_milli,
+            "q": -body.qty_milli if body.kind == "waste" else body.qty_milli,
             "r": REASON[body.kind],
             "n": note,
+            "c": product.cost,
             "u": ctx.principal.user_id,
         },
     )
@@ -122,17 +133,67 @@ async def stock_move(body: MoveIn, ctx: Editor) -> dict[str, Any]:
 @router.patch("/stock/{product_id}")
 async def stock_level(product_id: uuid.UUID, body: LevelIn, ctx: Editor) -> dict[str, Any]:
     await _get_product(ctx.db, product_id)
-    await ctx.db.execute(
-        text("update products set low_stock_milli=:v, updated_at=now() where id=:id"),
-        {"v": body.low_stock_milli, "id": product_id},
+    sent = body.model_dump(include=body.model_fields_set & {"low_stock_milli", "cost"})
+    if sent:
+        await ctx.db.execute(
+            text(
+                "update products set "
+                "low_stock_milli = case when :set_low then :low else low_stock_milli end, "
+                "cost = case when :set_cost then :cost else cost end, updated_at=now() "
+                "where id=:id"
+            ),
+            {
+                "set_low": "low_stock_milli" in sent,
+                "low": body.low_stock_milli,
+                "set_cost": "cost" in sent,
+                "cost": body.cost,
+                "id": product_id,
+            },
+        )
+        await audit.record(
+            ctx.db,
+            tenant_id=ctx.principal.tenant_id,
+            actor=ctx.principal.user_id,
+            action="stock.level",
+            entity="product",
+            entity_id=product_id,
+            after=sent,
+        )
+    return {"product_id": str(product_id), **sent}
+
+
+@router.get("/stock/waste")
+async def waste_log(ctx: Viewer, days: int = 30) -> dict[str, Any]:
+    """Waste of the last days, newest first, valued at the cost it had when recorded."""
+    days = max(1, min(days, 366))
+    rows = await ctx.db.execute(
+        text(
+            "select l.id, p.name, p.kind = 'weighed' as by_weight, -l.qty_milli as qty, l.note, "
+            "l.unit_cost, l.created_at "
+            "from stock_ledger l join products p on p.id = l.product_id "
+            "where l.reason = 'waste' and l.created_at >= now() - make_interval(days => :d) "
+            "order by l.created_at desc, l.id desc limit 200"
+        ),
+        {"d": days},
     )
-    await audit.record(
-        ctx.db,
-        tenant_id=ctx.principal.tenant_id,
-        actor=ctx.principal.user_id,
-        action="stock.level",
-        entity="product",
-        entity_id=product_id,
-        after=body.model_dump(mode="json"),
-    )
-    return {"product_id": str(product_id), "low_stock_milli": body.low_stock_milli}
+    items = []
+    total = 0
+    without = 0
+    for r in rows:
+        value = None if r.unit_cost is None else round(int(r.qty) * int(r.unit_cost) / 1000)
+        if value is None:
+            without += 1
+        else:
+            total += value
+        items.append(
+            {
+                "id": str(r.id),
+                "name": r.name,
+                "by_weight": bool(r.by_weight),
+                "qty_milli": int(r.qty),
+                "reason": r.note,
+                "value": value,
+                "at": r.created_at.isoformat(),
+            }
+        )
+    return {"days": days, "items": items, "total_value": total, "without_cost": without}

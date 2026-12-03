@@ -348,7 +348,10 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **من اللقطات (1440/390، فاتح/داكن):** في محل جديد ظهرت «قارب على النفاد» على كل المنتجات بكمية 0 (تحذيرات متطابقة بلا معنى). صار التحذير كقاعدة تقرير الرئيسية: لا تحذير قبل أول استلام. اختبار أُضيف أولًا وفشل (`(0, True)`) ثم نجح؛ 10/10 مع التقارير، وe2e المخزون **12/12** بعد إعادة بناء api.
 - **انحدار القائمة (تغيّرت روابطها):** nav-more + relevance + grocery + no-clipped-text على الأجهزة الستة: التشغيل الأول 83/84 وضاع اسم الاختبار الفاشل (مرشّح المخرجات حذف السطر، و`.last-run.json` فارغ)؛ الإعادة بسجل كامل `.agent/e2e-m11-1-nav.log`: **84/84**. التدقيق `audit` خرج 0.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** M11.2 الهدر: تسجيل بسبب وقيمة (التكلفة). أول ملف: `services/api/tests/test_waste.py` (يفشل أولًا).
+**M11.2 منجز (2026-12-03) — الهدر بسببه وقيمته (PRD 13.5).** `0014_waste`: تكلفة للمنتج (`products.cost` بالهللة، للقطعة أو للكيلو)، وكل حركة تحفظ التكلفة لحظتها (`stock_ledger.unit_cost`) فلا يغيّر تعديل التكلفة لاحقًا قيمة هدر مضى، وقيد أنواع الحركة اتسع لأنواع PRD (`waste`، `count`، `transfer`، `production`) دون حذف القديمة. `POST /stock/moves` بنوع `waste` (كمية موجبة تُخصم، والسبب إلزامي ← «اكتب سبب الهدر.»)، و`PATCH /stock/{id}` يغيّر فقط ما أُرسل من `low_stock_milli` و`cost` (جملة UPDATE ثابتة، بلا SQL مركّب)، و`GET /stock/waste` (`inventory.view`، آخر 30 يومًا: الاسم، الكمية، السبب، القيمة أو null، مجموع القيمة، وعدد ما لا تكلفة له). الواجهة: «هدر (تالف أو منتهي)» في «نوع الحركة»، وحقل «تكلفة القطعة» أو «تكلفة الكيلو» (يُحفظ قبل الحركة فيُقيَّم بها هدر الحفظ نفسه)، وقسم «الهدر في آخر 30 يومًا» بالقيمة وسطر لكل هدر («الكمية: 2» والسبب والقيمة أو «بلا تكلفة»).
+- **الاختبار أولًا:** `tests/test_waste.py` (3) فشل كله ثم نجح، و13/13 مع المخزون والتقارير. `qty.test.ts` أُضيف له الهدر وفشل ثم نجح (121/121). e2e «waste» فشل على البناء القديم (لا حقل «تكلفة القطعة») ثم ملف المخزون **18/18** على الأجهزة الستة. لقطات 390/1440 فاتح/داكن فُحصت؛ أُضيف «الكمية:» قبل رقم الهدر لأن الرقم وحده كان مبهمًا.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M11.3 الجرد: كامل أو جزئي، الفروقات وقيمتها، واعتماد المدير. أول ملف: `services/api/tests/test_stock_count.py` (يفشل أولًا).
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -638,7 +641,7 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | id | item | status |
 |---|---|---|
 | M11.1 | stock screen: balance per product, receive (purchase) and adjust with a reason, per-product low-stock level, negative allowed with a warning | منجز بدليل 2026-12-03 (API 10/10، e2e 12/12، انحدار القائمة 84/84) |
-| M11.2 | waste: record with reason and value (cost) | مفتوح |
+| M11.2 | waste: record with reason and value (cost) | منجز بدليل 2026-12-03 (API 13/13، e2e 18/18) |
 | M11.3 | stock count: full or partial, differences and their value, manager approval | مفتوح |
 | M11.4 | recipes: ingredients with quantities and units (g, ml, piece) with conversion, deducted on sale, computed cost | مفتوح |
 | M11.5 | production orders: a batch deducts ingredients and adds the product | مفتوح |
