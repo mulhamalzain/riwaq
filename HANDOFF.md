@@ -296,7 +296,9 @@ cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama -
 - **تشغيل حقيقي على Compose:** الأول تعطل عند الطباعة العربية (UnicodeEncodeError cp1252) بعد إنشاء أول محل ← أُصلح؛ الثاني `seed_exit=0`: «جاهز» 48 و«موجود من قبل» 1؛ الثالث: «موجود من قبل» 49 و«جاهز» 0. فتحتُ محل الحلاق 0559000030 على 8080 بنفسي: «أهلًا بك في محل تجريبي: حلاق رجالي».
 - **ملاحظة:** Docker أعاد التشغيل وحده أثناء العمل (حاويتا web وs3 كانتا متوقفتين)؛ شُغّلت الحزمة كاملة بـ`up -d`.
 
-**الخطوة التالية بالضبط (تحل محل ما سبق):** نهاية M9: e2e الكامل `python scripts/tasks.py test-e2e` (خلفية) ومراجعة الفرق، ثم M10 (المطبخ والطاولات — المسار 6 في 18.2). اقرأ 13.7 و13.8 في PRD أولًا. أول أمر: `git fetch origin && git status`.
+**نهاية M9 (2026-12-03) — e2e الكامل بـ`python scripts/tasks.py test-e2e`:** التشغيل الأول على `2c22b6b`: **523/531** في 45.8 دقيقة؛ الثمانية على الجوال (iphone-13، iphone-se) وwebkit. أُعيدت وحدها فتكرر 4 منها على الجوال — ليست بطئًا عابرًا. السببان (بالدليل من سجل Playwright): (1) `openNav` يضغط «المزيد» قبل أن ينتهي التنقل السابق (الشاشات تُحمّل عند الطلب؛ العنوان يتغير أولًا ثم يكمل React التنقل)، فيُغلق التنقل المكتمل القائمة («element was detached») — صار المساعد ينتظر أن يعلّم التطبيق الرابط بـ`aria-current="page"` (انتظار العنوان وحده لم يكفِ: جرّبته فبقي فاشلًا). (2) `dialog-backdrop` كان يضغط «حذف» بمطابقة جزئية، وزر M9.8a «حذف كل المنتجات النموذجية» في صفحة القائمة يطابقه على الجوال البطيء ← صار `exact: true`. التطبيق نفسه سليم في الحالتين. التشغيل الثاني بعد الإصلاح: **531 ناجحًا** في 44.5 دقيقة، والفاشلة الستة هي اختبار M10.1 الجديد `tables.spec.ts` (كُتب أثناء التشغيل، ويفشل أولًا كما يجب لأن «الطاولات» غير مبنية في تلك النسخة). أثناء التشغيل الأول شغّلت ملف `test_tickets.py` (~25 ث) مرة واحدة.
+
+**الخطوة التالية بالضبط (تحل محل ما سبق):** M10.1 (الطاولات والطلبات المفتوحة): الملفات في العمل: `services/api/migrations/versions/0010_tickets.py`، `services/api/app/pos/tickets.py`، `services/api/tests/test_tickets.py` (فشل 4/4 قبل الكود)، `apps/web/src/tables/*`، `e2e/tests/tables.spec.ts`. أول أمر: `cd services/api && uv run pytest tests/test_tickets.py -q`.
 
 ## 6) خارطة الطريق المتبقية (بالترتيب)
 **جلسة PRD v3 (2026-11-20):** تحقق البداية على `2da08cf`: `verify` خرج 0 — ruff نظيف، عربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، API 233، web 52، ui 14. Docker MemTotal 3049132032، `ollama list` يظهر `qwen3.5:4b`. ملف `e2e/tests/assistant-paths.spec.ts` (المسارات 10/11/12) **مكتوب ولم يُشغّل بعد** (التزام WIP). اختبار الميكروفون M8.10 محفوظ محليًا في `.agent/voice.test.tsx.pending` (لم يُرفع لأنه يفشل حتى يُنشأ `apps/web/src/assistant/voice.ts` بدالة `resetVoiceForTests` ورسالة «الإدخال الصوتي غير متاح في هذا المتصفح. اكتب طلبك.» في ar.json). قرار المعرّفات: M8.12 = المراجعة الأمنية (حسب PRD v3)، والصف القديم صار M8.7-note. ترتيب PRD v3: M8.9 ← M8.10 ← M8.12 ← M8.8 ← M8.11 ← M7.7 ← M9…
@@ -408,7 +410,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M9 end: full e2e, then M10","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M10.1 tables and open tickets","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -570,6 +572,17 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M9.6 | path 7 «نشاط آخر»: description + needs -> generated system -> preview -> start (PRD 11.3) | منجز بدليل 2026-12-03 (قواعد حتمية؛ التوليد بالنموذج لم يُنفّذ) |
 | M9.7 | change business type later: merge or replace (PRD 11.4) | منجز بدليل 2026-12-03 |
 | M9.8 | delete all sample items in one tap; starter catalogs 10-25 items; seed shop per template | منجز بدليل 2026-12-03 (8a e9ac151، 8b fdffa9f، 8c) |
+
+## M10 — kitchen and tables (split 2026-12-03, PRD 13.8 + 18.2 path 6)
+| id | item | status |
+|---|---|---|
+| M10.1 | open tickets: dine-in order on a table, items added in rounds, not paid yet; tables and sections (simple list, status «متاحة»/«مشغولة»/«تنتظر الحساب» with text) | مفتوح |
+| M10.2 | kitchen screen (KDS): new items appear in real time in a second tab (SSE over Redis pub/sub), «بدأ التحضير» → «جاهز» | مفتوح |
+| M10.3 | order status screen for customers: «قيد التحضير» / «جاهز» numbers, read-only | مفتوح |
+| M10.4 | pay a ticket: whole, split equally (several payments on one invoice) or by items (one invoice per person) | مفتوح |
+| M10.5 | table reservations: date, time, people, section; no-show; reuses the appointments constraint per table | مفتوح |
+| M10.6 | e2e path 6 (two tabs) + full M10 run | مفتوح |
+| M10.7 | visual table plan (drag and drop, shapes, seats) — after M10.1-M10.6 | مفتوح |
 
 ## UX-1 — owner walkthrough fixes (2026-11-29)
 | id | item | status |

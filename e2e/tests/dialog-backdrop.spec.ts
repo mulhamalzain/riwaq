@@ -57,7 +57,9 @@ test('the veil behind every dialog is dark in both modes @api', async ({ page })
   // Deleting a product, closing the drawer, resetting to the template: one shared dialog, all uses.
   await page.goto('/app/products');
   await page.getByRole('link', { name: 'كباب لحم', exact: true }).click();
-  await page.getByRole('button', { name: 'حذف' }).click();
+  // Exact: the list page also has «حذف كل المنتجات النموذجية» (M9.8a); on a slow phone a partial
+  // match could tap it before the product page opens.
+  await page.getByRole('button', { name: 'حذف', exact: true }).click();
   await check();
   await page.goto('/pos');
   await page.getByLabel('المبلغ الافتتاحي').fill('0');

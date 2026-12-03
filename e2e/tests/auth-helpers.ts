@@ -60,7 +60,12 @@ export async function openNav(page: Page, name: string): Promise<void> {
   const link = nav.getByRole('link', { name, exact: true });
   await menuLoaded(page);
   if (!(await link.isVisible())) await showAllLinks(page);
+  const href = await link.getAttribute('href');
   await link.click();
+  // Screens load on demand: the address changes first and the app finishes the move after the
+  // screen's code arrives. Wait for the app itself (the menu marks the current page), so the next
+  // «المزيد» tap is not closed by a move still in progress (the menu closes on every move, M9.4).
+  if (href) await nav.locator(`a[href="${href}"][aria-current="page"]`).first().waitFor({ state: 'attached' });
 }
 
 /** Phones: opens «المزيد» so every menu link is on screen. Other devices show them all already. */
