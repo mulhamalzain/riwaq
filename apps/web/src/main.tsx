@@ -64,6 +64,21 @@ const RecipePage = withShell(() =>
     default: () => <s.AppShell><m.RecipePage /></s.AppShell>,
   })),
 );
+const PurchasesPage = withShell(() =>
+  Promise.all([import('./purchases/PurchasesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.PurchasesPage /></s.AppShell>,
+  })),
+);
+const NewPurchasePage = withShell(() =>
+  Promise.all([import('./purchases/NewPurchasePage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.NewPurchasePage /></s.AppShell>,
+  })),
+);
+const PurchasePage = withShell(() =>
+  Promise.all([import('./purchases/PurchasePage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.PurchasePage /></s.AppShell>,
+  })),
+);
 const TablesPage = withShell(() =>
   Promise.all([import('./tables/TablesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.TablesPage /></s.AppShell>,
@@ -134,6 +149,9 @@ if (root) {
             <Route path="/stock/counts/:countId" element={<RequireSession need="tenant"><CountPage /></RequireSession>} />
             <Route path="/recipes" element={<RequireSession need="tenant"><RecipesPage /></RequireSession>} />
             <Route path="/recipes/:productId" element={<RequireSession need="tenant"><RecipePage /></RequireSession>} />
+            <Route path="/purchases" element={<RequireSession need="tenant"><PurchasesPage /></RequireSession>} />
+            <Route path="/purchases/new" element={<RequireSession need="tenant"><NewPurchasePage /></RequireSession>} />
+            <Route path="/purchases/:orderId" element={<RequireSession need="tenant"><PurchasePage /></RequireSession>} />
             <Route path="/tables" element={<RequireSession need="tenant"><TablesPage /></RequireSession>} />
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />

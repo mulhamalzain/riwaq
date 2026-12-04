@@ -24,6 +24,7 @@ from app.coredata.router import router as coredata_router
 from app.media.router import router as media_router
 from app.pos.kitchen import router as kitchen_router
 from app.pos.production import router as production_router
+from app.pos.purchases import router as purchases_router
 from app.pos.recipes import router as recipes_router
 from app.pos.router import router as pos_router
 from app.pos.stock import router as stock_router
@@ -116,6 +117,7 @@ def create_app(
     app.include_router(stock_count_router)
     app.include_router(recipes_router)
     app.include_router(production_router)
+    app.include_router(purchases_router)
     app.include_router(stock_router)
     app.include_router(zatca_router)
     app.include_router(ai_router)

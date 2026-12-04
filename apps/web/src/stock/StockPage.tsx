@@ -178,7 +178,10 @@ export function StockPage() {
     <main className="flex flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl text-text">{t('stock.title')}</h1>
-        {canEdit && items.length > 0 ? <StartCount items={items} /> : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {canEdit ? <Link to="/purchases" className="inline-flex min-h-11 items-center text-primary underline">{t('purchases.link')}</Link> : null}
+          {canEdit && items.length > 0 ? <StartCount items={items} /> : null}
+        </div>
       </div>
       <p className="text-sm text-text-muted">{t('stock.hint')}</p>
       <p role="status" className={notice ? 'text-sm text-success' : 'sr-only'}>{notice}</p>
