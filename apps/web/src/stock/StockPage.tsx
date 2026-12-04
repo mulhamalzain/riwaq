@@ -5,14 +5,14 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError, api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { parseRiyals } from '../renderer/format';
-import { useCounts, useRefreshStock, useStock, useWaste, type StockItem } from './api';
+import { useBranches, useCounts, useRefreshStock, useStock, useWaste, type StockItem } from './api';
 import { StartCount } from './StartCount';
 import { formatQty, moveBody, parseQty, type Action } from './qty';
 
 const ACTIONS: Action[] = ['receive', 'increase', 'decrease', 'waste'];
 
 /** One dialog per product: a movement (receipt or correction with its reason) and its low level. */
-function UpdateStock({ item, onSaved }: { item: StockItem; onSaved: (message: string) => Promise<unknown> }) {
+function UpdateStock({ item, branchId, onSaved }: { item: StockItem; branchId: string; onSaved: (message: string) => Promise<unknown> }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<Action>('receive');
@@ -58,7 +58,7 @@ function UpdateStock({ item, onSaved }: { item: StockItem; onSaved: (message: st
           body: { ...(levelChanged ? { low_stock_milli: newLevel } : {}), ...(costChanged ? { cost: newCost } : {}) },
         });
       }
-      if (amount !== null) await api('/stock/moves', { method: 'POST', body: moveBody(item.product_id, action, amount, reason) });
+      if (amount !== null) await api('/stock/moves', { method: 'POST', body: { ...moveBody(item.product_id, action, amount, reason), ...(branchId ? { branch_id: branchId } : {}) } });
       await onSaved(t('stock.saved', { name: item.name }));
       return true;
     } catch (err) {
@@ -167,7 +167,10 @@ function PendingCounts() {
 /** M11.1 (PRD 13.5): what is in stock, and the one place to receive goods or correct the count. */
 export function StockPage() {
   const { t } = useTranslation();
-  const stock = useStock();
+  const [branchId, setBranchId] = useState('');
+  const stock = useStock(branchId);
+  const branches = useBranches();
+  const branchList = branches.data?.items ?? [];
   const refresh = useRefreshStock();
   const navigate = useNavigate();
   const canEdit = useSession((s) => s.me?.permissions.includes('inventory.edit') ?? false);
@@ -180,10 +183,20 @@ export function StockPage() {
         <h1 className="text-2xl text-text">{t('stock.title')}</h1>
         <div className="flex flex-wrap items-center gap-3">
           {canEdit ? <Link to="/purchases" className="inline-flex min-h-11 items-center text-primary underline">{t('purchases.link')}</Link> : null}
+          {canEdit && branchList.length > 1 ? <Link to="/transfers" className="inline-flex min-h-11 items-center text-primary underline">{t('transfers.link')}</Link> : null}
           {canEdit && items.length > 0 ? <StartCount items={items} /> : null}
         </div>
       </div>
       <p className="text-sm text-text-muted">{t('stock.hint')}</p>
+      {branchList.length > 1 ? (
+        <label className="flex max-w-sm flex-col gap-1 text-sm text-text">
+          {t('stock.branch')}
+          <select value={branchId || branchList[0]?.id} onChange={(e) => setBranchId(e.target.value)}
+            className="min-h-11 rounded-field border border-border-input bg-surface px-3 text-base text-text">
+            {branchList.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </label>
+      ) : null}
       <p role="status" className={notice ? 'text-sm text-success' : 'sr-only'}>{notice}</p>
       <PendingCounts />
       {stock.isPending ? (
@@ -208,7 +221,7 @@ export function StockPage() {
                   {item.negative ? <Chip tone="danger">{t('stock.negative')}</Chip> : item.low ? <Chip tone="warning">{t('stock.low')}</Chip> : null}
                 </div>
                 {canEdit ? (
-                  <UpdateStock item={item} onSaved={async (message) => { await refresh(); setNotice(message); }} />
+                  <UpdateStock item={item} branchId={branchId} onSaved={async (message) => { await refresh(); setNotice(message); }} />
                 ) : null}
               </Card>
             </li>

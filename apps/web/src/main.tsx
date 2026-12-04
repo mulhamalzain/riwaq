@@ -79,6 +79,21 @@ const PurchasePage = withShell(() =>
     default: () => <s.AppShell><m.PurchasePage /></s.AppShell>,
   })),
 );
+const TransfersPage = withShell(() =>
+  Promise.all([import('./transfers/TransfersPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.TransfersPage /></s.AppShell>,
+  })),
+);
+const NewTransferPage = withShell(() =>
+  Promise.all([import('./transfers/NewTransferPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.NewTransferPage /></s.AppShell>,
+  })),
+);
+const TransferPage = withShell(() =>
+  Promise.all([import('./transfers/TransferPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.TransferPage /></s.AppShell>,
+  })),
+);
 const TablesPage = withShell(() =>
   Promise.all([import('./tables/TablesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.TablesPage /></s.AppShell>,
@@ -152,6 +167,9 @@ if (root) {
             <Route path="/purchases" element={<RequireSession need="tenant"><PurchasesPage /></RequireSession>} />
             <Route path="/purchases/new" element={<RequireSession need="tenant"><NewPurchasePage /></RequireSession>} />
             <Route path="/purchases/:orderId" element={<RequireSession need="tenant"><PurchasePage /></RequireSession>} />
+            <Route path="/transfers" element={<RequireSession need="tenant"><TransfersPage /></RequireSession>} />
+            <Route path="/transfers/new" element={<RequireSession need="tenant"><NewTransferPage /></RequireSession>} />
+            <Route path="/transfers/:transferId" element={<RequireSession need="tenant"><TransferPage /></RequireSession>} />
             <Route path="/tables" element={<RequireSession need="tenant"><TablesPage /></RequireSession>} />
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />

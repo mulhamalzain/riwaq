@@ -16,8 +16,21 @@ export interface StockItem {
   negative: boolean;
 }
 
-export function useStock() {
-  return useQuery({ queryKey: ['stock'], queryFn: () => api<{ items: StockItem[] }>('/stock') });
+/** M11.7: a branch may be chosen; without one the server uses the user's first branch. */
+export function useStock(branchId = '') {
+  return useQuery({
+    queryKey: ['stock', 'items', branchId],
+    queryFn: () => api<{ items: StockItem[] }>(branchId ? `/stock?branch_id=${branchId}` : '/stock'),
+  });
+}
+
+export interface Branch {
+  id: string;
+  name: string;
+}
+
+export function useBranches() {
+  return useQuery({ queryKey: ['branches'], queryFn: () => api<{ items: Branch[] }>('/branches') });
 }
 
 export function useRefreshStock() {

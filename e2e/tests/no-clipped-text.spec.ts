@@ -40,7 +40,7 @@ for (const type of ['cafe', 'tailor_men']) {
     await page.getByRole('button', { name: 'حفظ' }).click();
     await expect(page.getByRole('link', { name: LONG })).toBeVisible();
     await expectNothingClipped(page, 'products');
-    for (const path of ['/app/customers', '/app/customers/new', '/app/invoices', '/stock', '/recipes', '/purchases']) {
+    for (const path of ['/app/customers', '/app/customers/new', '/app/invoices', '/stock', '/recipes', '/purchases', '/transfers']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
