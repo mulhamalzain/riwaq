@@ -38,6 +38,8 @@ class LineIn(BaseModel):
 
 class RecipeIn(BaseModel):
     lines: list[LineIn] = Field(max_length=50)
+    # M11.5: made ahead in batches: ingredients leave at production, the sale takes the product.
+    batch: bool = False
 
 
 def to_stock_milli(qty_milli: int, unit: str) -> int:
@@ -47,7 +49,10 @@ def to_stock_milli(qty_milli: int, unit: str) -> int:
 async def _product(db: AsyncSession, product_id: uuid.UUID) -> Any:
     row = (
         await db.execute(
-            text("select id, name, kind, price from products where id=:id and deleted_at is null"),
+            text(
+                "select id, name, kind, price, made_in_batches, track_stock from products "
+                "where id=:id and deleted_at is null"
+            ),
             {"id": product_id},
         )
     ).first()
@@ -88,6 +93,7 @@ async def recipe_payload(db: AsyncSession, product_id: uuid.UUID) -> dict[str, A
         "product_id": str(dish.id),
         "name": dish.name,
         "price": int(dish.price),
+        "batch": bool(dish.made_in_batches),
         "lines": lines,
         "cost": total,
         "without_cost": missing,
@@ -99,7 +105,7 @@ async def list_recipes(ctx: Viewer) -> dict[str, Any]:
     """Every product that can have a recipe, with its computed cost (null when it has none)."""
     rows = await ctx.db.execute(
         text(
-            "select p.id, p.name, p.price, count(r.id) as lines, "
+            "select p.id, p.name, p.price, p.made_in_batches, count(r.id) as lines, "
             "sum(round(r.stock_milli * i.cost / 1000.0)) as cost "
             "from products p left join recipe_lines r on r.product_id = p.id "
             "left join products i on i.id = r.ingredient_id "
@@ -114,6 +120,7 @@ async def list_recipes(ctx: Viewer) -> dict[str, Any]:
                 "name": r.name,
                 "price": int(r.price),
                 "lines": int(r.lines),
+                "batch": bool(r.made_in_batches),
                 "cost": None if r.cost is None else int(r.cost),
             }
             for r in rows
@@ -148,6 +155,10 @@ async def put_recipe(product_id: uuid.UUID, body: RecipeIn, ctx: Editor) -> dict
             raise AppError("RECIPE_TOO_SMALL", status_code=422)
         rows.append((line, stock, i))
     await ctx.db.execute(text("delete from recipe_lines where product_id=:p"), {"p": product_id})
+    await ctx.db.execute(
+        text("update products set made_in_batches=:b, updated_at=now() where id=:p"),
+        {"b": body.batch and bool(rows), "p": product_id},
+    )
     for line, stock, i in rows:
         await ctx.db.execute(
             text(
@@ -191,17 +202,26 @@ async def move_stock(
 ) -> None:
     """Stock effect of selling (negative qty) or refunding (positive) a product: a dish with a
     recipe moves its tracked ingredients; anything else moves itself when tracked."""
-    lines = (
+    batch = (
         await db.execute(
-            text(
-                "select r.ingredient_id, r.stock_milli from recipe_lines r "
-                "join products p on p.id = r.ingredient_id "
-                "where r.product_id=:p and p.track_stock and p.kind <> 'service'"
-            ),
-            {"p": product_id},
+            text("select made_in_batches from products where id=:p"), {"p": product_id}
         )
-    ).all()
-    has_recipe = (
+    ).scalar()
+    lines = (
+        []
+        if batch
+        else (
+            await db.execute(
+                text(
+                    "select r.ingredient_id, r.stock_milli from recipe_lines r "
+                    "join products p on p.id = r.ingredient_id "
+                    "where r.product_id=:p and p.track_stock and p.kind <> 'service'"
+                ),
+                {"p": product_id},
+            )
+        ).all()
+    )
+    has_recipe = not batch and (
         lines
         or (
             await db.execute(

@@ -24,6 +24,7 @@ MESSAGES: Final[dict[str, str]] = {
     "RECIPE_BAD_INGREDIENT": "لا يمكن استخدام هذا المكوّن في الوصفة.",
     "RECIPE_TOO_SMALL": "الكمية صغيرة جدًا. أدخل كمية أكبر.",
     "RECIPE_SERVICE": "الخدمات لا وصفة لها.",
+    "PRODUCTION_NOT_BATCH": "فعّل «يُحضَّر دفعات» في وصفة هذا الصنف أولًا.",
     "STOCK_QTY_POSITIVE": "أدخل الكمية المستلمة أكبر من صفر.",
     "STOCK_QTY_ZERO": "أدخل كمية التعديل، بالزيادة أو النقص.",
     "STOCK_NOT_TRACKED": "هذا المنتج لا يُتابع مخزونه.",

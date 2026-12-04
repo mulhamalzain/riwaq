@@ -17,6 +17,8 @@ export interface Recipe {
   product_id: string;
   name: string;
   price: number;
+  /** M11.5: made ahead in batches. */
+  batch: boolean;
   lines: RecipeLine[];
   cost: number;
   without_cost: number;
@@ -27,6 +29,7 @@ export interface RecipeSummary {
   name: string;
   price: number;
   lines: number;
+  batch: boolean;
   cost: number | null;
 }
 
@@ -36,4 +39,19 @@ export function useRecipes() {
 
 export function useRecipe(productId: string) {
   return useQuery({ queryKey: ['recipes', productId], queryFn: () => api<Recipe>(`/recipes/${productId}`) });
+}
+
+/** M11.5: the latest production batches. */
+export interface Batch {
+  id: string;
+  number: number;
+  name: string;
+  by_weight: boolean;
+  qty_milli: number;
+  cost: number | null;
+  at: string;
+}
+
+export function useProduction() {
+  return useQuery({ queryKey: ['recipes', 'production'], queryFn: () => api<{ items: Batch[] }>('/production') });
 }

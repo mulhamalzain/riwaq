@@ -49,6 +49,7 @@ function RecipeEditor({ productId, initial }: { productId: string; initial: Reci
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [next, setNext] = useState(1);
+  const [batch, setBatch] = useState(initial.batch);
 
   const ingredients = (stock.data?.items ?? []).filter((i) => i.product_id !== productId);
   const weighed = (id: string) => ingredients.find((i) => i.product_id === id)?.by_weight ?? false;
@@ -78,7 +79,7 @@ function RecipeEditor({ productId, initial }: { productId: string; initial: Reci
     setBusy(true);
     setError('');
     try {
-      const saved = await api<Recipe>(`/recipes/${productId}`, { method: 'PUT', body: { lines: body } });
+      const saved = await api<Recipe>(`/recipes/${productId}`, { method: 'PUT', body: { lines: body, batch } });
       client.setQueryData(['recipes', productId], saved);
       await client.invalidateQueries({ queryKey: ['recipes'], exact: true });
       setNotice(t('recipes.saved'));
@@ -120,6 +121,13 @@ function RecipeEditor({ productId, initial }: { productId: string; initial: Reci
               onClick={() => { setLines([...lines, { key: next, ingredient_id: '', qty: '', unit: 'piece' }]); setNext(next + 1); }}>
               {t('recipes.add')}
             </Button>
+            <label className="flex min-h-11 items-start gap-2 text-text">
+              <input type="checkbox" checked={batch} onChange={(e) => { setBatch(e.target.checked); setNotice(''); }} className="mt-1 size-5 shrink-0 accent-primary" />
+              <span className="flex flex-col">
+                <span>{t('recipes.batch')}</span>
+                <span className="text-sm text-text-muted">{t('recipes.batchHint')}</span>
+              </span>
+            </label>
             {ingredients.length === 0 ? <p className="text-sm text-text-muted">{t('recipes.noIngredients')}</p> : null}
           </Card>
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-text">
