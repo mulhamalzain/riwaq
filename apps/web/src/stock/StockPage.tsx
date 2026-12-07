@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { ApiError, api } from '../lib/api';
 import { useSession } from '../lib/session';
-import { parseRiyals } from '../renderer/format';
+import { DateInput } from '../renderer/DateInput';
+import { formatDate, parseRiyals } from '../renderer/format';
 import { useBranches, useCounts, useRefreshStock, useStock, useWaste, type StockItem } from './api';
 import { StartCount } from './StartCount';
 import { formatQty, moveBody, parseQty, type Action } from './qty';
@@ -20,6 +21,8 @@ function UpdateStock({ item, branchId, onSaved }: { item: StockItem; branchId: s
   const [reason, setReason] = useState('');
   const [level, setLevel] = useState('');
   const [cost, setCost] = useState('');
+  const [expires, setExpires] = useState<string | null>(null);
+  const [lot, setLot] = useState('');
   const [errors, setErrors] = useState<{ qty?: string; reason?: string; level?: string; cost?: string; form?: string }>({});
   const costText = (halalas: number | null) => (halalas === null ? '' : formatMoney(halalas));
   const levelText = (milli: number | null) => (milli === null ? '' : formatQty(milli, item.by_weight));
@@ -31,6 +34,8 @@ function UpdateStock({ item, branchId, onSaved }: { item: StockItem; branchId: s
       setReason('');
       setLevel(levelText(item.low_stock_milli));
       setCost(costText(item.cost));
+      setExpires(null);
+      setLot('');
       setErrors({});
     }
     setOpen(next);
@@ -58,7 +63,7 @@ function UpdateStock({ item, branchId, onSaved }: { item: StockItem; branchId: s
           body: { ...(levelChanged ? { low_stock_milli: newLevel } : {}), ...(costChanged ? { cost: newCost } : {}) },
         });
       }
-      if (amount !== null) await api('/stock/moves', { method: 'POST', body: { ...moveBody(item.product_id, action, amount, reason), ...(branchId ? { branch_id: branchId } : {}) } });
+      if (amount !== null) await api('/stock/moves', { method: 'POST', body: { ...moveBody(item.product_id, action, amount, reason), ...(branchId ? { branch_id: branchId } : {}), ...(action === 'receive' && expires ? { expires_on: expires, lot: lot.trim() || null } : {}) } });
       await onSaved(t('stock.saved', { name: item.name }));
       return true;
     } catch (err) {
@@ -88,6 +93,13 @@ function UpdateStock({ item, branchId, onSaved }: { item: StockItem; branchId: s
         </label>
         <TextField label={t(item.by_weight ? 'stock.qtyKilos' : 'stock.qty')} inputMode="decimal" dir="ltr" value={qty} error={errors.qty}
           onChange={(e) => { setQty(e.target.value); setErrors({ ...errors, qty: undefined }); }} />
+        {action === 'receive' ? (
+          <>
+            <DateInput kind="date" label={t('stock.expires')} hint={t('stock.expiresHint')} value={expires ?? ''}
+              onChange={(v) => setExpires(typeof v === 'string' ? v : null)} />
+            <TextField label={t('stock.lot')} value={lot} maxLength={40} onChange={(e) => setLot(e.target.value)} />
+          </>
+        ) : null}
         {action !== 'receive' ? (
           <TextField label={t('stock.reason')} value={reason} maxLength={200} error={errors.reason}
             onChange={(e) => { setReason(e.target.value); setErrors({ ...errors, reason: undefined }); }} />
@@ -221,6 +233,7 @@ export function StockPage() {
                   </p>
                   {item.negative ? <Chip tone="danger">{t('stock.negative')}</Chip> : item.low ? <Chip tone="warning">{t('stock.low')}</Chip> : null}
                 </div>
+                {item.next_expiry ? <p className="text-sm text-text tabular-nums">{t('stock.nextExpiry', { date: formatDate(item.next_expiry) })}</p> : null}
                 {canEdit ? (
                   <UpdateStock item={item} branchId={branchId} onSaved={async (message) => { await refresh(); setNotice(message); }} />
                 ) : null}

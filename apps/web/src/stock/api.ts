@@ -14,6 +14,8 @@ export interface StockItem {
   cost: number | null;
   low: boolean;
   negative: boolean;
+  /** M11.9: the earliest expiry among batches still in stock. */
+  next_expiry: string | null;
 }
 
 /** M11.7: a branch may be chosen; without one the server uses the user's first branch. */

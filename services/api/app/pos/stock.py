@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import date
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
@@ -20,7 +21,7 @@ from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import MESSAGES
 from app.pos.router import _get_product, resolve_branch
-from app.reports.service import LOW_STOCK_MILLI
+from app.reports.service import LOW_STOCK_MILLI, riyadh_today
 
 router = APIRouter(prefix="/api/v1", tags=["stock"])
 
@@ -38,6 +39,9 @@ class MoveIn(BaseModel):
     qty_milli: int = Field(ge=-MAX_QTY, le=MAX_QTY)
     reason: str | None = Field(default=None, max_length=200)
     branch_id: uuid.UUID | None = None
+    # M11.9: a receipt with an expiry date opens a batch.
+    expires_on: date | None = None
+    lot: str | None = Field(default=None, max_length=40)
 
 
 class LevelIn(BaseModel):
@@ -54,7 +58,10 @@ async def stock_list(ctx: Viewer, branch_id: uuid.UUID | None = None) -> dict[st
         text(
             "select p.id, p.name, p.kind = 'weighed' as by_weight, p.low_stock_milli, p.cost, "
             "coalesce(sum(l.qty_milli), 0) as qty, "
-            "coalesce(bool_or(l.qty_milli > 0), false) as received from products p "
+            "coalesce(bool_or(l.qty_milli > 0), false) as received, "
+            "(select min(b.expires_on) from stock_batches b where b.product_id = p.id "
+            "  and b.branch_id = :b and (select coalesce(sum(x.qty_milli), 0) from stock_ledger x "
+            "  where x.batch_id = b.id) > 0) as next_expiry from products p "
             "left join stock_ledger l on l.product_id = p.id and l.branch_id = :b "
             "where p.deleted_at is null and p.track_stock and p.kind <> 'service' "
             "group by p.id order by p.name"
@@ -77,6 +84,7 @@ async def stock_list(ctx: Viewer, branch_id: uuid.UUID | None = None) -> dict[st
                 # Same rule as the home report: no warning before anything was received.
                 "low": bool(r.received) and qty <= level,
                 "negative": qty < 0,
+                "next_expiry": None if r.next_expiry is None else r.next_expiry.isoformat(),
             }
         )
     return {"branch_id": str(branch), "default_level_milli": LOW_STOCK_MILLI, "items": items}
@@ -104,10 +112,31 @@ async def stock_move(body: MoveIn, ctx: Editor) -> dict[str, Any]:
         raise AppError("WHOLE_PIECES", status_code=422)
     branch = await resolve_branch(ctx, body.branch_id)
     move_id = uuid7()
+    batch_id = None
+    if body.kind == "receive" and body.expires_on is not None:
+        if body.expires_on < riyadh_today():
+            raise AppError("BATCH_EXPIRED", status_code=422)
+        batch_id = uuid7()
+        await ctx.db.execute(
+            text(
+                "insert into stock_batches (id, tenant_id, branch_id, product_id, expires_on, "
+                "lot, created_by) values (:id, :t, :b, :p, :e, :lot, :u)"
+            ),
+            {
+                "id": batch_id,
+                "t": ctx.principal.tenant_id,
+                "b": branch,
+                "p": body.product_id,
+                "e": body.expires_on,
+                "lot": (body.lot or "").strip() or None,
+                "u": ctx.principal.user_id,
+            },
+        )
     await ctx.db.execute(
         text(
             "insert into stock_ledger (id, tenant_id, branch_id, product_id, qty_milli, reason, "
-            "note, unit_cost, created_by) values (:id, :t, :b, :p, :q, :r, :n, :c, :u)"
+            "note, unit_cost, batch_id, created_by) "
+            "values (:id, :t, :b, :p, :q, :r, :n, :c, :batch, :u)"
         ),
         {
             "id": move_id,
@@ -118,6 +147,7 @@ async def stock_move(body: MoveIn, ctx: Editor) -> dict[str, Any]:
             "r": REASON[body.kind],
             "n": note,
             "c": product.cost,
+            "batch": batch_id,
             "u": ctx.principal.user_id,
         },
     )
@@ -301,3 +331,35 @@ async def reorder(
             url = f"https://wa.me/{number}?text={quote(body)}"
         result.append({**group, "whatsapp_url": url})
     return {"days": days, "cover": cover, "groups": result}
+
+
+@router.get("/stock/{product_id}/batches")
+async def product_batches(
+    product_id: uuid.UUID, ctx: Viewer, branch_id: uuid.UUID | None = None
+) -> dict[str, Any]:
+    """M11.9: the product's batches in the branch, earliest expiry first, with what is left."""
+    await _get_product(ctx.db, product_id)  # 404 for another shop (RLS)
+    branch = await resolve_branch(ctx, branch_id)
+    today = riyadh_today()
+    rows = await ctx.db.execute(
+        text(
+            "select b.id, b.lot, b.expires_on, coalesce(sum(l.qty_milli), 0) as left_milli "
+            "from stock_batches b left join stock_ledger l on l.batch_id = b.id "
+            "where b.product_id = :p and b.branch_id = :b "
+            "group by b.id order by b.expires_on, b.created_at"
+        ),
+        {"p": product_id, "b": branch},
+    )
+    return {
+        "items": [
+            {
+                "id": str(r.id),
+                "lot": r.lot,
+                "expires_on": r.expires_on.isoformat(),
+                "remaining_milli": int(r.left_milli),
+                "days_left": (r.expires_on - today).days,
+                "expired": r.expires_on < today,
+            }
+            for r in rows
+        ]
+    }

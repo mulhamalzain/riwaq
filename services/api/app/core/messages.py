@@ -33,6 +33,7 @@ MESSAGES: Final[dict[str, str]] = {
     "BRANCH_INACTIVE": "هذا الفرع متوقف. شغّله أولًا.",
     "LAST_ACTIVE_BRANCH": "لا يمكن إيقاف آخر فرع يعمل.",
     "CANCEL_REASON_REQUIRED": "اكتب سبب الإلغاء.",
+    "BATCH_EXPIRED": "تاريخ الانتهاء مضى. لا تستلم بضاعة منتهية.",
     "REORDER_WHATSAPP": "السلام عليكم، نرغب في طلب ما يلي:\n{lines}\nمع الشكر، {shop}",
     "REORDER_LINE": "- {name}: {qty}",
     "REORDER_LINE_KILOS": "- {name}: {qty} كيلو",

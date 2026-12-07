@@ -238,19 +238,53 @@ async def move_stock(
     for pid, qty in moves:
         if qty == 0:
             continue
-        await db.execute(
-            text(
-                "insert into stock_ledger (id, tenant_id, branch_id, product_id, qty_milli, "
-                "reason, ref_id, created_by) values (:id, :t, :b, :p, :q, :r, :ref, :u)"
-            ),
-            {
-                "id": uuid7(),
-                "t": tenant_id,
-                "b": branch_id,
-                "p": pid,
-                "q": qty,
-                "r": reason,
-                "ref": ref_id,
-                "u": user_id,
-            },
-        )
+        for batch, part in await fefo(db, branch_id, pid, qty):
+            await db.execute(
+                text(
+                    "insert into stock_ledger (id, tenant_id, branch_id, product_id, qty_milli, "
+                    "reason, ref_id, batch_id, created_by) "
+                    "values (:id, :t, :b, :p, :q, :r, :ref, :batch, :u)"
+                ),
+                {
+                    "id": uuid7(),
+                    "t": tenant_id,
+                    "b": branch_id,
+                    "p": pid,
+                    "q": part,
+                    "r": reason,
+                    "ref": ref_id,
+                    "batch": batch,
+                    "u": user_id,
+                },
+            )
+
+
+async def fefo(
+    db: AsyncSession, branch_id: uuid.UUID, product_id: uuid.UUID, qty: int
+) -> list[tuple[uuid.UUID | None, int]]:
+    """M11.9: a quantity going out is taken from the batches that expire first (never from an
+    expired one); what the batches cannot cover leaves without a batch. Incoming: no batch."""
+    if qty >= 0:
+        return [(None, qty)]
+    batches = await db.execute(
+        text(
+            "select b.id, coalesce(sum(l.qty_milli), 0) as left_milli from stock_batches b "
+            "left join stock_ledger l on l.batch_id = b.id "
+            "where b.product_id = :p and b.branch_id = :br "
+            "and b.expires_on >= (now() at time zone 'Asia/Riyadh')::date "
+            "group by b.id, b.expires_on, b.created_at "
+            "having coalesce(sum(l.qty_milli), 0) > 0 order by b.expires_on, b.created_at"
+        ),
+        {"p": product_id, "br": branch_id},
+    )
+    need = -qty
+    parts: list[tuple[uuid.UUID | None, int]] = []
+    for b in batches:
+        if need == 0:
+            break
+        take = min(need, int(b.left_milli))
+        parts.append((b.id, -take))
+        need -= take
+    if need:
+        parts.append((None, -need))
+    return parts

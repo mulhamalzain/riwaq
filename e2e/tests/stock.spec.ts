@@ -38,6 +38,9 @@ test('stock screen: receive, adjust with a reason, own low level @api', async ({
 });
 
 test('a barber has no stock screen @api', async ({ page }) => {
+  // Measured 2026-12-07: 6.8-13.6 s alone, but sign-up on WebKit under two workers ran out of
+  // the default 30 s twice (once in sign-up, once waiting for the menu). Same budget as the others.
+  test.slow();
   await signupOwner(page, 'حلاق بلا مخزون', 'barber');
   await showAllLinks(page);
   const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
