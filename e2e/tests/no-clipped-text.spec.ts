@@ -74,7 +74,7 @@ for (const type of ['cafe', 'tailor_men']) {
       await button.click();
       await expectNothingClipped(page, `designer fields of ${kind}`);
     }
-    await page.getByText('المزيد', { exact: true }).last().click();
+    await page.getByRole('main').getByText('المزيد', { exact: true }).last().click(); // the designer's, not the phone menu's
     await page.getByText('شاشات أخرى').click();
     await page.getByRole('button', { name: /^خيارات/ }).first().click();
     await expect(page.getByRole('menu')).toBeVisible();
