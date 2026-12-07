@@ -186,6 +186,7 @@ export function StockPage() {
   const refresh = useRefreshStock();
   const navigate = useNavigate();
   const canEdit = useSession((s) => s.me?.permissions.includes('inventory.edit') ?? false);
+  const canCatalog = useSession((s) => s.me?.permissions.includes('catalog.edit') ?? false);
   const [notice, setNotice] = useState('');
   const items = stock.data?.items ?? [];
 
@@ -196,6 +197,7 @@ export function StockPage() {
         <div className="flex flex-wrap items-center gap-3">
           {canEdit ? <Link to="/purchases" className="inline-flex min-h-11 items-center text-primary underline">{t('purchases.link')}</Link> : null}
           <Link to="/stock/reorder" className="inline-flex min-h-11 items-center text-primary underline">{t('reorder.title')}</Link>
+          {canCatalog ? <Link to="/products/tools" className="inline-flex min-h-11 items-center text-primary underline">{t('tools.title')}</Link> : null}
           {canEdit && branchList.length > 1 ? <Link to="/transfers" className="inline-flex min-h-11 items-center text-primary underline">{t('transfers.link')}</Link> : null}
           {canEdit && items.length > 0 ? <StartCount items={items} /> : null}
         </div>
