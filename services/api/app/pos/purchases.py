@@ -57,6 +57,10 @@ class ReceiveIn(BaseModel):
     lines: list[ReceiveLine] = Field(min_length=1, max_length=100)
 
 
+class CancelIn(BaseModel):
+    reason: str = Field(max_length=200)
+
+
 class PaymentIn(BaseModel):
     amount: int = Field(gt=0, le=MAX_COST)
 
@@ -152,6 +156,7 @@ async def order_payload(db: AsyncSession, order_id: uuid.UUID) -> dict[str, Any]
         "id": str(o.id),
         "number": int(o.number),
         "status": o.status,
+        "cancel_reason": o.cancel_reason,
         "supplier_id": str(o.supplier_id),
         "supplier": supplier.name,
         "created_at": o.created_at.isoformat(),
@@ -169,7 +174,7 @@ async def order_payload(db: AsyncSession, order_id: uuid.UUID) -> dict[str, Any]
         ],
         "total": int(o.total),
         "paid": int(paid),
-        "remaining": int(o.total) - int(paid),
+        "remaining": 0 if o.status == "cancelled" else int(o.total) - int(paid),
     }
 
 
@@ -178,8 +183,8 @@ async def list_orders(ctx: Viewer) -> dict[str, Any]:
     rows = await ctx.db.execute(
         text(
             "select o.id, o.number, o.status, o.total, o.created_at, s.name as supplier, "
-            "o.total - coalesce((select sum(amount) from purchase_payments p "
-            "  where p.order_id = o.id), 0) as remaining "
+            "case when o.status = 'cancelled' then 0 else o.total - coalesce((select sum(amount) "
+            "  from purchase_payments p where p.order_id = o.id), 0) end as remaining "
             "from purchase_orders o join suppliers s on s.id = o.supplier_id "
             "order by o.number desc limit 50"
         )
@@ -392,5 +397,42 @@ async def pay(order_id: uuid.UUID, body: PaymentIn, ctx: Editor) -> dict[str, An
         entity="purchase_order",
         entity_id=order_id,
         after={"amount": body.amount},
+    )
+    return await order_payload(ctx.db, order_id)
+
+
+@router.post("/purchases/{order_id}/cancel")
+async def cancel_order(order_id: uuid.UUID, body: CancelIn, ctx: Editor) -> dict[str, Any]:
+    """M11.12: only before anything was received or paid; it then stops counting as owed."""
+    o = await _order(ctx.db, order_id, lock=True)
+    reason = body.reason.strip()
+    if not reason:
+        raise AppError("CANCEL_REASON_REQUIRED", status_code=422)
+    if o.status == "cancelled":
+        raise AppError("PURCHASE_CLOSED", status_code=409)
+    if o.status != "open":
+        raise AppError("PURCHASE_RECEIVED_CANNOT_CANCEL", status_code=409)
+    paid = (
+        await ctx.db.execute(
+            text("select count(*) from purchase_payments where order_id=:o"), {"o": order_id}
+        )
+    ).scalar_one()
+    if paid:
+        raise AppError("PURCHASE_PAID_CANNOT_CANCEL", status_code=409)
+    await ctx.db.execute(
+        text(
+            "update purchase_orders set status='cancelled', cancel_reason=:r, "
+            "cancelled_at=now(), cancelled_by=:u where id=:id"
+        ),
+        {"r": reason, "u": ctx.principal.user_id, "id": order_id},
+    )
+    await audit.record(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        actor=ctx.principal.user_id,
+        action="purchase.cancelled",
+        entity="purchase_order",
+        entity_id=order_id,
+        after={"reason": reason},
     )
     return await order_payload(ctx.db, order_id)

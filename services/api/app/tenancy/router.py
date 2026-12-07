@@ -59,14 +59,23 @@ class TenantCreate(BaseModel):
     needs: list[Need] | None = Field(default=None, max_length=12)
 
 
+HHMM = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
+
+
 class BranchIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     address: str | None = Field(default=None, max_length=300)
+    # M11.11: working hours (Riyadh time); none = not stated.
+    opens: str | None = Field(default=None, pattern=HHMM)
+    closes: str | None = Field(default=None, pattern=HHMM)
 
 
 class BranchPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     address: str | None = Field(default=None, max_length=300)
+    opens: str | None = Field(default=None, pattern=HHMM)
+    closes: str | None = Field(default=None, pattern=HHMM)
+    active: bool | None = None
 
 
 class RoleIn(BaseModel):
@@ -258,14 +267,22 @@ async def set_password(
 
 
 def _branch(row: Any) -> dict[str, Any]:
-    return {"id": str(row.id), "name": row.name, "address": row.address, "timezone": row.timezone}
+    return {
+        "id": str(row.id),
+        "name": row.name,
+        "address": row.address,
+        "timezone": row.timezone,
+        "active": bool(row.active),
+        "opens": row.opens,
+        "closes": row.closes,
+    }
 
 
 async def _get_branch(db: AsyncSession, branch_id: uuid.UUID) -> Any:
     row = (
         await db.execute(
             text(
-                "select id, name, address, timezone from branches "
+                "select id, name, address, timezone, active, opens, closes from branches "
                 "where id=:id and deleted_at is null"
             ),
             {"id": branch_id},
@@ -280,7 +297,7 @@ async def _get_branch(db: AsyncSession, branch_id: uuid.UUID) -> Any:
 async def list_branches(ctx: Member) -> dict[str, Any]:
     rows = await ctx.db.execute(
         text(
-            "select id, name, address, timezone from branches "
+            "select id, name, address, timezone, active, opens, closes from branches "
             "where deleted_at is null order by created_at"
         )
     )
@@ -299,14 +316,16 @@ async def create_branch(
     branch_id = uuid7()
     await ctx.db.execute(
         text(
-            "insert into branches (id, tenant_id, name, address, created_by) "
-            "values (:id, :t, :n, :a, :u)"
+            "insert into branches (id, tenant_id, name, address, opens, closes, created_by) "
+            "values (:id, :t, :n, :a, :o, :c, :u)"
         ),
         {
             "id": branch_id,
             "t": ctx.principal.tenant_id,
             "n": body.name,
             "a": body.address,
+            "o": body.opens,
+            "c": body.closes,
             "u": ctx.principal.user_id,
         },
     )
@@ -330,13 +349,36 @@ async def update_branch(
 ) -> dict[str, Any]:
     before = _branch(await _get_branch(ctx.db, branch_id))
     changes = body.model_dump(exclude_unset=True)
+    if changes.get("active") is False and before["active"]:
+        others = (
+            await ctx.db.execute(
+                text(
+                    "select count(*) from branches "
+                    "where deleted_at is null and active and id <> :id"
+                ),
+                {"id": branch_id},
+            )
+        ).scalar_one()
+        if not others:
+            raise AppError("LAST_ACTIVE_BRANCH", status_code=422)
     if changes:
         await ctx.db.execute(
             text(
                 "update branches set name=coalesce(:n, name), address=coalesce(:a, address), "
-                "updated_at=now() where id=:id"
+                "opens = case when :set_o then :o else opens end, "
+                "closes = case when :set_c then :c else closes end, "
+                "active=coalesce(:act, active), updated_at=now() where id=:id"
             ),
-            {"n": changes.get("name"), "a": changes.get("address"), "id": branch_id},
+            {
+                "n": changes.get("name"),
+                "a": changes.get("address"),
+                "set_o": "opens" in changes,
+                "o": changes.get("opens"),
+                "set_c": "closes" in changes,
+                "c": changes.get("closes"),
+                "act": changes.get("active"),
+                "id": branch_id,
+            },
         )
         await audit.record(
             ctx.db,

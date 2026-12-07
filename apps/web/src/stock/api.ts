@@ -27,6 +27,11 @@ export function useStock(branchId = '') {
 export interface Branch {
   id: string;
   name: string;
+  address: string | null;
+  /** M11.11: working hours (HH:MM) and on/off. */
+  opens: string | null;
+  closes: string | null;
+  active: boolean;
 }
 
 export function useBranches() {

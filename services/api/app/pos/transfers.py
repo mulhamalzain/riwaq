@@ -39,6 +39,10 @@ class TransferIn(BaseModel):
     lines: list[LineIn] = Field(min_length=1, max_length=100)
 
 
+class CancelIn(BaseModel):
+    reason: str = Field(max_length=200)
+
+
 class ReceiveIn(BaseModel):
     """No lines: everything sent arrived."""
 
@@ -73,6 +77,7 @@ async def transfer_payload(db: AsyncSession, transfer_id: uuid.UUID) -> dict[str
         "id": str(t.id),
         "number": int(t.number),
         "status": t.status,
+        "cancel_reason": t.cancel_reason,
         "from_branch_id": str(t.from_branch_id),
         "to_branch_id": str(t.to_branch_id),
         "from_branch": names.get(t.from_branch_id),
@@ -271,5 +276,40 @@ async def receive_transfer(transfer_id: uuid.UUID, body: ReceiveIn, ctx: Editor)
         entity="transfer",
         entity_id=transfer_id,
         after={str(k): v for k, v in got.items()},
+    )
+    return await transfer_payload(ctx.db, transfer_id)
+
+
+@router.post("/transfers/{transfer_id}/cancel")
+async def cancel_transfer(transfer_id: uuid.UUID, body: CancelIn, ctx: Editor) -> dict[str, Any]:
+    """M11.12: before it is received. If it was sent, the goods go back to the sender."""
+    t = await _transfer(ctx.db, transfer_id, lock=True)
+    reason = body.reason.strip()
+    if not reason:
+        raise AppError("CANCEL_REASON_REQUIRED", status_code=422)
+    if t.status not in ("requested", "sent"):
+        raise AppError("TRANSFER_CLOSED", status_code=409)
+    if t.status == "sent":
+        lines = await ctx.db.execute(
+            text("select product_id, qty_milli from transfer_lines where transfer_id=:t"),
+            {"t": transfer_id},
+        )
+        for line in lines.all():
+            await _move(ctx, t.from_branch_id, line.product_id, int(line.qty_milli), transfer_id)
+    await ctx.db.execute(
+        text(
+            "update transfers set status='cancelled', cancel_reason=:r, cancelled_at=now(), "
+            "cancelled_by=:u where id=:id"
+        ),
+        {"r": reason, "u": ctx.principal.user_id, "id": transfer_id},
+    )
+    await audit.record(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        actor=ctx.principal.user_id,
+        action="transfer.cancelled",
+        entity="transfer",
+        entity_id=transfer_id,
+        after={"reason": reason, "was": t.status},
     )
     return await transfer_payload(ctx.db, transfer_id)

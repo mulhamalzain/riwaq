@@ -170,7 +170,7 @@ export function StockPage() {
   const [branchId, setBranchId] = useState('');
   const stock = useStock(branchId);
   const branches = useBranches();
-  const branchList = branches.data?.items ?? [];
+  const branchList = (branches.data?.items ?? []).filter((b) => b.active);
   const refresh = useRefreshStock();
   const navigate = useNavigate();
   const canEdit = useSession((s) => s.me?.permissions.includes('inventory.edit') ?? false);

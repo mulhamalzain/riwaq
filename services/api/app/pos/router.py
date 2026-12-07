@@ -250,16 +250,19 @@ async def resolve_branch(ctx: TenantContext, requested: uuid.UUID | None) -> uui
             raise AppError("NOT_FOUND", status_code=404)
         found = (
             await ctx.db.execute(
-                text("select 1 from branches where id=:b and deleted_at is null"), {"b": requested}
+                text("select active from branches where id=:b and deleted_at is null"),
+                {"b": requested},
             )
         ).first()
         if not found:
             raise AppError("NOT_FOUND", status_code=404)
+        if not found.active:  # M11.11: a stopped branch takes no sales and no transfers
+            raise AppError("BRANCH_INACTIVE", status_code=422)
         return requested
     row = (
         await ctx.db.execute(
             text(
-                "select id from branches where deleted_at is null "
+                "select id from branches where deleted_at is null and active "
                 "and (cardinality(cast(:allowed as uuid[])) = 0 or id = any(cast(:allowed as "
                 "uuid[]))) "
                 "order by created_at limit 1"

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../lib/api';
+import { CancelDialog } from '../lib/CancelDialog';
 import { parseRiyals } from '../renderer/format';
 import { formatQty, parseQty } from '../stock/qty';
 import { STATUS_TONE } from './PurchasesPage';
@@ -83,6 +84,7 @@ export function PurchasePage() {
             <Chip tone={STATUS_TONE[data.status]}>{t(`purchases.status.${data.status}`)}</Chip>
           </div>
           <p className="text-text-muted wrap-break-word">{t('purchases.from', { name: data.supplier })}</p>
+          {data.cancel_reason ? <p className="text-text wrap-break-word">{t('cancel.shown', { reason: data.cancel_reason })}</p> : null}
           <Card>
             <ul className="flex flex-col divide-y divide-border">
               {data.lines.map((l) => {
@@ -106,7 +108,15 @@ export function PurchasePage() {
             </ul>
           </Card>
           {data.status === 'open' || data.status === 'partial' ? (
-            <Button loading={busy === 'receive'} className="self-start" onClick={() => void receive()}>{t('purchases.receive')}</Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button loading={busy === 'receive'} onClick={() => void receive()}>{t('purchases.receive')}</Button>
+              {data.status === 'open' && data.paid === 0 ? (
+                <CancelDialog title={t('purchases.cancel')} onCancel={async (reason) => {
+                  client.setQueryData(['purchases', 'order', orderId], await api<PurchaseOrder>(`/purchases/${orderId}/cancel`, { method: 'POST', body: { reason } }));
+                  await client.invalidateQueries({ queryKey: ['purchases'], refetchType: 'all' });
+                }} />
+              ) : null}
+            </div>
           ) : null}
           <Card className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-text">
@@ -114,7 +124,7 @@ export function PurchasePage() {
               <p className="flex items-baseline gap-2"><span className="text-text-muted">{t('purchases.paid')}</span><Money halalas={data.paid} /></p>
               <p className="flex items-baseline gap-2"><span className="text-text-muted">{t('purchases.remainingFull')}</span><Money halalas={data.remaining} className="font-semibold" /></p>
             </div>
-            {data.remaining > 0 ? (
+            {data.remaining > 0 && data.status !== 'cancelled' ? (
               <div className="flex flex-wrap items-end gap-3">
                 <TextField label={t('purchases.payment')} inputMode="decimal" dir="ltr" value={amount} onChange={(e) => { setAmount(e.target.value); setError(''); }} />
                 <Button variant="secondary" loading={busy === 'pay'} onClick={() => void pay()}>{t('purchases.pay')}</Button>

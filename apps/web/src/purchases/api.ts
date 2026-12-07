@@ -32,6 +32,7 @@ export interface PurchaseLine {
 
 export interface PurchaseOrder extends PurchaseSummary {
   supplier_id: string;
+  cancel_reason: string | null;
   lines: PurchaseLine[];
   paid: number;
 }

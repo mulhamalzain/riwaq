@@ -6,6 +6,7 @@ import {
   ClipboardText,
   Circle,
   ForkKnife,
+  Storefront,
   CookingPot,
   House,
   Kanban,
@@ -37,6 +38,7 @@ const ICONS: Record<string, Icon> = {
   kitchen: CookingPot,
   stock: Stack,
   recipes: ClipboardText,
+  branches: Storefront,
 };
 
 export function NavIcon({ name, className }: { name: string; className?: string }) {

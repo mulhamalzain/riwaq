@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../lib/api';
+import { CancelDialog } from '../lib/CancelDialog';
 import { formatQty, parseQty } from '../stock/qty';
 import { TRANSFER_TONE, useTransfer, type Transfer } from './api';
 
@@ -62,6 +63,7 @@ export function TransferPage() {
           </div>
           <p className="text-text-muted wrap-break-word">{t('transfers.route', { from: data.from_branch, to: data.to_branch })}</p>
           <p className="text-sm text-text-muted">{t(`transfers.hint.${data.status}`)}</p>
+          {data.cancel_reason ? <p className="text-text wrap-break-word">{t('cancel.shown', { reason: data.cancel_reason })}</p> : null}
           <Card>
             <ul className="flex flex-col divide-y divide-border">
               {data.lines.map((l) => (
@@ -86,11 +88,19 @@ export function TransferPage() {
             </ul>
           </Card>
           {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-          {data.status === 'requested' ? (
-            <Button loading={busy} className="self-start" onClick={() => void post(`/transfers/${transferId}/send`)}>{t('transfers.send')}</Button>
-          ) : null}
-          {data.status === 'sent' ? (
-            <Button loading={busy} className="self-start" onClick={() => void receive()}>{t('transfers.confirm')}</Button>
+          {data.status === 'requested' || data.status === 'sent' ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {data.status === 'requested' ? (
+                <Button loading={busy} onClick={() => void post(`/transfers/${transferId}/send`)}>{t('transfers.send')}</Button>
+              ) : (
+                <Button loading={busy} onClick={() => void receive()}>{t('transfers.confirm')}</Button>
+              )}
+              <CancelDialog title={t('transfers.cancel')} onCancel={async (reason) => {
+                client.setQueryData(['transfers', 'one', transferId], await api<Transfer>(`/transfers/${transferId}/cancel`, { method: 'POST', body: { reason } }));
+                await client.invalidateQueries({ queryKey: ['transfers', 'list'] });
+                await client.invalidateQueries({ queryKey: ['stock'] });
+              }} />
+            </div>
           ) : null}
         </>
       )}

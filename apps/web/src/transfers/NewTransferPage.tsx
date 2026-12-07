@@ -21,7 +21,7 @@ export function NewTransferPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const branches = useBranches().data?.items ?? [];
+  const branches = (useBranches().data?.items ?? []).filter((b) => b.active);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const stock = useStock(from);

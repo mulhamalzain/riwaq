@@ -62,3 +62,34 @@ test('transfer: request, send and receive with a shortage @api', async ({ page }
   await page.getByRole('combobox', { name: 'الفرع', exact: true }).selectOption({ label: 'فرع الشمال' });
   await expect(milk).toContainText('الكمية: 3');
 });
+
+test('transfer: cancel after sending returns the goods @api', async ({ page }) => {
+  test.slow(); // sign-up, a branch, receipt, transfer, cancel
+  await signupOwner(page, 'بقالة إلغاء التحويل', 'grocery');
+  await addBranch(page, 'فرع الجنوب');
+  await openNav(page, 'المخزون');
+  const tuna = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'تونة', exact: true }) });
+  await tuna.getByRole('button', { name: 'تحديث مخزون تونة' }).click();
+  await page.getByRole('dialog', { name: 'تحديث مخزون تونة' }).getByLabel('الكمية', { exact: true }).fill('10');
+  await page.getByRole('dialog', { name: 'تحديث مخزون تونة' }).getByRole('button', { name: 'حفظ' }).click();
+  await expect(tuna).toContainText('الكمية: 10');
+
+  await page.goto('/transfers/new');
+  await page.getByLabel('من فرع').selectOption({ label: 'الفرع الرئيسي' });
+  await page.getByLabel('إلى فرع').selectOption({ label: 'فرع الجنوب' });
+  await page.getByRole('button', { name: 'إضافة منتج للتحويل' }).click();
+  await page.getByRole('combobox', { name: 'المنتج 1', exact: true }).selectOption({ label: 'تونة' });
+  await page.getByLabel('كمية المنتج 1').fill('4');
+  await page.getByRole('button', { name: 'طلب التحويل' }).click();
+  await page.getByRole('button', { name: 'إرسال' }).click();
+  await expect(page.getByText('في الطريق')).toBeVisible();
+
+  await page.getByRole('button', { name: 'إلغاء التحويل', exact: true }).click();
+  const cancel = page.getByRole('dialog', { name: 'إلغاء التحويل' });
+  await cancel.getByLabel('سبب الإلغاء').fill('السيارة لم تتحرك');
+  await cancel.getByRole('button', { name: 'تأكيد الإلغاء' }).click();
+  await expect(page.getByText('ملغى', { exact: true })).toBeVisible();
+  await expect(page.getByText('سبب الإلغاء: السيارة لم تتحرك')).toBeVisible();
+  await openNav(page, 'المخزون');
+  await expect(tuna).toContainText('الكمية: 10');
+});

@@ -22,6 +22,7 @@ export interface TransferLine {
 }
 
 export interface Transfer extends TransferSummary {
+  cancel_reason: string | null;
   lines: TransferLine[];
 }
 
