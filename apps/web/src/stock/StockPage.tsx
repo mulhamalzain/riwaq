@@ -183,6 +183,7 @@ export function StockPage() {
         <h1 className="text-2xl text-text">{t('stock.title')}</h1>
         <div className="flex flex-wrap items-center gap-3">
           {canEdit ? <Link to="/purchases" className="inline-flex min-h-11 items-center text-primary underline">{t('purchases.link')}</Link> : null}
+          <Link to="/stock/reorder" className="inline-flex min-h-11 items-center text-primary underline">{t('reorder.title')}</Link>
           {canEdit && branchList.length > 1 ? <Link to="/transfers" className="inline-flex min-h-11 items-center text-primary underline">{t('transfers.link')}</Link> : null}
           {canEdit && items.length > 0 ? <StartCount items={items} /> : null}
         </div>

@@ -99,6 +99,11 @@ const BranchesPage = withShell(() =>
     default: () => <s.AppShell><m.BranchesPage /></s.AppShell>,
   })),
 );
+const ReorderPage = withShell(() =>
+  Promise.all([import('./stock/ReorderPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.ReorderPage /></s.AppShell>,
+  })),
+);
 const TablesPage = withShell(() =>
   Promise.all([import('./tables/TablesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.TablesPage /></s.AppShell>,
@@ -176,6 +181,7 @@ if (root) {
             <Route path="/transfers/new" element={<RequireSession need="tenant"><NewTransferPage /></RequireSession>} />
             <Route path="/transfers/:transferId" element={<RequireSession need="tenant"><TransferPage /></RequireSession>} />
             <Route path="/branches" element={<RequireSession need="tenant"><BranchesPage /></RequireSession>} />
+            <Route path="/stock/reorder" element={<RequireSession need="tenant"><ReorderPage /></RequireSession>} />
             <Route path="/tables" element={<RequireSession need="tenant"><TablesPage /></RequireSession>} />
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />

@@ -5,8 +5,10 @@ below zero: the shop sells what is on the shelf, and the screen shows it."""
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -16,6 +18,7 @@ from app.core import audit
 from app.core.deps import TenantContext, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
+from app.core.messages import MESSAGES
 from app.pos.router import _get_product, resolve_branch
 from app.reports.service import LOW_STOCK_MILLI
 
@@ -197,3 +200,104 @@ async def waste_log(ctx: Viewer, days: int = 30) -> dict[str, Any]:
             }
         )
     return {"days": days, "items": items, "total_value": total, "without_cost": without}
+
+
+# ------------------------------------------------------------------ reorder (M11.8)
+
+
+def whatsapp_number(phone: str | None) -> str | None:
+    """Saudi mobile «05xxxxxxxx» (or already «9665…») as wa.me wants it; anything else: none."""
+    digits = re.sub(r"\D", "", phone or "")
+    if re.fullmatch(r"05\d{8}", digits):
+        return "966" + digits[1:]
+    if re.fullmatch(r"9665\d{8}", digits):
+        return digits
+    return None
+
+
+def _qty_text(milli: int, by_weight: bool) -> str:
+    return f"{milli / 1000:.3f}" if by_weight else str(milli // 1000)
+
+
+@router.get("/stock/reorder")
+async def reorder(
+    ctx: Viewer, days: int = 14, cover: int = 7, branch_id: uuid.UUID | None = None
+) -> dict[str, Any]:
+    """Suggested = max(average daily sale x days to cover, low level) - in stock, for products
+    ever stocked, grouped by the supplier they were last bought from."""
+    days = max(1, min(days, 90))
+    cover = max(1, min(cover, 60))
+    branch = await resolve_branch(ctx, branch_id)
+    rows = await ctx.db.execute(
+        text(
+            "with bal as (select product_id, sum(qty_milli) as qty, bool_or(qty_milli > 0) as got "
+            "  from stock_ledger where branch_id = :b group by product_id), "
+            "sold as (select product_id, -sum(qty_milli) as sold from stock_ledger "
+            "  where branch_id = :b and reason = 'sale' "
+            "  and created_at >= now() - make_interval(days => :d) group by product_id), "
+            "last as (select distinct on (l.product_id) l.product_id, o.supplier_id "
+            "  from purchase_lines l join purchase_orders o on o.id = l.order_id "
+            "  where o.status <> 'cancelled' order by l.product_id, o.created_at desc) "
+            "select p.id, p.name, p.kind = 'weighed' as by_weight, p.low_stock_milli, "
+            "coalesce(bal.qty, 0) as qty, coalesce(sold.sold, 0) as sold, "
+            "s.id as supplier_id, s.name as supplier, s.phone "
+            "from products p left join bal on bal.product_id = p.id "
+            "left join sold on sold.product_id = p.id "
+            "left join last on last.product_id = p.id "
+            "left join suppliers s on s.id = last.supplier_id "
+            "where p.deleted_at is null and p.track_stock and p.kind <> 'service' "
+            "and (coalesce(bal.got, false) or coalesce(sold.sold, 0) > 0) "
+            "order by p.name"
+        ),
+        {"b": branch, "d": days},
+    )
+    groups: dict[Any, dict[str, Any]] = {}
+    for r in rows:
+        avg = round(int(r.sold) / days)
+        level = LOW_STOCK_MILLI if r.low_stock_milli is None else int(r.low_stock_milli)
+        need = max(avg * cover, level) - int(r.qty)
+        if not r.by_weight:
+            need = -(-need // 1000) * 1000  # whole pieces, rounded up
+        if need <= 0:
+            continue
+        group = groups.setdefault(
+            r.supplier_id,
+            {
+                "supplier_id": None if r.supplier_id is None else str(r.supplier_id),
+                "supplier": r.supplier,
+                "phone": r.phone,
+                "items": [],
+            },
+        )
+        group["items"].append(
+            {
+                "product_id": str(r.id),
+                "name": r.name,
+                "by_weight": bool(r.by_weight),
+                "qty_milli": int(r.qty),
+                "avg_daily_milli": avg,
+                "suggested_milli": need,
+            }
+        )
+    shop = (
+        await ctx.db.execute(
+            text("select name from tenants where id=:t"), {"t": ctx.principal.tenant_id}
+        )
+    ).scalar()
+    result = []
+    for key, group in sorted(
+        groups.items(), key=lambda kv: (kv[0] is None, kv[1]["supplier"] or "")
+    ):
+        number = whatsapp_number(group["phone"]) if key is not None else None
+        url = None
+        if number:
+            lines = "\n".join(
+                MESSAGES["REORDER_LINE_KILOS" if i["by_weight"] else "REORDER_LINE"].format(
+                    name=i["name"], qty=_qty_text(i["suggested_milli"], i["by_weight"])
+                )
+                for i in group["items"]
+            )
+            body = MESSAGES["REORDER_WHATSAPP"].format(lines=lines, shop=shop or "")
+            url = f"https://wa.me/{number}?text={quote(body)}"
+        result.append({**group, "whatsapp_url": url})
+    return {"days": days, "cover": cover, "groups": result}
