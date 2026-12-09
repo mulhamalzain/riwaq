@@ -19,6 +19,7 @@ from app.core import audit
 from app.core.deps import TenantContext, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
+from app.pos.rewards import customer_cards
 
 router = APIRouter(prefix="/api/v1", tags=["loyalty"])
 
@@ -62,7 +63,10 @@ async def get_program(db: AsyncSession) -> Program:
 
 @router.get("/loyalty")
 async def read_program(ctx: Viewer) -> dict[str, Any]:
-    return (await get_program(ctx.db)).payload()
+    cards = (
+        await ctx.db.execute(text("select count(*) from stamp_cards where active"))
+    ).scalar_one()
+    return {**(await get_program(ctx.db)).payload(), "stamp_cards": int(cards)}
 
 
 @router.put("/loyalty")
@@ -165,6 +169,7 @@ async def customer_points(customer_id: uuid.UUID, ctx: Viewer) -> dict[str, Any]
         "value": max(bal.points, 0) * program.point_value,
         "point_value": program.point_value,
         "next_expiry": None if bal.next_expiry is None else bal.next_expiry.isoformat(),
+        "cards": await customer_cards(ctx.db, customer_id),
         "moves": [
             {
                 "kind": m.kind,

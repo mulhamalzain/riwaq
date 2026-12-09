@@ -454,6 +454,7 @@ export function PosPage() {
           {mode === 'pay' ? (
             <PaymentPanel
               total={total}
+              inclusive={inclusive}
               onCancel={() => setMode('sell')}
               onQueued={(lines) => {
                 setQueued(lines);

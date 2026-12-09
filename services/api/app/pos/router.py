@@ -28,6 +28,7 @@ from app.core.messages import MESSAGES
 from app.pos.loyalty import after_refund, after_sale, check_points_payment
 from app.pos.money import Line, compute_line
 from app.pos.recipes import move_stock
+from app.pos.rewards import after_sale_stamps, apply_reward
 from app.zatca.service import qr_svg, sign_invoice
 
 router = APIRouter(prefix="/api/v1", tags=["pos"])
@@ -116,6 +117,8 @@ class SaleIn(BaseModel):
     # M10.4: pay a table's order (its items at the prices ordered); ticket_items picks some.
     ticket_id: uuid.UUID | None = None
     ticket_items: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    # M12.2: use the customer's full stamp card on this sale.
+    reward_id: uuid.UUID | None = None
 
 
 class RefundItemIn(BaseModel):
@@ -1067,6 +1070,12 @@ async def create_sale(
                 "track_stock": p.track_stock and p.kind != "service",
             }
         )
+    # M12.2: a full stamp card makes one unit of its product free (before the totals).
+    redeemed = (
+        await apply_reward(ctx, body.customer_id, body.reward_id, lines, inclusive)
+        if body.reward_id is not None
+        else None
+    )
     net, vat, gross = (sum(line[k] for line in lines) for k in ("net", "vat", "gross"))
 
     on_credit = sum(p.amount for p in body.payments if p.method == "credit")
@@ -1180,6 +1189,7 @@ async def create_sale(
     if on_credit and body.customer_id is not None:
         await add_credit(ctx, body.customer_id, "sale", on_credit, order_id=order_id)
     await after_sale(ctx, body.customer_id, order_id, gross, on_points)
+    await after_sale_stamps(ctx, body.customer_id, order_id, lines, redeemed)
     for line in lines:
         line.pop("track_stock")
     await issue_invoice(

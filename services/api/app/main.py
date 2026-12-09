@@ -28,6 +28,7 @@ from app.pos.loyalty import router as loyalty_router
 from app.pos.production import router as production_router
 from app.pos.purchases import router as purchases_router
 from app.pos.recipes import router as recipes_router
+from app.pos.rewards import router as rewards_router
 from app.pos.router import router as pos_router
 from app.pos.stock import router as stock_router
 from app.pos.stock_count import router as stock_count_router
@@ -124,6 +125,7 @@ def create_app(
     app.include_router(purchases_router)
     app.include_router(transfers_router)
     app.include_router(loyalty_router)
+    app.include_router(rewards_router)
     app.include_router(stock_router)
     app.include_router(zatca_router)
     app.include_router(ai_router)

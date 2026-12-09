@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
 import { useLoyalty, type Program } from './api';
+import { StampCards } from './StampCards';
 
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
 
@@ -87,7 +88,10 @@ export function LoyaltyPage() {
       ) : program.isError ? (
         <p role="status" className="text-text">{program.error.message}</p>
       ) : (
-        <PointsCard program={program.data} />
+        <div className="flex flex-col gap-4">
+          <PointsCard program={program.data} />
+          <StampCards />
+        </div>
       )}
     </main>
   );

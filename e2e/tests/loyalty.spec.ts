@@ -60,3 +60,35 @@ test('points: earn on a sale, then pay part of the next one with them @api', asy
   // 30 - 30 used + 3 earned on the 3.00 paid in cash.
   await expect(page.getByRole('region', { name: 'نقاط الولاء' })).toContainText('رصيده 3 نقاط');
 });
+
+test('path 19: six stamps, then the seventh is free @api', async ({ page }) => {
+  test.slow(); // sign-up, stamp card, customer, shift, two sales
+  await signupOwner(page, 'مقهى الأختام', 'cafe');
+  await openNav(page, 'الولاء');
+  await page.getByRole('button', { name: 'إضافة بطاقة أختام' }).click();
+  const dialog = page.getByRole('dialog', { name: 'إضافة بطاقة أختام' });
+  await dialog.getByLabel('المنتج أو الفئة').selectOption({ label: 'لاتيه' });
+  await expect(dialog.getByLabel('عدد الأختام لاكتمال البطاقة')).toHaveValue('6');
+  await dialog.getByRole('button', { name: 'إضافة', exact: true }).click();
+  const card = 'كل 6 من «لاتيه» والتالي مجانًا';
+  await expect(page.getByRole('status').filter({ hasText: `أُضيفت البطاقة: ${card}` })).toBeVisible();
+  await expectNothingClipped(page);
+
+  await addCustomer(page, 'أم سلمان');
+  await openTill(page);
+  await startPaying(page, /^لاتيه/, 6);
+  await page.getByLabel('العميل (يكسب نقاطًا)').selectOption({ label: 'أم سلمان' });
+  await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
+  await expect(page.locator('article.receipt')).toContainText('لاتيه');
+
+  await page.getByRole('button', { name: 'بيعة جديدة' }).click();
+  await startPaying(page, /^لاتيه/, 1);
+  await page.getByLabel('العميل (يكسب نقاطًا)').selectOption({ label: 'أم سلمان' });
+  await page.getByLabel(`استبدال المكافأة: ${card}`).check();
+  await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
+  await expect(page.locator('article.receipt')).toContainText('لاتيه');
+
+  await openNav(page, 'العملاء');
+  await page.getByRole('link', { name: 'أم سلمان' }).click();
+  await expect(page.getByRole('region', { name: 'نقاط الولاء' })).toContainText('0 من 6 أختام');
+});
