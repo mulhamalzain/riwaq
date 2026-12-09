@@ -107,19 +107,25 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (window.matchMedia?.('(max-width: 47.99rem)').matches) useAssistant.getState().setOpen(false);
   }, [location.pathname]);
 
+  // The shop's screens come with its config; until it arrives only «الرئيسية» is drawn. Drawing the
+  // other links first made the bottom bar reorder under the finger on phones (measured 2026-12-09:
+  // «المخزون» sat in the bar, then moved under «المزيد» when the screens arrived).
+  const ready = config.data !== undefined || config.isError;
   const links = [
     { to: '/home', icon: 'home', label: t('nav.home') },
-    ...(showPos ? [{ to: '/pos', icon: 'cash', label: t('nav.pos') }] : []),
-    // M10.1: shops that seat customers take orders on tables.
-    ...(showPos && hasTables ? [{ to: '/tables', icon: 'tables', label: t('nav.tables') }] : []),
-    // M10.2: the kitchen screen, for anyone allowed to see it (the «المطبخ» role sees it too).
-    ...(seesKitchen && hasTables ? [{ to: '/kitchen', icon: 'kitchen', label: t('nav.kitchen') }] : []),
-    ...items.map((n) => ({ to: `/app/${n.view}`, icon: n.icon, label: views.get(n.view)?.label ?? '' })),
-    ...(seesStock ? [{ to: '/stock', icon: 'stock', label: t('nav.stock') }] : []),
-    ...(seesRecipes ? [{ to: '/recipes', icon: 'recipes', label: t('nav.recipes') }] : []),
-    ...(managesBranches ? [{ to: '/branches', icon: 'branches', label: t('nav.branches') }] : []),
-    ...(setsLoyalty ? [{ to: '/loyalty', icon: 'loyalty', label: t('nav.loyalty') }] : []),
-    ...(canDesign ? [{ to: '/designer', icon: 'designer', label: t('nav.designer') }] : []),
+    ...(!ready ? [] : [
+      ...(showPos ? [{ to: '/pos', icon: 'cash', label: t('nav.pos') }] : []),
+      // M10.1: shops that seat customers take orders on tables.
+      ...(showPos && hasTables ? [{ to: '/tables', icon: 'tables', label: t('nav.tables') }] : []),
+      // M10.2: the kitchen screen, for anyone allowed to see it (the «المطبخ» role sees it too).
+      ...(seesKitchen && hasTables ? [{ to: '/kitchen', icon: 'kitchen', label: t('nav.kitchen') }] : []),
+      ...items.map((n) => ({ to: `/app/${n.view}`, icon: n.icon, label: views.get(n.view)?.label ?? '' })),
+      ...(seesStock ? [{ to: '/stock', icon: 'stock', label: t('nav.stock') }] : []),
+      ...(seesRecipes ? [{ to: '/recipes', icon: 'recipes', label: t('nav.recipes') }] : []),
+      ...(managesBranches ? [{ to: '/branches', icon: 'branches', label: t('nav.branches') }] : []),
+      ...(setsLoyalty ? [{ to: '/loyalty', icon: 'loyalty', label: t('nav.loyalty') }] : []),
+      ...(canDesign ? [{ to: '/designer', icon: 'designer', label: t('nav.designer') }] : []),
+    ]),
   ];
   const tabs = links.length > BOTTOM_TABS + 1 ? links.slice(0, BOTTOM_TABS) : links;
   const rest = links.slice(tabs.length);
