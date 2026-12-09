@@ -143,11 +143,29 @@ def _api_with_provider(provider: str | None) -> None:
 
 
 def test_e2e() -> None:
+    # Batch 2026-12-09: timeouts came from the machine paging (measured), not from the app. Free
+    # the model's memory, refuse to start without enough free memory, and log it during the run.
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import e2e_guard
+
+    model = os.environ.get("OLLAMA_MODEL", "qwen3.5:4b")
+    base = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+    if e2e_guard.unload_model(base, model):
+        print(f"ollama: {model} unloaded from memory for the run", flush=True)
+    free, minimum = e2e_guard.available_mb(), e2e_guard.min_free_mb()
+    print(f"free memory: {free} MB (minimum {minimum} MB)", flush=True)
+    problem = e2e_guard.preflight(free, minimum)
+    if problem:
+        print(problem, flush=True)
+        sys.exit(4)
+    log = e2e_guard.MemoryLog(ROOT / ".agent" / "e2e-memory.csv")
+    log.start()
     # The assistant must never call a real model in e2e (PRD 10.5): fake provider for the run.
     _api_with_provider("fake")
     try:
         run([*pnpm(), "--filter", "@riwaq/e2e", "exec", "playwright", "test"])
     finally:
+        log.stop()
         _api_with_provider(None)
 
 
