@@ -16,7 +16,7 @@ from app.core import audit
 from app.core.deps import TenantContext, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
-from app.pos.recipes import MAX_QTY, _product
+from app.pos.recipes import MAX_QTY, _product, fefo
 from app.pos.router import resolve_branch
 
 router = APIRouter(prefix="/api/v1", tags=["transfers"])
@@ -100,12 +100,17 @@ async def transfer_payload(db: AsyncSession, transfer_id: uuid.UUID) -> dict[str
 
 
 async def _move(
-    ctx: TenantContext, branch: uuid.UUID, product: uuid.UUID, qty: int, ref: uuid.UUID
+    ctx: TenantContext,
+    branch: uuid.UUID,
+    product: uuid.UUID,
+    qty: int,
+    ref: uuid.UUID,
+    batch: uuid.UUID | None = None,
 ) -> None:
     await ctx.db.execute(
         text(
             "insert into stock_ledger (id, tenant_id, branch_id, product_id, qty_milli, reason, "
-            "ref_id, created_by) values (:id, :t, :b, :p, :q, 'transfer', :r, :u)"
+            "ref_id, batch_id, created_by) values (:id, :t, :b, :p, :q, 'transfer', :r, :batch, :u)"
         ),
         {
             "id": uuid7(),
@@ -114,9 +119,28 @@ async def _move(
             "p": product,
             "q": qty,
             "r": ref,
+            "batch": batch,
             "u": ctx.principal.user_id,
         },
     )
+
+
+async def _sent_parts(
+    ctx: TenantContext, t: Any, product: uuid.UUID
+) -> list[tuple[uuid.UUID | None, int, Any, Any]]:
+    """What left the sender for this transfer, per batch (earliest expiry first, no batch last):
+    (batch, qty, expires_on, lot)."""
+    rows = await ctx.db.execute(
+        text(
+            "select l.batch_id, -sum(l.qty_milli) as qty, b.expires_on, b.lot "
+            "from stock_ledger l left join stock_batches b on b.id = l.batch_id "
+            "where l.ref_id = :r and l.branch_id = :br and l.product_id = :p "
+            "and l.reason = 'transfer' group by l.batch_id, b.expires_on, b.lot, b.created_at "
+            "order by b.expires_on nulls last, b.created_at"
+        ),
+        {"r": t.id, "br": t.from_branch_id, "p": product},
+    )
+    return [(r.batch_id, int(r.qty), r.expires_on, r.lot) for r in rows if int(r.qty) > 0]
 
 
 @router.get("/transfers")
@@ -215,7 +239,11 @@ async def send_transfer(transfer_id: uuid.UUID, ctx: Editor) -> dict[str, Any]:
         {"t": transfer_id},
     )
     for line in lines.all():
-        await _move(ctx, t.from_branch_id, line.product_id, -int(line.qty_milli), transfer_id)
+        # 2026-12-09: the goods leave from the batches that expire first, never expired ones.
+        for batch, part in await fefo(
+            ctx.db, t.from_branch_id, line.product_id, -int(line.qty_milli)
+        ):
+            await _move(ctx, t.from_branch_id, line.product_id, part, transfer_id, batch)
     await ctx.db.execute(
         text("update transfers set status='sent', sent_at=now() where id=:id"),
         {"id": transfer_id},
@@ -262,8 +290,31 @@ async def receive_transfer(transfer_id: uuid.UUID, body: ReceiveIn, ctx: Editor)
             ),
             {"q": qty, "t": transfer_id, "p": pid},
         )
-        if qty:
-            await _move(ctx, t.to_branch_id, pid, qty, transfer_id)
+        # The batches travel with the goods: same expiry and lot, opened in the receiving branch.
+        for batch, part, expires_on, lot in await _sent_parts(ctx, t, pid):
+            take = min(qty, part)
+            if take <= 0:
+                break
+            new_batch = None
+            if batch is not None:
+                new_batch = uuid7()
+                await ctx.db.execute(
+                    text(
+                        "insert into stock_batches (id, tenant_id, branch_id, product_id, "
+                        "expires_on, lot, created_by) values (:id, :t, :b, :p, :e, :lot, :u)"
+                    ),
+                    {
+                        "id": new_batch,
+                        "t": ctx.principal.tenant_id,
+                        "b": t.to_branch_id,
+                        "p": pid,
+                        "e": expires_on,
+                        "lot": lot,
+                        "u": ctx.principal.user_id,
+                    },
+                )
+            await _move(ctx, t.to_branch_id, pid, take, transfer_id, new_batch)
+            qty -= take
     await ctx.db.execute(
         text("update transfers set status='received', received_at=now() where id=:id"),
         {"id": transfer_id},
@@ -295,7 +346,9 @@ async def cancel_transfer(transfer_id: uuid.UUID, body: CancelIn, ctx: Editor) -
             {"t": transfer_id},
         )
         for line in lines.all():
-            await _move(ctx, t.from_branch_id, line.product_id, int(line.qty_milli), transfer_id)
+            # Back into the very batches they left.
+            for batch, part, _, _ in await _sent_parts(ctx, t, line.product_id):
+                await _move(ctx, t.from_branch_id, line.product_id, part, transfer_id, batch)
     await ctx.db.execute(
         text(
             "update transfers set status='cancelled', cancel_reason=:r, cancelled_at=now(), "

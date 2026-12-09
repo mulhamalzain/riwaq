@@ -20,6 +20,7 @@ from app.core.deps import TenantContext, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import MESSAGES
+from app.pos.recipes import fefo
 from app.pos.router import _get_product, resolve_branch
 from app.reports.service import LOW_STOCK_MILLI, riyadh_today
 
@@ -132,25 +133,35 @@ async def stock_move(body: MoveIn, ctx: Editor) -> dict[str, Any]:
                 "u": ctx.principal.user_id,
             },
         )
-    await ctx.db.execute(
-        text(
-            "insert into stock_ledger (id, tenant_id, branch_id, product_id, qty_milli, reason, "
-            "note, unit_cost, batch_id, created_by) "
-            "values (:id, :t, :b, :p, :q, :r, :n, :c, :batch, :u)"
-        ),
-        {
-            "id": move_id,
-            "t": ctx.principal.tenant_id,
-            "b": branch,
-            "p": body.product_id,
-            "q": -body.qty_milli if body.kind == "waste" else body.qty_milli,
-            "r": REASON[body.kind],
-            "n": note,
-            "c": product.cost,
-            "batch": batch_id,
-            "u": ctx.principal.user_id,
-        },
+    qty = -body.qty_milli if body.kind == "waste" else body.qty_milli
+    # 2026-12-09: goods going out leave from their batches (waste clears expired ones first);
+    # every part of one move shares ref_id = the move id, so the waste log shows it once.
+    parts = (
+        [(batch_id, qty)]
+        if qty > 0
+        else await fefo(ctx.db, branch, body.product_id, qty, waste=body.kind == "waste")
     )
+    for i, (part_batch, part) in enumerate(parts):
+        await ctx.db.execute(
+            text(
+                "insert into stock_ledger (id, tenant_id, branch_id, product_id, qty_milli, "
+                "reason, note, unit_cost, batch_id, ref_id, created_by) "
+                "values (:id, :t, :b, :p, :q, :r, :n, :c, :batch, :ref, :u)"
+            ),
+            {
+                "id": move_id if i == 0 else uuid7(),
+                "t": ctx.principal.tenant_id,
+                "b": branch,
+                "p": body.product_id,
+                "q": part,
+                "r": REASON[body.kind],
+                "n": note,
+                "c": product.cost,
+                "batch": part_batch,
+                "ref": move_id,
+                "u": ctx.principal.user_id,
+            },
+        )
     await audit.record(
         ctx.db,
         tenant_id=ctx.principal.tenant_id,
@@ -201,11 +212,12 @@ async def waste_log(ctx: Viewer, days: int = 30) -> dict[str, Any]:
     days = max(1, min(days, 366))
     rows = await ctx.db.execute(
         text(
-            "select l.id, p.name, p.kind = 'weighed' as by_weight, -l.qty_milli as qty, l.note, "
-            "l.unit_cost, l.created_at "
+            "select coalesce(l.ref_id, l.id) as id, p.name, p.kind = 'weighed' as by_weight, "
+            "-sum(l.qty_milli) as qty, l.note, l.unit_cost, l.created_at "
             "from stock_ledger l join products p on p.id = l.product_id "
             "where l.reason = 'waste' and l.created_at >= now() - make_interval(days => :d) "
-            "order by l.created_at desc, l.id desc limit 200"
+            "group by coalesce(l.ref_id, l.id), p.name, p.kind, l.note, l.unit_cost, l.created_at "
+            "order by l.created_at desc, 1 desc limit 200"
         ),
         {"d": days},
     )

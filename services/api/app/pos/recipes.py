@@ -199,6 +199,7 @@ async def move_stock(
     reason: Literal["sale", "refund"],
     ref_id: uuid.UUID,
     tracked: bool,
+    order_id: uuid.UUID | None = None,
 ) -> None:
     """Stock effect of selling (negative qty) or refunding (positive) a product: a dish with a
     recipe moves its tracked ingredients; anything else moves itself when tracked."""
@@ -238,7 +239,12 @@ async def move_stock(
     for pid, qty in moves:
         if qty == 0:
             continue
-        for batch, part in await fefo(db, branch_id, pid, qty):
+        parts = (
+            await sold_batches(db, order_id, pid, qty)
+            if reason == "refund" and order_id is not None
+            else await fefo(db, branch_id, pid, qty)
+        )
+        for batch, part in parts:
             await db.execute(
                 text(
                     "insert into stock_ledger (id, tenant_id, branch_id, product_id, qty_milli, "
@@ -260,10 +266,16 @@ async def move_stock(
 
 
 async def fefo(
-    db: AsyncSession, branch_id: uuid.UUID, product_id: uuid.UUID, qty: int
+    db: AsyncSession,
+    branch_id: uuid.UUID,
+    product_id: uuid.UUID,
+    qty: int,
+    *,
+    waste: bool = False,
 ) -> list[tuple[uuid.UUID | None, int]]:
     """M11.9: a quantity going out is taken from the batches that expire first (never from an
-    expired one); what the batches cannot cover leaves without a batch. Incoming: no batch."""
+    expired one); what the batches cannot cover leaves without a batch. Incoming: no batch.
+    Waste (2026-12-09) also clears expired batches, first: expired goods can only be thrown away."""
     if qty >= 0:
         return [(None, qty)]
     batches = await db.execute(
@@ -271,11 +283,11 @@ async def fefo(
             "select b.id, coalesce(sum(l.qty_milli), 0) as left_milli from stock_batches b "
             "left join stock_ledger l on l.batch_id = b.id "
             "where b.product_id = :p and b.branch_id = :br "
-            "and b.expires_on >= (now() at time zone 'Asia/Riyadh')::date "
+            "and (:waste or b.expires_on >= (now() at time zone 'Asia/Riyadh')::date) "
             "group by b.id, b.expires_on, b.created_at "
             "having coalesce(sum(l.qty_milli), 0) > 0 order by b.expires_on, b.created_at"
         ),
-        {"p": product_id, "br": branch_id},
+        {"p": product_id, "br": branch_id, "waste": waste},
     )
     need = -qty
     parts: list[tuple[uuid.UUID | None, int]] = []
@@ -287,4 +299,37 @@ async def fefo(
         need -= take
     if need:
         parts.append((None, -need))
+    return parts
+
+
+async def sold_batches(
+    db: AsyncSession, order_id: uuid.UUID, product_id: uuid.UUID, qty: int
+) -> list[tuple[uuid.UUID | None, int]]:
+    """2026-12-09: a refund puts the goods back into the batches the sale took them from, the
+    latest-expiring first (the reverse of the sale), minus what earlier refunds already returned.
+    Anything the sale took without a batch comes back without one."""
+    rows = await db.execute(
+        text(
+            "select l.batch_id, -sum(l.qty_milli) - coalesce(("
+            "  select sum(r.qty_milli) from stock_ledger r where r.batch_id = l.batch_id "
+            "  and r.reason = 'refund' and r.product_id = :p "
+            "  and r.ref_id in (select id from refunds where order_id = :o)), 0) as open_milli "
+            "from stock_ledger l join stock_batches b on b.id = l.batch_id "
+            "where l.ref_id = :o and l.product_id = :p and l.reason = 'sale' "
+            "group by l.batch_id, b.expires_on, b.created_at "
+            "order by b.expires_on desc, b.created_at desc"
+        ),
+        {"o": order_id, "p": product_id},
+    )
+    need = qty
+    parts: list[tuple[uuid.UUID | None, int]] = []
+    for r in rows:
+        if need <= 0:
+            break
+        take = min(need, int(r.open_milli))
+        if take > 0:
+            parts.append((r.batch_id, take))
+            need -= take
+    if need > 0:
+        parts.append((None, need))
     return parts

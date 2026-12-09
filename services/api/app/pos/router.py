@@ -1307,6 +1307,7 @@ async def refund_sale(
                 reason="refund",
                 ref_id=refund_id,
                 tracked=bool(tracked),
+                order_id=order_id,
             )
     if body.method == "cash" and session is not None:
         await ctx.db.execute(
