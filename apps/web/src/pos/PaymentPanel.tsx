@@ -11,6 +11,7 @@ import { useConfig } from '../renderer/data';
 import { posLayout, type PayMethod } from './layout';
 import { useCustomerOptions } from '../credit/api';
 import { Link } from 'react-router';
+import { useCustomerPoints, useLoyalty } from '../loyalty/api';
 
 type Method = PayMethod;
 const QUICK = [1000, 5000, 10000, 50000]; // 10, 50, 100, 500 riyals
@@ -34,13 +35,21 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel, ticket }: {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const tendered = parseRiyals(tenderedText);
+  // M12.1: with the points program on, the cashier may pick the customer (they earn points)
+  // and pay part of the sale with their points. Not for a bill split into equal shares.
+  const loyaltyOn = (useLoyalty().data?.enabled ?? false) && !ticket?.shares;
   // M9.5c: «آجل» is written in the customer's credit book, so it needs the customer.
-  const customers = useCustomerOptions(method === 'credit');
+  const customers = useCustomerOptions(method === 'credit' || loyaltyOn);
   const [customerId, setCustomerId] = useState('');
-  const change = method === 'cash' && tendered !== null ? tendered - total : 0;
+  const points = useCustomerPoints(loyaltyOn ? customerId : '');
+  const [usePoints, setUsePoints] = useState(false);
+  const worth = points.data?.value ?? 0; // what the customer's points pay, in halalas
+  const pointsPart = loyaltyOn && usePoints ? Math.min(worth, total) : 0;
+  const due = total - pointsPart; // what the chosen method pays
+  const change = method === 'cash' && tendered !== null ? tendered - due : 0;
 
   async function confirm() {
-    if (method === 'cash' && !ticket?.shares && (tendered === null || tendered < total)) {
+    if (method === 'cash' && !ticket?.shares && due > 0 && (tendered === null || tendered < due)) {
       setError(t('pos.tenderedLow'));
       return;
     }
@@ -57,11 +66,14 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel, ticket }: {
       items: partOnly || ticket ? [] : lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
       payments: ticket?.shares
         ? ticket.shares.map((amount) => ({ method, amount, ...(method === 'cash' ? { tendered: amount } : {}) }))
-        : [{ method, amount: total, ...(method === 'cash' ? { tendered } : {}) }],
+        : [
+            ...(pointsPart > 0 ? [{ method: 'points', amount: pointsPart }] : []),
+            ...(due > 0 ? [{ method, amount: due, ...(method === 'cash' ? { tendered } : {}) }] : []),
+          ],
       ...(ticket ? { ticket_id: ticket.id, order_type: 'dine_in', ...(ticket.itemIds ? { ticket_items: ticket.itemIds } : {}) } : {}),
       ...(payFor ? { record_id: payFor.id } : {}),
       ...(partOnly ? { record_part: payFor?.part } : {}),
-      ...(method === 'credit' ? { customer_id: customerId } : {}),
+      ...(customerId && (method === 'credit' || loyaltyOn) ? { customer_id: customerId } : {}),
     };
     const queue = async () => {
       // Offline: keep the sale on this device with its key; it is sent when back online.
@@ -93,6 +105,12 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel, ticket }: {
         <h2 className="text-lg font-semibold text-text">{t('pos.due')}</h2>
         <span className="font-display text-4xl text-text"><Money halalas={total} /></span>
       </div>
+      {pointsPart > 0 ? (
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-text" aria-live="polite">
+          <span>{t('pos.afterPoints')}</span>
+          <Money halalas={due} />
+        </p>
+      ) : null}
       <div role="radiogroup" aria-label={t('pos.method')} className={`grid gap-2 ${methods.length === 1 ? 'grid-cols-1' : methods.length === 2 || methods.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
         {methods.map((m) => (
           <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}
@@ -111,12 +129,12 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel, ticket }: {
           ))}
         </ul>
       ) : null}
-      {method === 'cash' && !ticket?.shares ? (
+      {method === 'cash' && !ticket?.shares && due > 0 ? (
         <div className="flex flex-col gap-3">
           <TextField label={t('pos.tendered')} inputMode="decimal" dir="ltr" value={tenderedText}
             onChange={(e) => setTenderedText(e.target.value)} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" className="grow" onClick={() => setTenderedText(halalasToInput(total))}>{t('pos.exact')}</Button>
+            <Button variant="secondary" className="grow" onClick={() => setTenderedText(halalasToInput(due))}>{t('pos.exact')}</Button>
             {QUICK.map((q) => (
               <Button key={q} variant="secondary" className="grow" onClick={() => setTenderedText(halalasToInput(q))}>
                 <span className="tabular">{q / 100}</span>
@@ -129,7 +147,7 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel, ticket }: {
           </p>
         </div>
       ) : null}
-      {method === 'credit' ? (
+      {method === 'credit' || loyaltyOn ? (
         customers.data && customers.data.items.length === 0 ? (
           <p className="flex flex-wrap items-center gap-3 text-text">
             {t('pos.noCustomers')}
@@ -137,14 +155,32 @@ export function PaymentPanel({ total, onPaid, onQueued, onCancel, ticket }: {
           </p>
         ) : (
           <label className="flex flex-col gap-1 text-sm text-text">
-            {t('pos.customer')}
-            <select value={customerId} onChange={(e) => { setCustomerId(e.target.value); setError(undefined); }}
+            {t(method === 'credit' ? 'pos.customer' : 'pos.customerPoints')}
+            <select value={customerId} onChange={(e) => { setCustomerId(e.target.value); setUsePoints(false); setError(undefined); }}
               className="min-h-14 rounded-field border border-border-input bg-surface px-3 text-base text-text">
-              <option value="">{t('pos.pickCustomer')}</option>
+              <option value="">{t(method === 'credit' ? 'pos.pickCustomer' : 'pos.noCustomer')}</option>
               {(customers.data?.items ?? []).map((c) => <option key={c.id} value={c.id}>{c.data.name}</option>)}
             </select>
           </label>
         )
+      ) : null}
+      {loyaltyOn && customerId && points.data ? (
+        <div className="flex flex-col gap-2 text-text">
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span>{t('pos.pointsBalance', { count: points.data.balance })}</span>
+            <span className="text-text-muted">{t('pos.pointsWorth')} <Money halalas={points.data.value} /></span>
+          </p>
+          {points.data.value > 0 ? (
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="checkbox" checked={usePoints} onChange={(e) => {
+                setUsePoints(e.target.checked);
+                const part = e.target.checked ? Math.min(worth, total) : 0;
+                setTenderedText(halalasToInput(total - part));
+              }} className="size-5 accent-primary" />
+              {t('pos.usePoints')}
+            </label>
+          ) : null}
+        </div>
       ) : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <div className="mt-auto flex flex-col gap-2">

@@ -25,6 +25,7 @@ from app.core.deps import TenantContext, can, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import MESSAGES
+from app.pos.loyalty import after_refund, after_sale, check_points_payment
 from app.pos.money import Line, compute_line
 from app.pos.recipes import move_stock
 from app.zatca.service import qr_svg, sign_invoice
@@ -36,7 +37,7 @@ Refunder = Annotated[TenantContext, Depends(require("pos.refund"))]
 CatalogEditor = Annotated[TenantContext, Depends(require("catalog.edit"))]
 Member = Annotated[TenantContext, Depends(member())]
 
-Method = Literal["cash", "card", "transfer", "credit"]
+Method = Literal["cash", "card", "transfer", "credit", "points"]
 
 
 # --------------------------------------------------------------------------- schemas
@@ -1087,6 +1088,10 @@ async def create_sale(
             raise AppError("NOT_FOUND", status_code=404)
     if sum(p.amount for p in body.payments) != gross:
         raise AppError("PAYMENT_MISMATCH", status_code=422)
+    # M12.1: «نقاط» pays part of a sale from the customer's points.
+    on_points = sum(p.amount for p in body.payments if p.method == "points")
+    if on_points:
+        await check_points_payment(ctx, body.customer_id, on_points)
     for pay in body.payments:
         if pay.method == "cash" and (pay.tendered or pay.amount) < pay.amount:
             raise AppError("CASH_TENDERED_LOW", status_code=422)
@@ -1174,6 +1179,7 @@ async def create_sale(
         await _close_ticket_items(ctx, body.ticket_id, ticket_item_ids, order_id)
     if on_credit and body.customer_id is not None:
         await add_credit(ctx, body.customer_id, "sale", on_credit, order_id=order_id)
+    await after_sale(ctx, body.customer_id, order_id, gross, on_points)
     for line in lines:
         line.pop("track_stock")
     await issue_invoice(
@@ -1249,6 +1255,8 @@ async def refund_sale(
         raise AppError("SHIFT_REQUIRED", status_code=409)
     if body.method == "credit" and order.customer_id is None:
         raise AppError("CUSTOMER_REQUIRED", status_code=422)
+    if body.method == "points" and order.customer_id is None:
+        raise AppError("POINTS_CUSTOMER_REQUIRED", status_code=422)
 
     note_id = await issue_invoice(
         ctx,
@@ -1327,6 +1335,7 @@ async def refund_sale(
         )
     if body.method == "credit":
         await add_credit(ctx, order.customer_id, "refund", gross, order_id=order_id)
+    await after_refund(ctx, order.customer_id, order_id, int(order.gross), body.method, gross)
     remaining = (
         await ctx.db.execute(
             text(

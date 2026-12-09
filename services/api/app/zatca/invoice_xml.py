@@ -37,7 +37,8 @@ SIG_NS = {
 INITIAL_PIH = base64.b64encode(hashlib.sha256(b"0").hexdigest().encode()).decode()
 RIYADH = ZoneInfo("Asia/Riyadh")
 # ZATCA payment means: 10 cash, 30 credit (sale «آجل»), 42 bank account, 48 bank card.
-PAYMENT_CODES = {"cash": "10", "card": "48", "transfer": "42", "credit": "30"}
+# «نقاط» (M12.1): UNTDID 4461 code 1, "instrument not defined".
+PAYMENT_CODES = {"cash": "10", "card": "48", "transfer": "42", "credit": "30", "points": "1"}
 
 
 def _q(prefix: str, name: str) -> str:

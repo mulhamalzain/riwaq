@@ -12,6 +12,7 @@ import {
 import type { RecordData } from './fields';
 import { StarterItems } from './StarterItems';
 import { CreditBook } from '../credit/CreditBook';
+import { CustomerLoyalty } from '../loyalty/CustomerLoyalty';
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarView, CardGrid, EntityForm, EntityList, KanbanBoard, MetricsBoard, liveFields, type Row } from './views';
 
@@ -128,6 +129,8 @@ function RecordForm({ entity, view, views, row }: { entity: Entity; view: View; 
     </Card>
     {/* M9.5c: what this customer owes, payments and the statement. */}
     {entity.key === 'customer' && row ? <CreditBook customerId={row.id} /> : null}
+    {/* M12.1: their loyalty points. */}
+    {entity.key === 'customer' && row ? <CustomerLoyalty customerId={row.id} /> : null}
     </>
   );
 }
