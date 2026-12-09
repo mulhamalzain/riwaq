@@ -90,6 +90,8 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --build
 ```
 - pnpm عبر `npx --yes pnpm@9.15.9` (corepack معطوب هنا). Python 3.12 عبر `uv` (مجلد `services/api`).
 - اختبارات API تحتاج Docker (testcontainers). اختبارات e2e تحتاج حزمة Compose تعمل، وتعمل على بناء الإنتاج (`vite preview` على 4173) بعاملين فقط. `test-e2e` يحوّل حاوية api إلى المحوّل الوهمي أثناء التشغيل ثم يعيدها إلى Ollama.
+- إن فشلت اختبارات API بـ«failed to connect to the docker API» فـ Docker Desktop متوقف (يحدث بعد إعادة تشغيل الجهاز): شغّله (`Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`) وانتظر `docker info`، ثم `docker compose ... up -d`، وأخبر المالك.
+- بعد `up -d --build` انتظر جاهزية الخادم قبل e2e: `until curl -sf http://localhost:8080/api/v1/health; do sleep 2; done` (وإلا يفشل `global-setup` بـ 502).
 - Postgres الخاص بالمشروع على 55432 (5432 مشغول بنسخة مثبتة على الجهاز — لا تلمسها).
 - الملفات المولّدة لا تُعدّل يدويًا: `packages/ui/src/tokens.css` (`scripts/gen_tokens.py`)، `packages/config-schema/src/types.ts` و`services/api/app/config_engine/models.py` (`scripts/gen_config_types.py`).
 
