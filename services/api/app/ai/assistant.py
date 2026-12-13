@@ -149,7 +149,8 @@ class ReportRequest(BaseModel):
     ) = None
 
 
-# Structured output schema (Ollama `format`): intent first, then the operations.
+# The expected shape (intent first, then the operations). Kept for the fake provider and docs;
+# Gemini gets JSON without it (its constrained decoding emptied «ops», measured 2026-12-13).
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {

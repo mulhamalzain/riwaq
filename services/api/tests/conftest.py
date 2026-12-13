@@ -19,6 +19,11 @@ from app.db.bootstrap import bootstrap_database
 from app.main import create_app
 from tests.api_helpers import FakeSms
 
+# Owner rule 2026-12-13: every test runs on the fake provider and none may reach the real
+# Gemini key, even if the shell that starts pytest has it.
+os.environ["AI_PROVIDER"] = "fake"
+os.environ.pop("GEMINI_API_KEY", None)
+
 APP_PASSWORD = "test-app-password"  # noqa: S105 - throwaway container credential
 
 

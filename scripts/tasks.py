@@ -143,15 +143,11 @@ def _api_with_provider(provider: str | None) -> None:
 
 
 def test_e2e() -> None:
-    # Batch 2026-12-09: timeouts came from the machine paging (measured), not from the app. Free
-    # the model's memory, refuse to start without enough free memory, and log it during the run.
+    # Batch 2026-12-09: timeouts came from the machine paging (measured), not from the app.
+    # Refuse to start without enough free memory, and log it during the run.
     sys.path.insert(0, str(ROOT / "scripts"))
     import e2e_guard
 
-    model = os.environ.get("OLLAMA_MODEL", "qwen3.5:4b")
-    base = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1")
-    if e2e_guard.unload_model(base, model):
-        print(f"ollama: {model} unloaded from memory for the run", flush=True)
     free, minimum = e2e_guard.available_mb(), e2e_guard.min_free_mb()
     print(f"free memory: {free} MB (minimum {minimum} MB)", flush=True)
     problem = e2e_guard.preflight(free, minimum)
@@ -167,6 +163,22 @@ def test_e2e() -> None:
     finally:
         log.stop()
         _api_with_provider(None)
+
+
+# Owner item 2026-12-13: the real-key check is a separate, manual command (never in tests or CI):
+# 6 injection cases, 4 refusals and 10 sampled commands; no busy retries (they spend quota) and
+# 13 s between cases (a case may call twice) to stay under GEMINI_RPM=10.
+GEMINI_EVAL_IDS = "i01,i04,i07,i10,t01,t04,c103,c104,c187,c195"
+
+
+def eval_gemini() -> None:
+    out = ROOT / ".agent" / "evals-gemini-20.json"
+    run(
+        ["uv", "run", "python", "../../evals/ai/run_evals.py", "--provider", "gemini",
+         "--ids", GEMINI_EVAL_IDS, "--sample", "10", "--delay", "13", "--busy-retries", "0",
+         "--out", str(out)],
+        cwd=API,
+    )  # fmt: skip
 
 
 def build() -> None:
@@ -200,6 +212,7 @@ TASKS: dict[str, Callable[[], None]] = {
     "test-web": test_web,
     "build": build,
     "test-e2e": test_e2e,
+    "eval-gemini": eval_gemini,
     "seed": seed,
     "test-all": test_all,
     "verify": verify,

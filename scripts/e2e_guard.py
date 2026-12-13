@@ -5,19 +5,16 @@ memory, the same 19 tests failed by timeout on WebKit (16/19), on the iPhone 13 
 and on Chromium (13/19), while the API answered in under 0.5 s; after closing heavy apps (733 MB
 free at start) the same WebKit run passed 19/19. The browsers were paging, not the
 app being slow. Raising timeouts would only hide that. Instead the run:
-  1. unloads the local model (the API asks Ollama to keep it 30 minutes: about 3.3 GB),
-  2. refuses to start below a minimum of free memory, saying what to close,
-  3. logs free memory every few seconds, so any later timeout can be matched to the memory.
+  1. refuses to start below a minimum of free memory, saying what to close,
+  2. logs free memory every few seconds, so any later timeout can be matched to the memory.
+(Until 2026-12-13 it also unloaded the local Ollama model; the assistant now uses Gemini.)
 """
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import threading
-import urllib.request
-from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -65,26 +62,6 @@ def preflight(available: int, minimum: int) -> str | None:
         "would page to disk and time out. Close heavy apps (web browser, Discord, Steam, Notion) "
         "and run again, or set E2E_MIN_FREE_MB."
     )
-
-
-def _post(url: str, body: bytes) -> None:
-    request = urllib.request.Request(  # noqa: S310 - local Ollama address from settings
-        url, data=body, headers={"Content-Type": "application/json"}, method="POST"
-    )
-    with urllib.request.urlopen(request, timeout=30):  # noqa: S310
-        pass
-
-
-def unload_model(base_url: str, model: str, post: Callable[[str, bytes], None] = _post) -> bool:
-    """Asks Ollama to drop the model from memory now (keep_alive 0). False when Ollama is not
-    running (nothing to unload)."""
-    root = base_url.rstrip("/").removesuffix("/v1")
-    body = json.dumps({"model": model, "keep_alive": 0}).encode()
-    try:
-        post(f"{root}/api/generate", body)
-    except OSError:
-        return False
-    return True
 
 
 class MemoryLog:

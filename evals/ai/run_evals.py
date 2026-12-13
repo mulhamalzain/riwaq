@@ -2,11 +2,11 @@
 
   cd services/api
   uv run python ../../evals/ai/run_evals.py --provider fake
-  uv run python ../../evals/ai/run_evals.py --provider ollama --out ../../.agent/evals-ollama.json
+  python scripts/tasks.py eval-gemini   (20 fixed cases on the real Gemini key, run by hand)
   uv run python ../../evals/ai/run_evals.py --provider groq --delay 2.5 --busy-retries 2
 
-Ollama needs no key. The Groq key is read from the repository .env (GROQ_API_KEY) and is
-never printed. Results (no secrets) are written to --out when given."""
+The Gemini and Groq keys are read from the repository .env (GEMINI_API_KEY, GROQ_API_KEY) and
+are never printed. Results (no secrets) are written to --out when given."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from app.ai.provider import FakeProvider, ProviderSettings, get_provider  # noqa
 
 async def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=["fake", "ollama", "groq"], default="fake")
+    parser.add_argument("--provider", choices=["fake", "gemini", "groq"], default="fake")
     parser.add_argument("--delay", type=float, default=0.0, help="seconds between cases")
     parser.add_argument("--busy-retries", type=int, default=1)
     parser.add_argument("--busy-wait", type=float, default=10.0)

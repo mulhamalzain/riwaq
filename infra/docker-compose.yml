@@ -30,14 +30,8 @@ services:
     build: { context: .., dockerfile: infra/api.Dockerfile }
     env_file: ../.env
     environment:
-      # Ollama runs on the host; inside a container localhost is the container itself
-      # (verified 2026-11-20: host.docker.internal -> 200, localhost -> no connection).
-      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434/v1}
-      # Development stack only: CPU-only Ollama, cold load measured 61.4 s (2026-11-20).
-      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS_DEV:-120}
       # `python scripts/tasks.py test-e2e` switches this to fake for the run, then back.
-      AI_PROVIDER: ${AI_PROVIDER_COMPOSE:-ollama}
-    extra_hosts: ["host.docker.internal:host-gateway"]
+      AI_PROVIDER: ${AI_PROVIDER_COMPOSE:-gemini}
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_started }

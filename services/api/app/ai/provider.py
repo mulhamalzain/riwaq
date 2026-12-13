@@ -1,14 +1,18 @@
 """LLM provider layer (PRD 10.3): an abstract provider, a deterministic fake for tests and CI,
-a local Ollama adapter (default, no key) and an optional OpenAI-compatible adapter (Groq).
+the free Gemini API (default since 2026-12-13, owner decision; it replaced the local Ollama
+model) and an optional OpenAI-compatible adapter (Groq).
 Keys come from the environment only; nothing here logs request or response bodies.
 
 Two model roles: `intent` (small, cheap classifier) and `ops` (stronger, emits operations)."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
+import time
+from collections import deque
 from typing import Any, Literal, Protocol
 
 import httpx
@@ -19,6 +23,9 @@ from app.core.messages import MODULE_LABELS
 Role = Literal["intent", "ops"]
 PROMPT_VERSION = "ai-2026-11-29.6"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+# Interactions API, https://aistudio.google.com/docs/text-generation (read 2026-12-13).
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+GEMINI_API_REVISION = "2026-05-20"
 
 
 class ProviderError(Exception):
@@ -30,15 +37,21 @@ class ProviderBusyError(ProviderError):
 
 
 class ProviderUnavailableError(ProviderError):
-    """The provider cannot be reached at all (e.g. Ollama not running)."""
+    """The provider cannot be reached at all (no network, or the key is refused)."""
 
 
 class ProviderSettings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore")
 
-    ai_provider: Literal["ollama", "groq", "fake", "none"] = "ollama"
-    ollama_base_url: str = "http://localhost:11434/v1"
-    ollama_model: str = "qwen3.5:4b"
+    ai_provider: Literal["gemini", "groq", "fake", "none"] = "gemini"
+    gemini_api_key: str = ""
+    # Free Flash model, https://aistudio.google.com/docs/models/gemini-3.5-flash-lite. The newer
+    # gemini-3.8-flash answered «limit: 20 requests per day on Free Tier» (measured 2026-12-13).
+    gemini_model: str = "gemini-3.5-flash-lite"
+    # minimal | low | medium | high (docs/thinking); minimal answered in 2.6-3.3 s.
+    gemini_thinking_level: str = "minimal"
+    # Our own cap on calls per minute (the free tier's limits are per Google project).
+    gemini_rpm: int = 10
     groq_api_key: str = ""
     groq_intent_model: str = "llama-3.1-8b-instant"
     groq_ops_model: str = "meta-llama/llama-4-scout-17b-16e-instruct"
@@ -57,15 +70,21 @@ class LLMProvider(Protocol):
 
 
 def get_provider(settings: ProviderSettings | None = None) -> LLMProvider | None:
-    """Ollama (local, default). Groq only when AI_PROVIDER=groq and its key is set.
+    """Gemini (default, needs GEMINI_API_KEY). Groq only when AI_PROVIDER=groq and its key is set.
     None means the assistant shows «المساعد غير مفعّل حاليًا.»."""
     s = settings or ProviderSettings()
+    if s.ai_provider == "gemini":
+        if not s.gemini_api_key:
+            return None
+        return GeminiProvider(
+            api_key=s.gemini_api_key,
+            model=s.gemini_model,
+            thinking_level=s.gemini_thinking_level,
+            rpm=s.gemini_rpm,
+            timeout=s.ai_timeout_seconds,
+        )
     if s.ai_provider == "fake":  # e2e stack only; never in production
         return None if os.environ.get("ENV") == "prod" else FakeProvider()
-    if s.ai_provider == "ollama":
-        return OllamaProvider(
-            base_url=s.ollama_base_url, model=s.ollama_model, timeout=s.ai_timeout_seconds
-        )
     if s.ai_provider == "groq" and s.groq_api_key:
         return OpenAICompatProvider(
             base_url=GROQ_BASE_URL,
@@ -185,59 +204,96 @@ class OpenAICompatProvider:
         return _parse_json(content)
 
 
-class OllamaProvider:
-    """Local Ollama via its native /api/chat, because only that API honours `think: false`
-    (measured 2026-11-20 with qwen3.5:4b: /v1 ignored `think` and spent 147-212 s
-    thinking; /api/chat with think=false answered in 10.3 s). OLLAMA_BASE_URL keeps the
-    familiar .../v1 form; the native endpoint is derived from it. One model for both roles."""
+class GeminiProvider:
+    """The free Gemini API (Interactions API). The key goes only in the `x-goog-api-key`
+    header and never into an address, a log line or an error. A 429 is «busy» at once: no
+    automatic retry spends more of the free quota. Calls beyond `rpm` in the last minute are
+    refused here, before they reach Google (one API process, so an in-memory window)."""
 
-    name = "ollama"
+    name = "gemini"
 
     def __init__(
         self,
         *,
-        base_url: str,
+        api_key: str,
         model: str,
+        thinking_level: str = "minimal",
+        rpm: int = 10,
         timeout: float = 60.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self.base_url = base_url.rstrip("/")
         self.model = model
+        self.thinking_level = thinking_level
+        self.rpm = rpm
         self.timeout = timeout
+        self.__key = api_key
         self._transport = transport
+        self._sent: deque[float] = deque()
+        self._lock = asyncio.Lock()
+
+    def __repr__(self) -> str:
+        return f"GeminiProvider(model={self.model!r}, rpm={self.rpm})"
 
     def model_for(self, role: Role) -> str:
         return self.model
 
+    async def _take_slot(self) -> None:
+        async with self._lock:
+            now = time.monotonic()
+            while self._sent and now - self._sent[0] >= 60:
+                self._sent.popleft()
+            if len(self._sent) >= self.rpm:
+                raise ProviderBusyError("rpm")
+            self._sent.append(now)
+
     async def complete_json(
         self, role: Role, system: str, user: str, context: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        root = self.base_url.removesuffix("/v1")
+        await self._take_slot()
+        # JSON, but no schema: with the assistant's schema (ops items are property-less objects)
+        # Gemini's constrained decoding returned «ops: []» every time; without it the same
+        # request gave the right operation (measured 2026-12-13). The server validates anyway.
+        response_format = {"type": "text", "mime_type": "application/json"}
         body = {
             "model": self.model,
-            "stream": False,
-            "think": False,
-            "keep_alive": "30m",  # avoid reloading the model between requests
-            "format": (context or {}).get("schema") or "json",
-            "options": {"temperature": 0},
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "system_instruction": system,
+            "input": user,
+            "response_format": response_format,
+            "generation_config": {"thinking_level": self.thinking_level},
         }
+        headers = {"x-goog-api-key": self.__key, "Api-Revision": GEMINI_API_REVISION}
         async with httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client:
             try:
-                resp = await client.post(f"{root}/api/chat", json=body)
+                resp = await client.post(GEMINI_URL, json=body, headers=headers)
             except httpx.TimeoutException as exc:
                 raise ProviderBusyError("timeout") from exc
-            except httpx.HTTPError as exc:
-                raise ProviderUnavailableError("transport") from exc
-        if resp.status_code == 404:
-            raise ProviderUnavailableError("model missing")
+            except httpx.HTTPError:
+                raise ProviderUnavailableError("transport") from None
+        if resp.status_code == 429:
+            raise ProviderBusyError("429")
+        if resp.status_code in (401, 403):
+            raise ProviderUnavailableError(f"http {resp.status_code}")
         if resp.status_code >= 400:
             raise ProviderError(f"http {resp.status_code}")
         try:
-            content = resp.json()["message"]["content"] or ""
-        except (KeyError, ValueError) as exc:
+            data = resp.json()
+        except ValueError as exc:
             raise ProviderError("shape") from exc
-        return _parse_json(content)
+        return _parse_json(_gemini_text(data))
+
+
+def _gemini_text(data: dict[str, Any]) -> str:
+    """The answer text: `output_text` when present, else the last text block of the last
+    model_output step (https://aistudio.google.com/docs/text-generation)."""
+    if isinstance(data.get("output_text"), str):
+        return str(data["output_text"])
+    for step in reversed(data.get("steps") or []):
+        if step.get("type") != "model_output":
+            continue
+        texts = [c.get("text", "") for c in step.get("content") or [] if c.get("type") == "text"]
+        if texts:
+            return str(texts[-1])
+    raise ProviderError("shape")
 
 
 # ----------------------------------------------------------------------- fake
