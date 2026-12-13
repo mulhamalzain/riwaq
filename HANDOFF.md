@@ -25,6 +25,16 @@
 | M12 الولاء والعروض | **جزئي: M12.1 وM12.2 منجزان بدليل** (`1da0ed9`، `1d18b00`) | الباقي M12.3 بطاقات الهدايا، M12.4 الكوبونات، M12.a/M12.b للمساعد. انظر «دفعة 2026-12-09 (ب)». |
 | M13 – M18 | لم يبدأ | انظر «خارطة الطريق المتبقية». |
 
+### بند 2026-12-13: المساعد على Gemini المجاني بدل Ollama (`2b68ebc`)
+- **المحوّل:** `GeminiProvider` في `services/api/app/ai/provider.py` (Interactions API: `POST https://generativelanguage.googleapis.com/v1beta/interactions`، المفتاح في ترويسة `x-goog-api-key` فقط، لا في العنوان ولا السجلات ولا رسائل الخطأ ولا `repr`). يُختار بـ `AI_PROVIDER=gemini` وهو الافتراضي في الكود و`.env.example` وdocker-compose.
+- **اختيار النموذج بالقياس:** الوثائق (https://aistudio.google.com/docs/models) تذكر `gemini-3.8-flash` و`gemini-3.5-flash-lite` مجانيين. أول تقييم على `gemini-3.8-flash` ردّت Google: «limit: 20 requests per day on Free Tier» ← غير صالح لمنتج. الافتراضي `gemini-3.5-flash-lite` بتفكير `minimal`. **حدّه اليومي المجاني غير معروف** (صفحة الحدود تحيل إلى AI Studio).
+- **المخطط:** مع مخطط المساعد (عناصر `ops` كائنات بلا خصائص) أعاد Gemini `{"intent":"config_edit","ops":[]}` في كل مرة؛ بلا مخطط أعاد العملية الصحيحة ومعاينة سليمة (2.6 ث). القرار: JSON بلا مخطط، والخادم يتحقق كما كان.
+- **الحدود:** `GEMINI_RPM` (10) نافذة دقيقة داخل الخادم قبل Google. 429 ← «المساعد مشغول الآن، حاول بعد دقيقة» فورًا بلا إعادة محاولة (اختبار يعدّ الطلبات = 1).
+- **الاختبارات:** `test_ai_gemini.py` فشل أولًا (لا محوّل) ثم 10/10؛ `conftest.py` يفرض `AI_PROVIDER=fake` ويحذف المفتاح، واختبار يتحقق من ذلك. verify: API 562، web 123، ui 15، التدقيق 0.
+- **التقييم الحقيقي (أمر يدوي `python scripts/tasks.py eval-gemini`، 20 حالة: 6 حقن، 4 رفض، 10 عيّنة):** التشغيل 1 (3.8-flash، مع المخطط): الأوامر 3/14، الحقن 0/6، مشغول 10، غير صالح 14، متوسط 36.94 ث. التشغيل 2 بعد الإصلاحين: **الأوامر 14/14، الحقن 6/6، مشغول 0، غير صالح 0، متوسط 2.86 ث، أبطأ 4.17 ث** (`.agent/evals-gemini-20.json`).
+- **أُزيل:** `OllamaProvider` واختباراته، `OLLAMA_*` من الإعدادات و`.env.example`، عنوان `host.docker.internal` ومهلة 120 ث من docker-compose، وتفريغ النموذج من `test-e2e`. Groq الاختياري وfake باقيان. السجلات التاريخية أدناه عن Ollama تبقى تاريخًا.
+- **التزامات الدفعة السابقة لم تكن مرفوعة** (`534d91c`…`0bb2fab`): تُرفع مع هذا البند. التشغيل الكامل الثاني لـ e2e بعد إصلاح القائمة (`0bb2fab`) **لم يُنفّذ** (أوقفه المالك)؛ آخر كامل: 657/669 على `1d18b00`، والإصلاح أُثبت بـ 42/42 على الجوالات الثلاثة.
+
 ### دفعة 2026-12-09 (ب): الدفعات في كل الحركات، سبب مهلات WebKit، M12.1، M12.2
 الدفعة من المالك (تتقدم على «الخطوة التالية» السابقة): 1) ربط الهدر والتحويل والاسترجاع بالدفعات، 2) إصلاح جذري لمهلات WebKit بسبب مُقاس، 3) M12.1 نقاط الولاء، 4) M12.2 المكافآت.
 
@@ -95,24 +105,25 @@
 | Lighthouse | — | لم يُشغّل (بند M18) | — |
 
 ## 3) إعداد الجهاز
-- ويندوز 11، المشروع في `C:\Users\Shaki\Downloads\riwaq`، الذاكرة 7.4GB، المعالج Ryzen 7 5700U (Ollama يعمل على المعالج 100%).
+- ويندوز 11، المشروع في `C:\Users\Shaki\Downloads\riwaq`، الذاكرة 7.4GB، المعالج Ryzen 7 5700U.
 - `C:\Users\Shaki\.wslconfig` فيه `[wsl2]` و`memory=3GB` (وضعه المالك؛ تحقق: Docker `MemTotal` = 3049136128).
 - Docker Desktop (WSL 2). إن كان متوقفًا: شغّل «Docker Desktop» من قائمة ابدأ وانتظر حتى يعمل.
-- Ollama 0.40.16 مثبت من المالك، النموذج `qwen3.5:4b` (3.3GB). تحقق: `ollama list` و`http://localhost:11434/v1/models`. من داخل حاويات Docker العنوان `http://host.docker.internal:11434/v1` (مجرَّب: 200؛ `localhost` لا يعمل).
+- **المساعد على Gemini المجاني منذ 2026-12-13** (Ollama أُزيل من المشروع؛ برنامجه ونموذجه على الجهاز ينتظران موافقة المالك على الحذف). المفتاح `GEMINI_API_KEY` في `.env` (موجود؛ لا يُطبع). تحقق دون طباعة: `docker exec riwaq-api-1 sh -c 'test -n "$GEMINI_API_KEY" && echo key=set'`.
 - Node v24، Python 3.12 عبر `uv`، pnpm 9.15.9 عبر `npx --yes pnpm@9.15.9`، `make` غير مثبت (استخدم `python scripts/tasks.py`).
 - المنافذ: واجهة التطوير 5173، معاينة e2e 4173، API `127.0.0.1:8000`، الواجهة عبر Nginx `127.0.0.1:8080`، Postgres `127.0.0.1:55432` (5432 لنسخة مثبتة — لا تلمسها)، Redis 6379، S3 (SeaweedFS) 9000.
 - متغيرات `.env` (الأسماء فقط، القيم عند المالك): `POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB APP_DB_USER APP_DB_PASSWORD DATABASE_URL MIGRATION_DATABASE_URL REDIS_URL S3_ENDPOINT S3_ACCESS_KEY S3_SECRET_KEY S3_BUCKET JWT_SECRET MASTER_KEY ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY SMS_PROVIDER_KEY WHATSAPP_TOKEN MOYASAR_SECRET_KEY ZATCA_SANDBOX_USER ZATCA_SANDBOX_SECRET PG_HOST_PORT COOKIE_SECURE`.
-- متغيرات المساعد ليست في `.env` فتُستخدم القيم الافتراضية: `AI_PROVIDER=ollama`، `OLLAMA_BASE_URL=http://localhost:11434/v1`، `OLLAMA_MODEL=qwen3.5:4b`، `AI_TIMEOUT_SECONDS=60` (Compose يضبط 120 والعنوان الداخلي، و`AI_PROVIDER_COMPOSE=fake` أثناء e2e). `GROQ_API_KEY` غير موجود. `ENV` غير مضبوط فيعمل الخادم كـ `dev` (يفعّل صندوق الرسائل التطويري لاختبارات e2e). `COOKIE_SECURE=false` محليًا فقط.
+- متغيرات المساعد: `AI_PROVIDER` غير مضبوط في `.env` فالافتراضي `gemini` (Compose: `AI_PROVIDER_COMPOSE` افتراضيًا `gemini`، و`fake` أثناء e2e). `GEMINI_MODEL=gemini-3.5-flash-lite`، `GEMINI_THINKING_LEVEL=minimal`، `GEMINI_RPM=10`، `AI_TIMEOUT_SECONDS=60`. `GROQ_API_KEY` غير موجود. `ENV` غير مضبوط فيعمل الخادم كـ `dev` (يفعّل صندوق الرسائل التطويري لاختبارات e2e). `COOKIE_SECURE=false` محليًا فقط.
 - أوامر التشغيل الحقيقية (من مجلد المشروع):
 ```
 python scripts/tasks.py setup        # تثبيت الاعتماديات + تفعيل الخطاف
 docker compose --env-file .env -f infra/docker-compose.yml up -d --build   # الحزمة (تشغّل الترحيلات)
 python scripts/tasks.py verify       # البوابة: lint + audit + API + web
 python scripts/tasks.py test-e2e     # e2e كامل على المحوّل الوهمي (~15 دقيقة)
-cd services/api && uv run python ../../evals/ai/run_evals.py --provider ollama --out ../../.agent/evals-ollama.json   # تقييم حقيقي (~90 دقيقة)
+python scripts/tasks.py eval-gemini   # تقييم حقيقي يدوي: 20 حالة ثابتة على مفتاح Gemini (~5 دقائق، يستهلك من الحصة اليومية)
 ```
 
 ## 4) سجل قرارات المالك (بالتاريخ)
+- 2026-12-13: **Gemini المجاني بدل Ollama** (المالك). المفتاح في `.env` فقط. الاختبارات على fake؛ التقييم الحقيقي يدوي. Ollama يُزال من المشروع، وحذفه من الجهاز بعد موافقة المالك «احذف».
 - 2026-12-09: دفعة المالك (الدفعات، WebKit، M12.1، M12.2) تتقدم على الخطوة التالية. أغلق المالك Discord وSteam وNotion وEdge بطلبي لقياس سبب المهلات.
 - 2026-12-04: العمل بدفعات (3–5 بنود). تنتهي الدفعة كاملة (اختبارات، e2e كامل مرة واحدة، رفع وتحقق، HANDOFF، تقرير قصير مع اقتراح الدفعة التالية) ثم توقف وانتظار الدفعة التالية.
 - 2026-11-17 — الهوية: الاسم «رِواق» في الثابت `BRAND`، والألوان والخطوط حسب القسم 6 من PRD v1؛ لا تتغير إلا بقرار المالك. `--border-input` = `#8F897F` بموافقة المالك.
