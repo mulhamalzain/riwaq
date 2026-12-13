@@ -111,7 +111,7 @@
 - Docker Desktop (WSL 2). إن كان متوقفًا: شغّل «Docker Desktop» من قائمة ابدأ وانتظر حتى يعمل.
 - **المساعد على Gemini المجاني منذ 2026-12-13.** Ollama أُزيل من المشروع ومن الجهاز (2026-12-13 بموافقة المالك «احذف»). المفتاح `GEMINI_API_KEY` في `.env` (موجود؛ لا يُطبع). تحقق دون طباعة: `docker exec riwaq-api-1 sh -c 'test -n "$GEMINI_API_KEY" && echo key=set'`.
 - Node v24، Python 3.12 عبر `uv`، pnpm 9.15.9 عبر `npx --yes pnpm@9.15.9`، `make` غير مثبت (استخدم `python scripts/tasks.py`).
-- المنافذ: واجهة التطوير 5173، معاينة e2e 4173، API `127.0.0.1:8000`، الواجهة عبر Nginx `127.0.0.1:8080`، Postgres `127.0.0.1:55432` (5432 لنسخة مثبتة — لا تلمسها)، Redis 6379، S3 (SeaweedFS) 9000.
+- المنافذ: واجهة التطوير 5173، معاينة e2e 4173، API `127.0.0.1:8000`، الواجهة عبر Nginx `127.0.0.1:8080`، Postgres `127.0.0.1:15432` (5432 لنسخة مثبتة — لا تلمسها؛ كان 55432 حتى 2026-12-13)، Redis 6379، S3 (SeaweedFS) 9000.
 - متغيرات `.env` (الأسماء فقط، القيم عند المالك): `POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB APP_DB_USER APP_DB_PASSWORD DATABASE_URL MIGRATION_DATABASE_URL REDIS_URL S3_ENDPOINT S3_ACCESS_KEY S3_SECRET_KEY S3_BUCKET JWT_SECRET MASTER_KEY ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY SMS_PROVIDER_KEY WHATSAPP_TOKEN MOYASAR_SECRET_KEY ZATCA_SANDBOX_USER ZATCA_SANDBOX_SECRET PG_HOST_PORT COOKIE_SECURE`.
 - متغيرات المساعد: `AI_PROVIDER` غير مضبوط في `.env` فالافتراضي `gemini` (Compose: `AI_PROVIDER_COMPOSE` افتراضيًا `gemini`، و`fake` أثناء e2e). `GEMINI_MODEL=gemini-3.5-flash-lite`، `GEMINI_THINKING_LEVEL=minimal`، `GEMINI_RPM=10`، `AI_TIMEOUT_SECONDS=60`. `GROQ_API_KEY` غير موجود. `ENV` غير مضبوط فيعمل الخادم كـ `dev` (يفعّل صندوق الرسائل التطويري لاختبارات e2e). `COOKIE_SECURE=false` محليًا فقط.
 - أوامر التشغيل الحقيقية (من مجلد المشروع):
