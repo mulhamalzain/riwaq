@@ -25,7 +25,7 @@ from app.core.deps import TenantContext, can, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import MESSAGES
-from app.pos import gift_cards
+from app.pos import coupons, gift_cards
 from app.pos.loyalty import after_refund, after_sale, check_points_payment
 from app.pos.money import Line, compute_line
 from app.pos.recipes import move_stock
@@ -122,6 +122,8 @@ class SaleIn(BaseModel):
     ticket_items: list[uuid.UUID] | None = Field(default=None, max_length=200)
     # M12.2: use the customer's full stamp card on this sale.
     reward_id: uuid.UUID | None = None
+    # M12.4: a discount code made by the owner.
+    coupon_code: str | None = Field(default=None, max_length=40)
 
 
 class RefundItemIn(BaseModel):
@@ -1079,6 +1081,10 @@ async def create_sale(
         if body.reward_id is not None
         else None
     )
+    # M12.4: the code's discount is spread over the lines (after a free stamp-card item).
+    coupon = (
+        await coupons.apply(ctx, body.coupon_code, lines, inclusive) if body.coupon_code else None
+    )
     net, vat, gross = (sum(line[k] for line in lines) for k in ("net", "vat", "gross"))
 
     on_credit = sum(p.amount for p in body.payments if p.method == "credit")
@@ -1195,6 +1201,8 @@ async def create_sale(
         await add_credit(ctx, body.customer_id, "sale", on_credit, order_id=order_id)
     await after_sale(ctx, body.customer_id, order_id, gross, on_points)
     await gift_cards.after_sale(ctx, on_cards, order_id)
+    if coupon is not None:
+        await coupons.record_use(ctx, coupon[0], order_id, coupon[1])
     await after_sale_stamps(ctx, body.customer_id, order_id, lines, redeemed)
     for line in lines:
         line.pop("track_stock")
