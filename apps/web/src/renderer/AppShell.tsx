@@ -124,6 +124,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       ...(seesRecipes ? [{ to: '/recipes', icon: 'recipes', label: t('nav.recipes') }] : []),
       ...(managesBranches ? [{ to: '/branches', icon: 'branches', label: t('nav.branches') }] : []),
       ...(setsLoyalty ? [{ to: '/loyalty', icon: 'loyalty', label: t('nav.loyalty') }] : []),
+      // M12.3: gift cards are sold at the till.
+      ...(showPos ? [{ to: '/gift-cards', icon: 'gift', label: t('nav.giftCards') }] : []),
       ...(canDesign ? [{ to: '/designer', icon: 'designer', label: t('nav.designer') }] : []),
     ]),
   ];

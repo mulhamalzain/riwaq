@@ -12,7 +12,8 @@ import { posLayout, type PayMethod } from './layout';
 import { useCustomerOptions } from '../credit/api';
 import { Link } from 'react-router';
 import { useCustomerPoints, useLoyalty } from '../loyalty/api';
-import { computeLine } from './money';
+import { computeLine, couponOff, type Coupon, type Line } from './money';
+import type { GiftCard } from '../gifts/api';
 
 type Method = PayMethod;
 const QUICK = [1000, 5000, 10000, 50000]; // 10, 50, 100, 500 riyals
@@ -34,10 +35,10 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
   const partOnly = payFor?.part === 'deposit' || payFor?.part === 'remaining';
   const methods = posLayout(useConfig().data?.config).paymentMethods; // M7.7a: chosen in the designer
   const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
-  const [tenderedText, setTenderedText] = useState(halalasToInput(cartTotal));
+  // null = the exact amount due (it follows the total when a code or a card changes it).
+  const [tenderedText, setTenderedText] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const tendered = parseRiyals(tenderedText);
   // M12.1: with the points program on, the cashier may pick the customer (they earn points)
   // and pay part of the sale with their points. Not for a bill split into equal shares.
   const program = useLoyalty().data;
@@ -59,15 +60,61 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
       const line = match.reduce((a, b) => (b.product.price < a.product.price ? b : a));
       const base = { unitPrice: line.product.price, qtyMilli: line.qtyMilli, taxBp: line.product.tax_bp };
       const off = computeLine(base, inclusive).gross - computeLine({ ...base, discount: line.product.price }, inclusive).gross;
-      return { card, off };
+      return { card, off, productId: line.product.id };
     }
     return null;
   })();
-  const total = cartTotal - (reward && useReward ? reward.off : 0);
+  const afterReward = cartTotal - (reward && useReward ? reward.off : 0);
+  // M12.3/M12.4: a gift card and a discount code, behind one button (not on a split bill).
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [couponText, setCouponText] = useState('');
+  const [coupon, setCoupon] = useState<(Coupon & { code: string; min_order: number }) | null>(null);
+  const [giftText, setGiftText] = useState('');
+  const [gift, setGift] = useState<GiftCard | null>(null);
+  const [moreError, setMoreError] = useState('');
+  const couponFits = inclusive !== undefined && !partOnly && !ticket;
+  const couponLines: Line[] = lines.map((l) => ({
+    unitPrice: l.product.price,
+    qtyMilli: l.qtyMilli,
+    taxBp: l.product.tax_bp,
+    discount: reward && useReward && l.product.id === reward.productId ? l.product.price : 0,
+  }));
+  const couponOn = coupon !== null && couponFits && afterReward >= coupon.min_order;
+  const couponPart = couponOn && inclusive !== undefined ? couponOff(couponLines, coupon, inclusive) : 0;
+  const total = afterReward - couponPart;
   const worth = points.data?.value ?? 0; // what the customer's points pay, in halalas
   const pointsPart = loyaltyOn && usePoints ? Math.min(worth, total) : 0;
-  const due = total - pointsPart; // what the chosen method pays
+  const giftPart = gift && !ticket?.shares ? Math.min(gift.balance, total - pointsPart) : 0;
+  const due = total - pointsPart - giftPart; // what the chosen method pays
+  const tendered = parseRiyals(tenderedText ?? halalasToInput(due));
   const change = method === 'cash' && tendered !== null ? tendered - due : 0;
+
+  async function applyCoupon() {
+    const code = couponText.trim();
+    if (!code) return;
+    try {
+      const found = await api<Coupon & { code: string; min_order: number }>(`/coupons/check?code=${encodeURIComponent(code)}`);
+      setCoupon(found);
+      setTenderedText(null);
+      setMoreError('');
+    } catch (err) {
+      setMoreError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+    }
+  }
+
+  async function applyGiftCard() {
+    const digits = giftText.replace(/\s/g, '');
+    if (!/^\d{12}$/.test(digits)) return setMoreError(t('pos.giftCodeError'));
+    try {
+      const card = await api<GiftCard>(`/gift-cards/${digits}`);
+      if (card.status !== 'active') return setMoreError(t(card.status === 'expired' ? 'pos.giftExpired' : 'pos.giftEmpty'));
+      setGift(card);
+      setTenderedText(null);
+      setMoreError('');
+    } catch (err) {
+      setMoreError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+    }
+  }
 
   async function confirm() {
     if (method === 'cash' && !ticket?.shares && due > 0 && (tendered === null || tendered < due)) {
@@ -89,14 +136,16 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
         ? ticket.shares.map((amount) => ({ method, amount, ...(method === 'cash' ? { tendered: amount } : {}) }))
         : [
             ...(pointsPart > 0 ? [{ method: 'points', amount: pointsPart }] : []),
+            ...(giftPart > 0 && gift ? [{ method: 'gift_card', amount: giftPart, gift_card_code: gift.code }] : []),
             // A free item can bring the sale to zero: one payment of 0 still records how.
-            ...(due > 0 || pointsPart === 0 ? [{ method, amount: due, ...(method === 'cash' ? { tendered } : {}) }] : []),
+            ...(due > 0 || (pointsPart === 0 && giftPart === 0) ? [{ method, amount: due, ...(method === 'cash' ? { tendered } : {}) }] : []),
           ],
       ...(ticket ? { ticket_id: ticket.id, order_type: 'dine_in', ...(ticket.itemIds ? { ticket_items: ticket.itemIds } : {}) } : {}),
       ...(payFor ? { record_id: payFor.id } : {}),
       ...(partOnly ? { record_part: payFor?.part } : {}),
       ...(customerId && (method === 'credit' || loyaltyOn) ? { customer_id: customerId } : {}),
       ...(reward && useReward ? { reward_id: reward.card.id } : {}),
+      ...(couponOn && coupon ? { coupon_code: coupon.code } : {}),
     };
     const queue = async () => {
       // Offline: keep the sale on this device with its key; it is sent when back online.
@@ -128,9 +177,21 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
         <h2 className="text-lg font-semibold text-text">{t('pos.due')}</h2>
         <span className="font-display text-4xl text-text"><Money halalas={total} /></span>
       </div>
-      {pointsPart > 0 ? (
+      {couponPart > 0 && coupon ? (
         <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-text" aria-live="polite">
-          <span>{t('pos.afterPoints')}</span>
+          <span className="wrap-break-word">{t('pos.couponOff', { code: coupon.code })}</span>
+          <Money halalas={couponPart} />
+        </p>
+      ) : null}
+      {giftPart > 0 ? (
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-text" aria-live="polite">
+          <span>{t('pos.giftPaid')}</span>
+          <Money halalas={giftPart} />
+        </p>
+      ) : null}
+      {pointsPart > 0 || giftPart > 0 ? (
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-text" aria-live="polite">
+          <span>{t(pointsPart > 0 ? 'pos.afterPoints' : 'pos.afterGift')}</span>
           <Money halalas={due} />
         </p>
       ) : null}
@@ -154,7 +215,7 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
       ) : null}
       {method === 'cash' && !ticket?.shares && due > 0 ? (
         <div className="flex flex-col gap-3">
-          <TextField label={t('pos.tendered')} inputMode="decimal" dir="ltr" value={tenderedText}
+          <TextField label={t('pos.tendered')} inputMode="decimal" dir="ltr" value={tenderedText ?? halalasToInput(due)}
             onChange={(e) => setTenderedText(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" className="grow" onClick={() => setTenderedText(halalasToInput(due))}>{t('pos.exact')}</Button>
@@ -194,7 +255,7 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
               <input type="checkbox" checked={useReward} onChange={(e) => {
                 setUseReward(e.target.checked);
                 setUsePoints(false);
-                setTenderedText(halalasToInput(cartTotal - (e.target.checked ? reward.off : 0)));
+                setTenderedText(null);
               }} className="size-5 accent-primary" />
               <span className="wrap-break-word">{t('pos.useReward', { name: reward.card.name })}</span>
             </label>
@@ -207,11 +268,47 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
             <label className="flex min-h-11 items-center gap-2">
               <input type="checkbox" checked={usePoints} onChange={(e) => {
                 setUsePoints(e.target.checked);
-                const part = e.target.checked ? Math.min(worth, total) : 0;
-                setTenderedText(halalasToInput(total - part));
+                setTenderedText(null);
               }} className="size-5 accent-primary" />
               {t('pos.usePoints')}
             </label>
+          ) : null}
+        </div>
+      ) : null}
+      {!ticket?.shares ? (
+        <div className="flex flex-col gap-3">
+          <Button variant="ghost" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>{t('pos.moreWays')}</Button>
+          {moreOpen ? (
+            <>
+              {couponFits ? (
+                coupon ? (
+                  <p className="flex flex-wrap items-center justify-between gap-2 text-text">
+                    <span dir="ltr" className="font-semibold">{coupon.code}</span>
+                    {!couponOn ? <span className="text-sm text-warning">{t('pos.couponMin')} <Money halalas={coupon.min_order} /></span> : null}
+                    <Button variant="ghost" onClick={() => { setCoupon(null); setTenderedText(null); }}>{t('pos.removeCoupon')}</Button>
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-end gap-2">
+                    <TextField className="grow" label={t('pos.couponCode')} dir="ltr" autoCapitalize="characters" value={couponText}
+                      onChange={(e) => { setCouponText(e.target.value); setMoreError(''); }} />
+                    <Button variant="secondary" onClick={applyCoupon}>{t('pos.applyCoupon')}</Button>
+                  </div>
+                )
+              ) : null}
+              {gift ? (
+                <p className="flex flex-wrap items-center justify-between gap-2 text-text">
+                  <span>{t('pos.giftBalance')} <Money halalas={gift.balance} /></span>
+                  <Button variant="ghost" onClick={() => { setGift(null); setTenderedText(null); }}>{t('pos.removeGift')}</Button>
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-end gap-2">
+                  <TextField className="grow" label={t('pos.giftCode')} inputMode="numeric" dir="ltr" value={giftText}
+                    onChange={(e) => { setGiftText(e.target.value); setMoreError(''); }} />
+                  <Button variant="secondary" onClick={applyGiftCard}>{t('pos.useGift')}</Button>
+                </div>
+              )}
+              {moreError ? <p role="alert" className="text-sm text-danger">{moreError}</p> : null}
+            </>
           ) : null}
         </div>
       ) : null}
