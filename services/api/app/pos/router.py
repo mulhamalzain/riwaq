@@ -25,6 +25,7 @@ from app.core.deps import TenantContext, can, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import MESSAGES
+from app.pos import gift_cards
 from app.pos.loyalty import after_refund, after_sale, check_points_payment
 from app.pos.money import Line, compute_line
 from app.pos.recipes import move_stock
@@ -38,7 +39,7 @@ Refunder = Annotated[TenantContext, Depends(require("pos.refund"))]
 CatalogEditor = Annotated[TenantContext, Depends(require("catalog.edit"))]
 Member = Annotated[TenantContext, Depends(member())]
 
-Method = Literal["cash", "card", "transfer", "credit", "points"]
+Method = Literal["cash", "card", "transfer", "credit", "points", "gift_card"]
 
 
 # --------------------------------------------------------------------------- schemas
@@ -97,6 +98,8 @@ class PaymentIn(BaseModel):
     method: Method
     amount: int = Field(ge=0, le=100_000_000)
     tendered: int | None = Field(default=None, ge=0, le=100_000_000)
+    # M12.3: the card that pays, for «بطاقة هدية».
+    gift_card_code: str | None = Field(default=None, max_length=20)
 
 
 class SaleIn(BaseModel):
@@ -1101,6 +1104,8 @@ async def create_sale(
     on_points = sum(p.amount for p in body.payments if p.method == "points")
     if on_points:
         await check_points_payment(ctx, body.customer_id, on_points)
+    # M12.3: «بطاقة هدية» pays part of a sale from the card's balance.
+    on_cards = await gift_cards.check_gift_payments(ctx, body.payments)
     for pay in body.payments:
         if pay.method == "cash" and (pay.tendered or pay.amount) < pay.amount:
             raise AppError("CASH_TENDERED_LOW", status_code=422)
@@ -1189,6 +1194,7 @@ async def create_sale(
     if on_credit and body.customer_id is not None:
         await add_credit(ctx, body.customer_id, "sale", on_credit, order_id=order_id)
     await after_sale(ctx, body.customer_id, order_id, gross, on_points)
+    await gift_cards.after_sale(ctx, on_cards, order_id)
     await after_sale_stamps(ctx, body.customer_id, order_id, lines, redeemed)
     for line in lines:
         line.pop("track_stock")
@@ -1267,6 +1273,8 @@ async def refund_sale(
         raise AppError("CUSTOMER_REQUIRED", status_code=422)
     if body.method == "points" and order.customer_id is None:
         raise AppError("POINTS_CUSTOMER_REQUIRED", status_code=422)
+    if body.method == "gift_card":  # back on the card that paid (refused if none did)
+        await gift_cards.refund_to_card(ctx, order_id, gross)
 
     note_id = await issue_invoice(
         ctx,
