@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { AppShell } from '../renderer/AppShell';
 import { HomeMetrics, type HomeMetric } from './HomeMetrics';
+import { MorningSummaryHome } from './MorningSummary';
 import { ZatcaCard } from './ZatcaCard';
 
 /** M9.5b: items past or near their expiry date, counted by the server. */
@@ -63,6 +64,7 @@ export function HomePage() {
           <h1 className="text-2xl text-text">{t('home.welcome', { name: me.tenant.name })}</h1>
           <p className="text-text-muted">{t('home.role', { role: me.role.name })}</p>
         </div>
+        <MorningSummaryHome />
         <ZatcaCard />
         {home.data?.alerts?.length ? <ExpiryAlerts alerts={home.data.alerts} /> : null}
         {home.isPending ? (

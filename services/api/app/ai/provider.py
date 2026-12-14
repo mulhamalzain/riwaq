@@ -20,7 +20,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.messages import MODULE_LABELS
 
-Role = Literal["intent", "ops"]
+Role = Literal["intent", "ops", "summary"]  # summary: M12.6 «ملخص الصباح»
 PROMPT_VERSION = "ai-2026-12-15.1"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 # Interactions API, https://aistudio.google.com/docs/text-generation (read 2026-12-13).
@@ -171,7 +171,7 @@ class OpenAICompatProvider:
         self._transport = transport
 
     def model_for(self, role: Role) -> str:
-        return self.models[role]
+        return self.models.get(role, self.models["ops"])
 
     async def complete_json(
         self, role: Role, system: str, user: str, context: dict[str, Any] | None = None
@@ -356,6 +356,8 @@ class FakeProvider:
     async def complete_json(
         self, role: Role, system: str, user: str, context: dict[str, Any] | None = None
     ) -> dict[str, Any]:
+        if role == "summary":  # M12.6: the topics in the order given (deterministic)
+            return {"order": list((context or {}).get("available", []))}
         text = user.split("<request>")[-1].split("</request>")[0]
         intent = self._intent(normalize(text))
         if intent == "help":

@@ -37,6 +37,7 @@ from app.pos.stock import router as stock_router
 from app.pos.stock_count import router as stock_count_router
 from app.pos.tickets import router as tickets_router
 from app.pos.transfers import router as transfers_router
+from app.reports.morning import router as morning_router
 from app.reports.router import router as reports_router
 from app.tenancy.router import router as tenancy_router
 from app.zatca.router import router as zatca_router
@@ -136,6 +137,7 @@ def create_app(
     app.include_router(zatca_router)
     app.include_router(ai_router)
     app.include_router(reports_router)
+    app.include_router(morning_router)
     app.include_router(branding_router)
     app.include_router(coredata_router)
     app.include_router(media_router)
