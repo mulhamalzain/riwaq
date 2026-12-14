@@ -23,6 +23,7 @@ from app.core.ids import uuid7
 router = APIRouter(prefix="/api/v1", tags=["gift-cards"])
 
 Seller = Annotated[TenantContext, Depends(require("pos.sell"))]
+Refunder = Annotated[TenantContext, Depends(require("pos.refund"))]
 
 MAX_AMOUNT = 1_000_000  # 10,000.00 riyals
 
@@ -35,21 +36,30 @@ class IssueIn(BaseModel):
     branch_id: uuid.UUID | None = None
 
 
-def _status(balance: int, expires_at: datetime) -> str:
+class VoidIn(BaseModel):
+    reason: str = Field(max_length=300)
+    method: Literal["cash", "card", "transfer"]
+
+
+def _status(balance: int, expires_at: datetime, voided: bool = False) -> str:
+    if voided:
+        return "void"
     if expires_at <= datetime.now(UTC):
         return "expired"
     return "active" if balance > 0 else "empty"
 
 
 async def _payload(db: AsyncSession, card: Any) -> dict[str, Any]:
-    balance = int(
-        (
-            await db.execute(
-                text("select coalesce(sum(amount), 0) from gift_card_ledger where card_id=:c"),
-                {"c": card.id},
-            )
-        ).scalar_one()
-    )
+    book = (
+        await db.execute(
+            text(
+                "select coalesce(sum(amount), 0) as balance, bool_or(kind='void') as voided "
+                "from gift_card_ledger where card_id=:c"
+            ),
+            {"c": card.id},
+        )
+    ).one()
+    balance = int(book.balance)
     return {
         "id": str(card.id),
         "code": card.code,
@@ -57,7 +67,7 @@ async def _payload(db: AsyncSession, card: Any) -> dict[str, Any]:
         "balance": balance,
         "paid_method": card.paid_method,
         "expires_at": card.expires_at.isoformat(),
-        "status": _status(balance, card.expires_at),
+        "status": _status(balance, card.expires_at, bool(book.voided)),
         "created_at": card.created_at.isoformat(),
     }
 
@@ -73,12 +83,17 @@ async def _new_code(db: AsyncSession) -> str:
 
 
 async def _ledger(
-    ctx: TenantContext, card_id: uuid.UUID, kind: str, amount: int, order_id: uuid.UUID | None
+    ctx: TenantContext,
+    card_id: uuid.UUID,
+    kind: str,
+    amount: int,
+    order_id: uuid.UUID | None,
+    reason: str | None = None,
 ) -> None:
     await ctx.db.execute(
         text(
             "insert into gift_card_ledger (id, tenant_id, card_id, kind, amount, order_id, "
-            "created_by) values (:id, :t, :c, :k, :a, :o, :u)"
+            "reason, created_by) values (:id, :t, :c, :k, :a, :o, :r, :u)"
         ),
         {
             "id": uuid7(),
@@ -87,6 +102,7 @@ async def _ledger(
             "k": kind,
             "a": amount,
             "o": order_id,
+            "r": reason,
             "u": ctx.principal.user_id,
         },
     )
@@ -202,12 +218,62 @@ async def check_gift_payments(ctx: TenantContext, payments: list[Any]) -> list[t
     for code, amount in wanted.items():
         card = await _by_code(ctx.db, code, lock=True)
         info = await _payload(ctx.db, card)
+        if info["status"] == "void":
+            raise AppError("GIFT_CARD_VOID", status_code=422)
         if info["status"] == "expired":
             raise AppError("GIFT_CARD_EXPIRED", status_code=422)
         if info["balance"] < amount:
             raise AppError("GIFT_CARD_LOW", status_code=422)
         out.append((card, amount))
     return out
+
+
+@router.post("/gift-cards/{code}/void")
+async def void_card(code: str, body: VoidIn, ctx: Refunder) -> dict[str, Any]:
+    """Cancels a card: what is left goes back to the customer (cash leaves the drawer)."""
+    from app.pos.router import open_session, resolve_branch  # the till's own helpers
+
+    reason = body.reason.strip()
+    if not reason:
+        raise AppError("VOID_REASON_REQUIRED", status_code=422)
+    card = await _by_code(ctx.db, code, lock=True)
+    info = await _payload(ctx.db, card)
+    if info["status"] == "void":
+        raise AppError("GIFT_CARD_VOIDED", status_code=409)
+    left = int(info["balance"])
+    if left <= 0:
+        raise AppError("GIFT_CARD_NOTHING_LEFT", status_code=422)
+    session = None
+    if body.method == "cash":
+        session = await open_session(ctx.db, await resolve_branch(ctx, None))
+        if session is None:
+            raise AppError("SHIFT_REQUIRED", status_code=409)
+    await _ledger(ctx, card.id, "void", -left, None, reason)
+    if session is not None:
+        await ctx.db.execute(
+            text(
+                "insert into cash_movements (id, tenant_id, session_id, kind, amount, reason, "
+                "created_by) values (:id, :t, :s, 'out', :a, :r, :u)"
+            ),
+            {
+                "id": uuid7(),
+                "t": ctx.principal.tenant_id,
+                "s": session.id,
+                "a": left,
+                "r": f"gift_card_void:{card.id}",
+                "u": ctx.principal.user_id,
+            },
+        )
+    await audit.record(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        actor=ctx.principal.user_id,
+        action="gift_card.void",
+        entity="gift_card",
+        entity_id=card.id,
+        after={"returned": left, "method": body.method, "reason": reason},
+    )
+    return {**await _payload(ctx.db, card), "returned": left}
 
 
 async def after_sale(ctx: TenantContext, used: list[tuple[Any, int]], order_id: uuid.UUID) -> None:
@@ -229,4 +295,12 @@ async def refund_to_card(ctx: TenantContext, order_id: uuid.UUID, gross: int) ->
     ).first()
     if paid is None:
         raise AppError("GIFT_CARD_NOT_USED", status_code=422)
+    voided = (
+        await ctx.db.execute(
+            text("select 1 from gift_card_ledger where card_id=:c and kind='void'"),
+            {"c": paid.card_id},
+        )
+    ).first()
+    if voided is not None:
+        raise AppError("GIFT_CARD_VOID", status_code=422)
     await _ledger(ctx, paid.card_id, "refund", gross, order_id)

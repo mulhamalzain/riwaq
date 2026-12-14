@@ -9,7 +9,7 @@ export type GiftCard = {
   balance: number;
   paid_method: 'cash' | 'card' | 'transfer';
   expires_at: string;
-  status: 'active' | 'empty' | 'expired';
+  status: 'active' | 'empty' | 'expired' | 'void';
   created_at: string;
 };
 

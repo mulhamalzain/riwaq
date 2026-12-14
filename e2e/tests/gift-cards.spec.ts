@@ -106,3 +106,30 @@ test('a refund to the gift card puts the amount back on it @api', async ({ page 
   await expect(page.getByText('سارية').first()).toBeVisible();
   await expect(page.locator('main')).toContainText('20.00');
 });
+
+// Owner batch 2026-12-14: cancel a card. A reason is required; what is left goes back to the
+// customer (cash here, so it leaves the drawer); the card then shows «ملغاة».
+test('cancel a gift card with a reason; what is left goes back @api', async ({ page }) => {
+  test.slow(); // sign-up, shift, card, cancel
+  await signupOwner(page, 'مقهى إلغاء البطاقة', 'cafe');
+  await openTill(page);
+  await openNav(page, 'بطاقات الهدايا');
+  await page.getByLabel('المبلغ بالريال').fill('20');
+  await page.getByRole('button', { name: 'إصدار', exact: true }).click();
+  const issued = page.getByRole('status').filter({ hasText: 'صدرت البطاقة.' });
+  await expect(issued).toContainText('20.00');
+  const code = ((await issued.locator('[dir="ltr"]').first().textContent()) ?? '').replace(/\s/g, '');
+
+  await page.getByLabel('رقم البطاقة').fill(code);
+  await page.getByRole('button', { name: 'عرض الرصيد' }).click();
+  await page.getByRole('button', { name: 'إلغاء البطاقة', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'إلغاء البطاقة' });
+  await dialog.getByRole('button', { name: 'إلغاء البطاقة وإرجاع المبلغ' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('اكتب سبب إلغاء البطاقة.');
+  await dialog.getByLabel('سبب الإلغاء').fill('طلب العميل');
+  await expect(dialog.getByLabel('طريقة إرجاع المبلغ')).toHaveValue('cash');
+  await dialog.getByRole('button', { name: 'إلغاء البطاقة وإرجاع المبلغ' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'أُلغيت البطاقة. أعد للعميل' })).toContainText('20.00');
+  await expect(page.getByText('ملغاة').first()).toBeVisible();
+  await expectNothingClipped(page);
+});
