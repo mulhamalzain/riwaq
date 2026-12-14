@@ -22,8 +22,37 @@
 | M9 القوالب | منجز بدليل (M9.1–M9.8c) | انظر قسم M9 أدناه. |
 | M10 المطبخ والطاولات | منجز بدليل (M10.1–M10.7، وإصلاح إشارة المطبخ `666c7bf`) | انظر قسم M10. |
 | M11 المخزون المتقدم | **منجز بدليل (M11.1–M11.12)، آخر التزام `87780ba`** | انظر قسم M11 و«تسليم 2026-12-09» أدناه. |
-| M12 الولاء والعروض | **جزئي: M12.1–M12.5 وM12.7 وM12.8 وM12.b منجزة بدليل** (آخرها `c03aec4`) | الباقي M12.a `create_promotion`، M12.5b (لا نقاط على الجزء الآجل)، M12.6 «ملخص الصباح» (مسجّل فقط). انظر «دفعة 2026-12-14». |
+| M12 الولاء والعروض | **جزئي: M12.1–M12.5b وM12.7 وM12.8 وM12.a وM12.b منجزة بدليل** (آخرها `e357ef7`) | **مفتوح بأولوية قصوى: M12.9 ثغرة العروض بلا اتصال** (انظر «دفعة 2026-12-15»)، ثم M12.10 حقل الوقت العربي، M12.6 «ملخص الصباح» (مسجّل فقط). |
 | M13 – M18 | لم يبدأ | انظر «خارطة الطريق المتبقية». |
+
+### دفعة 2026-12-15: تقييم Gemini للولاء، M12.a العروض التلقائية، M12.5b، Escape على الجوال
+**بداية الجلسة:** `git status` فارغ، HEAD = origin/dev = `5a36c91`، الحاويات تعمل والصحة 200، مفتاح Gemini موجود (تُحقق منه دون طباعته).
+
+| البند | الالتزام | الدليل |
+|---|---|---|
+| 1. تقييم Gemini الحقيقي لـ `update_loyalty_rule` | `bdc5d29` | 10 حالات عبر الخادم المحلي الحقيقي (`evals/ai/loyalty_live.py`): **9/10** — عادية 5/5، رفض 1/2، حقن 3/3، متوسط 3.56 ث، أبطأ 6.08 ث. اختبار سجل الرفض في `test_ai_provider.py` فشل ثم نجح |
+| 2. M12.a العروض التلقائية | `2460d7a` | `test_promotions.py` (5) و`test_ai_promotions.py` (5) فشلت كلها ثم نجحت؛ `promotion.test.ts` فشل (لا وحدة) ثم 7/7؛ `store.test.ts` (تحديث «العروض») فشل ثم نجح؛ الحزمة المتأثرة 224 ناجحة |
+| 3. M12.5b لا نقاط على الآجل | `f05ddde` | `test_credit_points.py` فشل (10 نقاط ← 30 قبل السداد) ثم 2/2؛ مع الولاء والآجل والاسترجاع 15/15 |
+| 4. Escape يغلق المساعد على الجوال | `e357ef7` | `escape.test.tsx`: حالة «التركيز سقط إلى الصفحة» فشلت ثم 12/12 في `src/assistant`؛ e2e `assistant-loyalty` يضغط Escape ويتحقق أن التركيز على «اسأل رِواق» |
+
+**1) التقييم:** الحالة الوحيدة الفاشلة R01 («كل 5 بيتزا والسادسة مجانًا») ردّت «لم أفهم» (مخرجان مرفوضان متتاليان) بدل «لم أجد منتجًا أو فئة بهذا الاسم لبطاقة الأختام.»، ثم نجحت في 11 محاولة مطابقة بعدها (4 مباشرة + 6 عبر `propose` + 1 عبر الخادم). **السبب الجذري غير معروف** لأن الخادم كان يرمي المخرج المرفوض بلا سبب؛ الإصلاح: كل مخرج مرفوض يُسجَّل الآن `ai.rejected … error=… reason=<رمز قصير>` بلا نص المستخدم. التقييم يستهلك حصة Gemini: يدوي فقط (`cd services/api` ثم `uv run python ../../evals/ai/loyalty_live.py`).
+
+**2) M12.a:** الترحيل `0029_promotions` (إضافي): `promotions` (الشروط ثابتة بعد الإنشاء، يتغير `active` فقط، وDELETE لتراجع المساعد) و`promotion_uses` (إضافة فقط)، RLS. البيعة تسمّي `promotion_id` على السطر؛ الخادم يتحقق (يناسب المنتج/الفئة/الكل، ساري بالأيام والساعات بتوقيت الرياض وتشمل الساعات بعد منتصف الليل) ويحسب الخصم بنفسه كخصم سطر بعد وحدة بطاقة الأختام المجانية وقبل الرمز. `GET /promotions/live` للكاشير (يُحفظ على الجهاز كالكتالوج). شاشة «العروض التلقائية» في «الولاء». المساعد: `create_promotion` بمنتج أو فئة بالاسم، و`starts/ends` (العصر/المساء = بعد الظهر)، و`days` جديد (اليوم = 1)؛ «تطبيق» يحتاج `settings.edit`؛ «تراجع» يحذف العرض ما لم تستخدمه بيعة («لا يمكن التراجع لأن العرض استُخدم في عملية بيع.»). **غُيّر سلوك قديم عمدًا:** حالات التقييم c179 وc182 وc186 من «unavailable» إلى `catalog`، واختباران في `test_ai_catalog.py` واختبار أنواع الحالات في `test_ai_evals.py`. التعليمات `ai-2026-12-15.1`.
+
+**3) M12.5b:** البيعة تكسب نقاطًا على ما دُفع الآن فقط (لا الآجل ولا النقاط). كل سداد من دفتر الآجل يكسب نقاط المبلغ المدفوع بمعدل البرنامج وقتها (صف بلا بيعة). **حد معروف:** نقاط السداد لا تُسحب إن استُرجعت البيعة الآجلة لاحقًا.
+
+**4) Escape:** السبب الجذري: المستمع كان على اللوحة نفسها، وبعد «تطبيق» يُزال زرّها المركّز فيسقط التركيز إلى `body`. صار المستمع على المستند ما دامت اللوحة مفتوحة، ويُغلق فقط إن جاء المفتاح من داخلها أو من `body`.
+
+**بصراحة:** كُتب **بعد** الكود: اختبار `pricedCart` في `promotion.test.ts`، واختبار e2e `promotions.spec.ts`. واختبار العروض «بلا اتصال قبل وجود العرض» كتبتُه أولًا بسيناريو مستحيل (بيعة قبل إنشاء العرض) فأصلحتُ الاختبار لا الكود. تشغيل e2e الأول توقف عند 48/162 حين نزلت الذاكرة الحرة من 763 إلى **142MB** (فشلان على WebKit بانتهاء المهلة)؛ أوقفته وأوقفت عمليات WebKit التي بدأها، وطلبت من المالك إغلاق البرامج، ثم أُعيد بعامل واحد.
+
+**الأرقام:** e2e المتأثرة (promotions، assistant-loyalty، assistant، assistant-paths، loyalty، pos، offline، gift-cards، grocery، no-clipped-text) على الأجهزة الستة **بعامل واحد** (`--workers=1`، طلب المالك): **162/162 في 34.5 د** على صور مبنية من `e357ef7` (الترحيل `0029_promotions`)، أقل ذاكرة حرة أثناءه 575MB. اختبارات API المتأثرة 224 + 15 ناجحة؛ Vitest للكاشير والمساعد ناجحة؛ `verify` الكامل يشغّله خطاف الرفع (رقمه في رسالة الرفع). لقطات 390 و1440 فاتح وداكن (السلة بسطر العرض، نافذة «إضافة عرض»، قائمة العروض) فُحصت بالعين: سليمة عدا حقل الوقت الإنجليزي (M12.10). بعد الاختبار أُعيدت حاوية api إلى Gemini (الصحة 200 «النظام يعمل.»).
+
+**البنود المفتوحة (سجّلها المالك 2026-12-15، بالترتيب):**
+1. **M12.9 (أولوية قصوى للدفعة القادمة) ثغرة أمنية في `promotions.apply`:** البيعة «بلا اتصال» بوقت سابق حتى 7 أيام تقبل عرضًا موقوفًا أو خارج ساعاته (الآن: يُتجاهل `active` للبيعة بلا اتصال، ويُقبل أي وقت بعد إنشاء العرض)، فيستطيع الكاشير تسجيل خصم لم يُعطَ للعميل. المطلوب: اختبار يثبت الثغرة أولًا، ثم حفظ وقت الإيقاف (`stopped_at`) ورفض العرض إن أُوقف قبل وقت البيعة، وتقرير لصاحب المحل بالعروض المطبّقة على مبيعات بلا اتصال.
+2. **M12.10** حقل الوقت في «إضافة عرض» (`type="time"`) يُظهر تنسيقًا إنجليزيًا («11:59 PM»)؛ يجب استعمال العنصر العربي الذي صُنع في M11.
+3. **M12.11** اختباران كُتبا بعد الكود: `pricedCart` (Vitest) و`e2e/tests/promotions.spec.ts`.
+
+**الخطوة التالية بالضبط (تحل محل ما قبلها):** **M12.9** أولًا. أول ملف: `services/api/tests/test_promotions.py` (اختبار يثبت قبول عرض موقوف في بيعة بلا اتصال بوقت بعد الإيقاف — يجب أن يفشل أولًا)، ثم `services/api/app/pos/promotions.py` (`apply`) وترحيل `0030`. أول أمر: `cd C:\Users\Shaki\Downloads\riwaq` ثم `git fetch origin && git status`. بعدها M12.10، ثم M12.6، ثم e2e الكامل لنهاية M12.
 
 ### دفعة 2026-12-14: بلا اتصال، M12.5، إلغاء بطاقة الهدية، M12.b
 **بداية الجلسة:** `git status` فارغ، HEAD = origin/dev = `777f564`. الحاويات كانت متوقفة (الصحة 000) فشغّلتُها بـ `compose up -d` ← الصحة 200 (المنفذ 15432 عمل بلا مشكلة).
@@ -47,7 +76,7 @@
 
 **الأرقام:** e2e المتأثرة (offline، gift-cards، loyalty، assistant-loyalty، assistant، pos، no-clipped-text) على الأجهزة الستة: **114/114** في 14.6 د على صور مبنية من `c03aec4` (الترحيل `0028_gift_card_void`). لقطات 390 و1440 فاتح وداكن لنافذة الإلغاء وشاشة الاسترجاع وحالة «ملغاة» فُحصت (`.agent/shots-b/`). verify على `c03aec4` (`python scripts/tasks.py verify`، خرج 0): lint وmypy نظيفان، العربي 0، رسائل الخادم 0، الرموز 0، RLS سليم، gitleaks بلا تسريبات، **API 578** (570 + 8 جديدة)، web 130، ui 15.
 
-**الخطوة التالية بالضبط (تحل محل ما قبلها):** الدفعة التالية المقترحة: **M12.a** `create_promotion` (عروض تلقائية: نسبة أو مبلغ على منتج أو فئة، بفترة وساعات؛ تُطبَّق في الكاشير كخصم سطر، ثم من المساعد بمعاينة ثم «تطبيق» ثم «تراجع»)، ثم **M12.5b**، ثم إغلاق لوحة المساعد بـ Escape على الجوال بعد «تطبيق». أول ملف: `services/api/tests/test_promotions.py` (يفشل أولًا). أول أمر: `cd C:\Users\Shaki\Downloads\riwaq` ثم `git fetch origin && git status`.
+**(قديمة — نُفّذت في دفعة 2026-12-15)** الدفعة التالية المقترحة كانت: **M12.a** `create_promotion` (عروض تلقائية: نسبة أو مبلغ على منتج أو فئة، بفترة وساعات؛ تُطبَّق في الكاشير كخصم سطر، ثم من المساعد بمعاينة ثم «تطبيق» ثم «تراجع»)، ثم **M12.5b**، ثم إغلاق لوحة المساعد بـ Escape على الجوال بعد «تطبيق». أول ملف: `services/api/tests/test_promotions.py` (يفشل أولًا). أول أمر: `cd C:\Users\Shaki\Downloads\riwaq` ثم `git fetch origin && git status`.
 
 ### دفعة 2026-12-13 (ب): e2e كامل، M12.3 بطاقات الهدايا، M12.4 الكوبونات، تسجيل «ملخص الصباح»
 **بداية الجلسة بعد إطفاء مفاجئ:** `git status` فارغ على `442a4df`. Docker يعمل لكن الحاويات متوقفة (الصحة 000). `compose up` فشل: «ports are not available: … 127.0.0.1:55432 … forbidden». السبب بالقياس: `netsh interface ipv4 show excludedportrange protocol=tcp` أظهر النطاق المحجوز 55382–55481، والنطاق الديناميكي لويندوز 49152–65535 (يحجز منه بعد كل إعادة تشغيل). **الإصلاح:** المنفذ 15432 (أقل من 49152) في `.env` (سطر `PG_HOST_PORT` فقط) و`.env.example` و`docker-compose.yml`؛ لا كود يستعمل منفذ المضيف (الحاويات تتصل داخليًا). بعده الحاويات الخمس تعمل والصحة 200 (`4e13dfb`).
@@ -174,6 +203,7 @@ python scripts/tasks.py eval-gemini   # تقييم حقيقي يدوي: 20 حا�
 ```
 
 ## 4) سجل قرارات المالك (بالتاريخ)
+- 2026-12-15: دفعة المالك: تقييم Gemini صغير للولاء (10 حالات، 3 حقن، 2 رفض)، M12.a، M12.5b، Escape على الجوال؛ e2e المتأثرة بعامل واحد. بعد المراجعة سجّل المالك ثلاثة بنود مفتوحة: **ثغرة العروض بلا اتصال (أولوية قصوى)**، حقل الوقت العربي، الاختباران المكتوبان بعد الكود. «لا تبدأ أي بند جديد بعد الرفع: حد الاستخدام الأسبوعي قريب.»
 - 2026-12-14: دفعة المالك: بطاقة الهدية والكوبون لا تُقبل بلا إنترنت (الرسالة «بطاقات الهدايا ورموز الخصم تحتاج اتصالًا بالإنترنت» حرفيًا)، M12.5، إلغاء بطاقة هدية بسبب إلزامي وبما بقي فقط، M12.b للمساعد. كل اختبار قبل الكود. الدفعة التالية تبدأ بـ M12.a.
 - 2026-12-13 (ب): دفعة المالك: e2e كامل أولًا ثم M12.3 وM12.4، وتسجيل «ملخص الصباح» (M12.6) بندًا مفتوحًا دون تنفيذ: طلب واحد يوميًا لكل محل. أغلق المالك Discord وEdge وNotion وSteam بطلبي قبل e2e.
 - 2026-12-13: **Gemini المجاني بدل Ollama** (المالك). المفتاح في `.env` فقط. الاختبارات على fake؛ التقييم الحقيقي يدوي. Ollama يُزال من المشروع، وحذفه من الجهاز بعد موافقة المالك «احذف».
@@ -744,8 +774,8 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 | M8.2 | LLMProvider: Ollama default (native /api/chat, think=false, schema format, 60 s), Groq optional, fake for CI; unreachable->«غير مفعّل»، timeout/429->«مشغول»، invalid x2->«لم أفهم» | منجز بدليل (unit + live eval a5) |
 | M8.3 | intent classifier (config/catalog/reports/help/out_of_scope + forbidden_roles/invoices); PII stripping; tenant content wrapped as untrusted data | منجز بدليل (fake) |
 | M8.4 | API: propose -> apply -> undo 15s; config ops + create_product/update_price | منجز بدليل (a8a8942, 0b89596; 14 API tests) |
-| M12.a | assistant create_promotion (needs promotions module) — currently answered «هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.» | مفتوح — M12 |
-| M12.b | assistant update_loyalty_rule (needs loyalty module) — same fixed answer | مفتوح — M12 |
+| M12.a | assistant create_promotion + automatic promotions at the till | منجز بدليل 2026-12-15 (`2460d7a`) |
+| M12.b | assistant update_loyalty_rule | منجز بدليل 2026-12-14 (`c03aec4`)؛ تقييم Gemini 9/10 في 2026-12-15 (`bdc5d29`) |
 | M8.5 | read-only report tools + «المصدر: …»; reports.financial; branches; Riyadh periods | منجز بدليل (557e6fb, 7 tests) — real-model eval of report routing at end of M8 |
 | M8.6 | daily quota per plan (data), Riyadh reset, rate limit, usage log, remaining | منجز بدليل (37e12a3, 9 tests) |
 | M8.7 | assistant UI (panel/sheet, waiting+cancel, preview before/after, undo toast, quota, offline, voice, a11y) | منجز بدليل (84f05fd; e2e 36/36 on 6 devices; full e2e 200/201 then fix) |
@@ -811,7 +841,11 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M12.3 | gift cards: issue, balance, partial use, expiry, pay with it | منجز بدليل 2026-12-13 (`a1dfbb8` API، `9dbf4b2` واجهة) |
 | M12.4 | coupons: code, percent or amount, minimum, uses, period, channels | منجز بدليل 2026-12-13 (`6d498fe` API، `9dbf4b2` واجهة)؛ «القنوات» لم تُنفّذ (لا منيو عام بعد — M13) |
 | M12.5 | refund takes back stamps; «نقاط» in the refund screen; no points on the credit part | منجز بدليل 2026-12-14 (`d5ac7d3`): الأختام، «نقاط» و«بطاقة هدية» في شاشة الاسترجاع، والاسترجاع الكامل يعيد استعمال الكوبون |
-| M12.5b | no points earned on the credit («آجل») part of a sale | مفتوح (لم يُطلب في دفعة 2026-12-14) |
+| M12.5b | no points earned on the credit («آجل») part of a sale | منجز بدليل 2026-12-15 (`f05ddde`) |
+| M12.9 | SECURITY: offline sale accepts a stopped / out-of-hours promotion (up to 7 days back) — stopped_at, refuse if stopped before the sale time, owner report of promotions on offline sales; failing test first | مفتوح — أولوية قصوى (المالك 2026-12-15) |
+| M12.10 | promotion time field shows English format — use the Arabic time element from M11 | مفتوح (المالك 2026-12-15) |
+| M12.11 | two tests written after the code: pricedCart (Vitest), e2e promotions.spec.ts | مسجّل (المالك 2026-12-15) |
+| M8-esc | Escape closes the assistant on phones, focus back to the launcher | منجز بدليل 2026-12-15 (`e357ef7`) |
 | M12.7 | gift cards and codes refused offline («بطاقات الهدايا ورموز الخصم تحتاج اتصالًا بالإنترنت») | منجز بدليل 2026-12-14 (`132e8d9`) |
 | M12.8 | cancel an issued gift card (reason, only what is left, drawer) | منجز بدليل 2026-12-14 (`4022e57`) |
 | M12.6 | «ملخص الصباح»: yesterday's sales, near stock-out, batches near expiry, reorder suggestion; one request a day per shop | مفتوح — سجّله المالك 2026-12-13، لا يُنفّذ الآن |
