@@ -43,7 +43,20 @@ export async function recall<T>(key: string): Promise<T | undefined> {
   return (await db.cache.get(key))?.value as T | undefined;
 }
 
+/**
+ * Owner rule 2026-12-14: gift cards and discount codes are checked by the server at the moment
+ * of the sale, so a sale using one is never kept for later (it could be refused after the
+ * customer paid).
+ */
+export function needsConnection(body: Record<string, unknown>): boolean {
+  const payments = Array.isArray(body.payments) ? (body.payments as { method?: unknown }[]) : [];
+  return Boolean(body.coupon_code) || payments.some((p) => p.method === 'gift_card');
+}
+
+export class NeedsConnectionError extends Error {}
+
 export async function enqueueSale(tenantId: string, body: Record<string, unknown>): Promise<QueuedSale> {
+  if (needsConnection(body)) throw new NeedsConnectionError('needs connection');
   const sale: QueuedSale = {
     key: String(body.idempotency_key),
     tenantId,

@@ -19,6 +19,7 @@ MESSAGES: Final[dict[str, str]] = {
     "GIFT_CARD_EXPIRED": "انتهت صلاحية بطاقة الهدية.",
     "GIFT_CARD_LOW": "رصيد بطاقة الهدية لا يكفي.",
     "GIFT_CARD_NOT_USED": "لم تُدفع هذه العملية ببطاقة هدية.",
+    "NEEDS_CONNECTION": "بطاقات الهدايا ورموز الخصم تحتاج اتصالًا بالإنترنت",
     "COUPON_TAKEN": "هذا الرمز موجود من قبل.",
     "COUPON_UNKNOWN": "رمز الخصم غير صحيح.",
     "COUPON_STOPPED": "هذا الرمز موقوف.",

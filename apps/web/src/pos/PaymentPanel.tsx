@@ -6,7 +6,7 @@ import { halalasToInput, parseRiyals } from '../renderer/format';
 import type { Sale } from './api';
 import { useCart } from './cart';
 import { useSession } from '../lib/session';
-import { enqueueSale, isNetworkError } from '../offline/outbox';
+import { enqueueSale, isNetworkError, needsConnection } from '../offline/outbox';
 import { useConfig } from '../renderer/data';
 import { posLayout, type PayMethod } from './layout';
 import { useCustomerOptions } from '../credit/api';
@@ -148,6 +148,11 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
       ...(couponOn && coupon ? { coupon_code: coupon.code } : {}),
     };
     const queue = async () => {
+      // A gift card or a code is checked live: say so and keep the cart (owner rule 2026-12-14).
+      if (needsConnection(body)) {
+        setError(t('pos.needsConnection'));
+        return;
+      }
       // Offline: keep the sale on this device with its key; it is sent when back online.
       await enqueueSale(tenantId, body);
       const summary = lines.map((l) => ({ name: l.product.name, qtyMilli: l.qtyMilli, price: l.product.price }));

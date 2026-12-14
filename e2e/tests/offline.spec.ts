@@ -40,3 +40,39 @@ test('path 13: 20 offline sales sync once each after reconnecting @api', async (
   await expect(report.getByText('عدد المبيعات').locator('..')).toContainText('20');
   await expect(report).toContainText('40.00');
 });
+
+// Owner rule 2026-12-14: a sale with a discount code (or a gift card) is never kept for later:
+// the server could refuse it after the customer paid. The till says why and keeps the cart.
+test('a discount code needs the internet: nothing is queued @api', async ({ page, context }) => {
+  test.slow(); // sign-up, code, shift, sale
+  await signupOwner(page, 'مقهى الرمز بلا اتصال', 'cafe');
+  await openNav(page, 'الولاء');
+  await page.getByRole('button', { name: 'إضافة رمز خصم' }).click();
+  const dialog = page.getByRole('dialog', { name: 'إضافة رمز خصم' });
+  await dialog.getByLabel('الرمز').fill('TEN');
+  await dialog.getByLabel('النسبة المئوية').fill('10');
+  await dialog.getByRole('button', { name: 'إضافة', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'أُضيف الرمز TEN.' })).toBeVisible();
+
+  await openNav(page, 'الكاشير');
+  await page.getByLabel('المبلغ الافتتاحي').fill('0');
+  await page.getByRole('button', { name: 'فتح الصندوق' }).click();
+  await page.getByRole('button', { name: /^لاتيه/ }).click();
+  await page.getByRole('button', { name: 'دفع', exact: true }).last().click();
+  await page.getByRole('button', { name: 'بطاقة هدية أو رمز خصم' }).click();
+  await page.getByLabel('رمز الخصم').fill('TEN');
+  await page.getByRole('button', { name: 'تطبيق الرمز' }).click();
+  await expect(page.getByText('خصم الرمز TEN')).toBeVisible();
+
+  const status = page.getByRole('status', { name: 'حالة الاتصال' });
+  await context.setOffline(true);
+  await expect(status).toContainText('بدون إنترنت');
+  await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'بطاقات الهدايا ورموز الخصم تحتاج اتصالًا بالإنترنت' })).toBeVisible();
+  await expect(status).not.toContainText('بانتظار الإرسال');
+
+  await context.setOffline(false);
+  await expect(status).toContainText('متصل');
+  await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
+  await expect(page.locator('article.receipt')).toContainText('لاتيه');
+});

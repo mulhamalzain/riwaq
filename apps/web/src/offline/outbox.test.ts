@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SYNC_TIMEOUT_MS, db, enqueueSale, flushOutbox, pendingCount } from './outbox';
+import { SYNC_TIMEOUT_MS, db, enqueueSale, flushOutbox, needsConnection, pendingCount } from './outbox';
 
 function reply(status: number, body: unknown = {}) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -12,6 +12,19 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('offline outbox', () => {
+  // Owner rule 2026-12-14: gift cards and discount codes are never kept for later.
+  it('never keeps a sale paid by gift card or with a discount code', async () => {
+    const card = { idempotency_key: 'g-1', payments: [{ method: 'gift_card', amount: 500, gift_card_code: '123412341234' }] };
+    const code = { idempotency_key: 'c-1', coupon_code: 'TEN', payments: [{ method: 'cash', amount: 500 }] };
+    const plain = { idempotency_key: 'p-1', payments: [{ method: 'cash', amount: 500 }] };
+    expect(needsConnection(card)).toBe(true);
+    expect(needsConnection(code)).toBe(true);
+    expect(needsConnection(plain)).toBe(false);
+    await expect(enqueueSale('t1', card)).rejects.toThrow();
+    await expect(enqueueSale('t1', code)).rejects.toThrow();
+    expect(await pendingCount('t1')).toBe(0);
+  });
+
   it('keeps the idempotency key and the device time', async () => {
     const sale = await enqueueSale('t1', { idempotency_key: 'k-1', items: [] });
     expect(sale.key).toBe('k-1');

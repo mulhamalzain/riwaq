@@ -967,6 +967,9 @@ async def create_sale(
             or occurred < now - timedelta(days=7)
         ):
             raise AppError("BAD_SALE_TIME", status_code=422)
+        # Owner rule 2026-12-14: a card or a code is checked live; never on a queued sale.
+        if body.coupon_code or any(p.method == "gift_card" for p in body.payments):
+            raise AppError("NEEDS_CONNECTION", status_code=422)
     if body.record_part is not None and (body.record_id is None or body.items):
         raise AppError("VALIDATION_ERROR", status_code=422)
     if body.ticket_id is not None and (body.items or body.record_id is not None):
