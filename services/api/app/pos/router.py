@@ -1218,7 +1218,7 @@ async def create_sale(
     await gift_cards.after_sale(ctx, on_cards, order_id)
     if coupon is not None:
         await coupons.record_use(ctx, coupon[0], order_id, coupon[1])
-    await promotions.record_uses(ctx, promoted, order_id)
+    await promotions.record_uses(ctx, promoted, order_id, offline=occurred is not None)
     await after_sale_stamps(ctx, body.customer_id, order_id, lines, redeemed)
     for line in lines:
         line.pop("track_stock")

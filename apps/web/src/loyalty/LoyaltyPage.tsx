@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
 import { useLoyalty, type Program } from './api';
 import { Coupons } from './Coupons';
+import { OfflineUses } from './OfflineUses';
 import { Promotions } from './Promotions';
 import { StampCards } from './StampCards';
 
@@ -94,6 +95,7 @@ export function LoyaltyPage() {
           <PointsCard program={program.data} />
           <StampCards />
           <Promotions />
+          <OfflineUses />
           <Coupons />
         </div>
       )}

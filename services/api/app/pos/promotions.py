@@ -104,7 +104,11 @@ async def _payload(db: AsyncSession, p: Any) -> dict[str, Any]:
             {"p": p.id},
         )
     ).scalar_one()
-    return {**terms(p), "target": await _target(db, p), "uses": int(uses), "active": p.active}
+    stopped = None if p.stopped_at is None else p.stopped_at.isoformat()
+    return {
+        **terms(p), "target": await _target(db, p), "uses": int(uses), "active": p.active,
+        "stopped_at": stopped,
+    }  # fmt: skip
 
 
 @router.get("/promotions")
@@ -182,12 +186,30 @@ async def make_promotion(body: PromotionIn, ctx: Owner) -> dict[str, Any]:
 async def set_active(promotion_id: uuid.UUID, body: ActiveIn, ctx: Owner) -> dict[str, Any]:
     row = (
         await ctx.db.execute(
-            text("update promotions set active=:a where id=:id returning *"),
+            text(
+                "update promotions set active=:a, "
+                "stopped_at = case when :a then null else coalesce(stopped_at, now()) end "
+                "where id=:id returning *"
+            ),
             {"a": body.active, "id": promotion_id},
         )
     ).first()
     if row is None:  # missing or another shop's (RLS)
         raise AppError("NOT_FOUND", status_code=404)
+    # M12.9: every stop and restart is kept, so an offline sale is judged at its own time.
+    await ctx.db.execute(
+        text(
+            "insert into promotion_switches (id, tenant_id, promotion_id, active, created_by) "
+            "values (:id, :t, :p, :a, :u)"
+        ),
+        {
+            "id": uuid7(),
+            "t": ctx.principal.tenant_id,
+            "p": promotion_id,
+            "a": body.active,
+            "u": ctx.principal.user_id,
+        },
+    )
     await audit.record(
         ctx.db,
         tenant_id=ctx.principal.tenant_id,
@@ -198,6 +220,23 @@ async def set_active(promotion_id: uuid.UUID, body: ActiveIn, ctx: Owner) -> dic
         after={"active": body.active},
     )
     return await _payload(ctx.db, row)
+
+
+async def _on_at(db: AsyncSession, p: Any, at: datetime) -> bool:
+    """M12.9: was the promotion switched on at that moment? (It starts on when created; the
+    last stop or restart at or before that moment decides.)"""
+    if p.created_at > at + timedelta(minutes=2):  # a device clock a little ahead is tolerated
+        return False
+    last = (
+        await db.execute(
+            text(
+                "select active from promotion_switches where promotion_id=:p and created_at <= :at "
+                "order by created_at desc limit 1"
+            ),
+            {"p": p.id, "at": at},
+        )
+    ).first()
+    return True if last is None else bool(last.active)
 
 
 def running(p: Any, at: datetime) -> bool:
@@ -256,7 +295,7 @@ async def apply(
             p is not None
             and fits(p, product)
             and running(p, at)
-            and (p.active if occurred is None else p.created_at <= at + timedelta(minutes=2))
+            and (p.active if occurred is None else await _on_at(ctx.db, p, at))
         )
         if not ok:
             raise AppError("PROMOTION_INVALID", status_code=422)
@@ -275,13 +314,16 @@ async def apply(
 
 
 async def record_uses(
-    ctx: TenantContext, used: list[tuple[uuid.UUID, int]], order_id: uuid.UUID
+    ctx: TenantContext,
+    used: list[tuple[uuid.UUID, int]],
+    order_id: uuid.UUID,
+    offline: bool = False,
 ) -> None:
     for pid, discount in used:
         await ctx.db.execute(
             text(
                 "insert into promotion_uses (id, tenant_id, promotion_id, order_id, discount, "
-                "created_by) values (:id, :t, :p, :o, :d, :u)"
+                "offline, created_by) values (:id, :t, :p, :o, :d, :off, :u)"
             ),
             {
                 "id": uuid7(),
@@ -289,6 +331,35 @@ async def record_uses(
                 "p": pid,
                 "o": order_id,
                 "d": discount,
+                "off": offline,
                 "u": ctx.principal.user_id,
             },
         )
+
+
+@router.get("/promotions/offline-uses")
+async def offline_uses(ctx: Owner) -> dict[str, Any]:
+    """M12.9: every promotion applied to a sale made offline (the owner checks them)."""
+    rows = (
+        await ctx.db.execute(
+            text(
+                "select p.name, u.discount, u.created_at as synced_at, o.created_at as sold_at, "
+                "coalesce(nullif(us.display_name, ''), us.phone, '') as cashier "
+                "from promotion_uses u join promotions p on p.id = u.promotion_id "
+                "join orders o on o.id = u.order_id left join users us on us.id = u.created_by "
+                "where u.offline order by o.created_at desc limit 500"
+            )
+        )
+    ).all()
+    return {
+        "items": [
+            {
+                "promotion": r.name,
+                "discount": r.discount,
+                "sold_at": r.sold_at.isoformat(),
+                "synced_at": r.synced_at.isoformat(),
+                "cashier": r.cashier,
+            }
+            for r in rows
+        ]
+    }

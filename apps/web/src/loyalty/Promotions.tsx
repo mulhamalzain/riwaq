@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
 import { useCatalog } from '../pos/api';
-import { formatDate, parseRiyals } from '../renderer/format';
+import { formatDate, formatDateTime, parseRiyals } from '../renderer/format';
 import { usePromotions, type PromotionRow } from './api';
 
 const SELECT = 'min-h-11 rounded-field border border-border-input bg-surface px-3 text-base text-text';
@@ -112,6 +112,7 @@ function Describe({ p }: { p: PromotionRow }) {
       {p.start_time && p.end_time ? <span dir="ltr" className="tabular">{`${p.start_time} – ${p.end_time}`}</span> : null}
       {p.starts_on ? <span>{t('promotions.since', { date: formatDate(p.starts_on) })}</span> : null}
       {p.ends_on ? <span>{t('coupons.until', { date: formatDate(p.ends_on) })}</span> : null}
+      {!p.active && p.stopped_at ? <span>{t('promotions.stoppedAt', { at: formatDateTime(p.stopped_at) })}</span> : null}
       <span>{t('coupons.uses', { count: p.uses })}</span>
     </span>
   );

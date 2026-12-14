@@ -8,6 +8,7 @@ time it happened, so a promotion stopped later never blocks its sync. Per shop."
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -167,10 +168,12 @@ async def test_a_stopped_promotion_is_refused_now_but_an_offline_sale_in_its_hou
                          product_id=latte["id"], **hours(60, 120))  # fmt: skip
     off = _off(price, 1, 50)
     assert (await _sale(client, s, latte, 1, price - off, later["id"])).status_code == 422
+    sold_at = datetime.now(UTC).isoformat()  # while it was still on
+    await asyncio.sleep(1.2)
     await client.patch(f"{PROMOS}/{promo['id']}", json={"active": False}, headers=s.auth)
     assert (await _sale(client, s, latte, 1, price - off, promo["id"])).status_code == 422
-    # Sold offline inside its hours, by a till that did not know it was stopped: it syncs.
-    sold_at = datetime.now(UTC).isoformat()
+    # Sold offline inside its hours BEFORE it was stopped, synced after: it syncs. (M12.9: a
+    # sale dated after the stop is refused; see the M12.9 test below.)
     queued = await _sale(client, s, latte, 1, price - off, promo["id"], occurred_at=sold_at)
     assert queued.status_code == 201, queued.text
     assert queued.json()["items"][0]["discount"] == off
@@ -194,3 +197,51 @@ async def test_promotions_are_per_shop(client: AsyncClient) -> None:
     patched = await client.patch(f"{PROMOS}/{promo['id']}", json={"active": False}, headers=b.auth)
     assert (patched.status_code, patched.json()["message"]) == (404, "غير موجود.")
     assert (await client.get(PROMOS, headers=b.auth)).json()["items"] == []
+
+
+async def test_m12_9_an_offline_sale_cannot_use_a_promotion_after_it_was_stopped(
+    client: AsyncClient,
+) -> None:
+    """M12.9 (security, owner 2026-12-15): an offline sale may be dated up to 7 days back, so it
+    used to accept a promotion that was already stopped at that time: a cashier could record a
+    discount the customer never got. The promotion's stop and restart times are kept; an offline
+    sale is judged by whether the promotion was on at the sale's time. Each offline use is listed
+    for the owner."""
+    s = await signup_tenant(client, name="مقهى الثغرة")
+    latte = product(await catalog(client, s), "لاتيه")
+    price = latte["price"]
+    await open_shift(client, s)
+    promo = await _promo(client, s, name="خصم مؤقت", kind="percent", value=50,
+                         product_id=latte["id"])  # fmt: skip
+    off = _off(price, 1, 50)
+    while_on = datetime.now(UTC).isoformat()
+    await asyncio.sleep(1.2)
+    stop = await client.patch(f"{PROMOS}/{promo['id']}", json={"active": False}, headers=s.auth)
+    after_stop = datetime.now(UTC).isoformat()
+
+    # Dated after the stop: refused, whatever the till says.
+    cheat = await _sale(client, s, latte, 1, price - off, promo["id"], occurred_at=after_stop)
+    assert (cheat.status_code, cheat.json()["code"]) == (422, "PROMOTION_INVALID")
+    assert stop.json()["stopped_at"] is not None
+    # Sold offline while it was on: still syncs (paid at the counter).
+    fair = await _sale(client, s, latte, 1, price - off, promo["id"], occurred_at=while_on)
+    assert fair.status_code == 201, fair.text
+
+    # Restarting it does not reopen the time it was stopped.
+    await asyncio.sleep(1.2)
+    start = await client.patch(f"{PROMOS}/{promo['id']}", json={"active": True}, headers=s.auth)
+    assert start.json()["stopped_at"] is None
+    again = await _sale(client, s, latte, 1, price - off, promo["id"], occurred_at=after_stop)
+    assert again.status_code == 422
+    now = await _sale(client, s, latte, 1, price - off, promo["id"],
+                      occurred_at=datetime.now(UTC).isoformat())  # fmt: skip
+    assert now.status_code == 201, now.text
+
+    # The owner sees every promotion applied to an offline sale.
+    report = (await client.get(f"{PROMOS}/offline-uses", headers=s.auth)).json()["items"]
+    assert [(r["promotion"], r["discount"]) for r in report] == [("خصم مؤقت", off)] * 2
+    assert all(r["sold_at"] and r["synced_at"] and r["cashier"] for r in report)
+    online = await _sale(client, s, latte, 1, price - off, promo["id"])
+    assert online.status_code == 201, online.text
+    report = (await client.get(f"{PROMOS}/offline-uses", headers=s.auth)).json()["items"]
+    assert len(report) == 2  # online sales are not listed

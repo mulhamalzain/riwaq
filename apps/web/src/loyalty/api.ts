@@ -64,6 +64,8 @@ export type PromotionRow = {
   end_time: string | null;
   uses: number;
   active: boolean;
+  /** M12.9: when it was last stopped (null while it runs). */
+  stopped_at: string | null;
 };
 
 export function usePromotions() {
