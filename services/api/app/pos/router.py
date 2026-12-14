@@ -25,7 +25,7 @@ from app.core.deps import TenantContext, can, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import MESSAGES
-from app.pos import coupons, gift_cards
+from app.pos import coupons, gift_cards, promotions
 from app.pos.loyalty import after_refund, after_sale, check_points_payment
 from app.pos.money import Line, compute_line
 from app.pos.recipes import move_stock
@@ -92,6 +92,8 @@ class SaleItemIn(BaseModel):
     qty_milli: int = Field(gt=0, le=1_000_000)
     discount: int = Field(default=0, ge=0)
     unit_price: int | None = None  # ignored: prices come from the catalog
+    # M12.a: the automatic promotion the till applied to this line (checked by the server).
+    promotion_id: uuid.UUID | None = None
 
 
 class PaymentIn(BaseModel):
@@ -1054,6 +1056,7 @@ async def create_sale(
     if body.ticket_id is not None:
         ticket_lines, ticket_item_ids = await _ticket_lines(ctx, body, inclusive)
         lines.extend(ticket_lines)
+    first_item = len(lines)
     for item in body.items:
         p = rows.get(item.product_id)
         if p is None or not p.available:
@@ -1086,6 +1089,13 @@ async def create_sale(
         if body.reward_id is not None
         else None
     )
+    # M12.a: the promotion named on a line, after a free stamp-card item and before a code.
+    named = [
+        (item.promotion_id, rows[item.product_id], lines[first_item + i])
+        for i, item in enumerate(body.items)
+        if item.promotion_id is not None
+    ]
+    promoted = await promotions.apply(ctx, named, inclusive, occurred)
     # M12.4: the code's discount is spread over the lines (after a free stamp-card item).
     coupon = (
         await coupons.apply(ctx, body.coupon_code, lines, inclusive) if body.coupon_code else None
@@ -1208,6 +1218,7 @@ async def create_sale(
     await gift_cards.after_sale(ctx, on_cards, order_id)
     if coupon is not None:
         await coupons.record_use(ctx, coupon[0], order_id, coupon[1])
+    await promotions.record_uses(ctx, promoted, order_id)
     await after_sale_stamps(ctx, body.customer_id, order_id, lines, redeemed)
     for line in lines:
         line.pop("track_stock")

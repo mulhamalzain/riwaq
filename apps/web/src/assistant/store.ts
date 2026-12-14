@@ -8,6 +8,7 @@ function refreshScreens(): void {
   void queryClient.invalidateQueries({ queryKey: ['config'] });
   void queryClient.invalidateQueries({ queryKey: ['catalog'] });
   void queryClient.invalidateQueries({ queryKey: ['loyalty'] }); // M12.b: stamp cards and points
+  void queryClient.invalidateQueries({ queryKey: ['promotions'] }); // M12.a: owner's list and the till's
 }
 
 /** Server answers (PRD 10.2). Every text shown comes from the server's fixed templates. */

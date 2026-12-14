@@ -12,8 +12,6 @@ from app.ai.assistant import propose
 from app.config_engine.templates import template_config
 from tests.api_helpers import signup_tenant
 
-UNAVAILABLE = "هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء."
-
 
 async def _catalog(client: AsyncClient, auth: dict[str, str]) -> dict[str, Any]:
     body: dict[str, Any] = (await client.get("/api/v1/catalog", headers=auth)).json()
@@ -115,13 +113,14 @@ async def test_price_cannot_go_below_zero(client: AsyncClient) -> None:
     assert body["message"] == "لا يمكن أن يكون السعر أقل من صفر."
 
 
-async def test_promotion_is_not_available_yet_and_loyalty_needs_a_known_product(
+async def test_a_promotion_on_an_unknown_name_and_loyalty_on_an_unknown_name_are_refused(
     client: AsyncClient,
 ) -> None:
     s = await signup_tenant(client, name="مقهى العروض", business_type="cafe")
+    # M12.a: promotions are built; «كل العصيرات» is not a product or category here.
     text = "سوّ خصم 15 بالمية على كل العصيرات"
     body = (await client.post("/api/v1/ai/propose", json={"text": text}, headers=s.auth)).json()
-    assert body == {"kind": "unavailable", "message": UNAVAILABLE}
+    assert body == {"kind": "refusal", "message": "لم أجد منتجًا أو فئة بهذا الاسم للعرض."}
     # M12.b: loyalty is built; «أكواب» is not a product or category here, so it is refused.
     text = "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا"
     body = (await client.post("/api/v1/ai/propose", json={"text": text}, headers=s.auth)).json()
@@ -148,14 +147,14 @@ class _Scripted:
         return dict(self.out)
 
 
-async def test_mixed_promotion_with_product_is_still_unavailable() -> None:
+async def test_a_product_and_a_promotion_in_one_request_go_to_one_preview() -> None:
     out = {"intent": "catalog", "ops": [
         {"op": "create_product", "name": "كرك", "price": 500},
         {"op": "create_promotion", "label": "خصم", "percent": 10},
     ]}  # fmt: skip
     result = await propose(_Scripted(out), template_config("cafe"), "أضف كرك وسوّ خصم")
-    assert result["kind"] == "unavailable"
-    assert result["message"] == UNAVAILABLE
+    assert result["kind"] == "catalog"
+    assert [op["op"] for op in result["ops"]] == ["create_product", "create_promotion"]
 
 
 # ------------------------------------------- name normalisation (owner, 2026-11-20)

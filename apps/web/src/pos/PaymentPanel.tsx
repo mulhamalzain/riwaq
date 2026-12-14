@@ -13,6 +13,7 @@ import { useCustomerOptions } from '../credit/api';
 import { Link } from 'react-router';
 import { useCustomerPoints, useLoyalty } from '../loyalty/api';
 import { computeLine, couponOff, type Coupon, type Line } from './money';
+import { pricedCart, useLivePromotions } from './promotions';
 import type { GiftCard } from '../gifts/api';
 
 type Method = PayMethod;
@@ -60,11 +61,18 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
       const line = match.reduce((a, b) => (b.product.price < a.product.price ? b : a));
       const base = { unitPrice: line.product.price, qtyMilli: line.qtyMilli, taxBp: line.product.tax_bp };
       const off = computeLine(base, inclusive).gross - computeLine({ ...base, discount: line.product.price }, inclusive).gross;
-      return { card, off, productId: line.product.id };
+      return { card, off, productId: line.product.id, price: line.product.price };
     }
     return null;
   })();
-  const afterReward = cartTotal - (reward && useReward ? reward.off : 0);
+  // M12.a: the running promotions, after the free unit and before a code (the server's order).
+  const cartOnly = inclusive !== undefined && !partOnly && !ticket;
+  const promos = useLivePromotions(cartOnly).data?.items ?? [];
+  const priced = cartOnly
+    ? pricedCart(lines, promos, new Date(), inclusive, (id) => (reward && useReward && id === reward.productId ? reward.price : 0))
+    : [];
+  const promoSaved = priced.reduce((sum, p) => sum + p.saved, 0);
+  const afterReward = cartTotal - (reward && useReward ? reward.off : 0) - promoSaved;
   // M12.3/M12.4: a gift card and a discount code, behind one button (not on a split bill).
   const [moreOpen, setMoreOpen] = useState(false);
   const [couponText, setCouponText] = useState('');
@@ -73,12 +81,7 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
   const [gift, setGift] = useState<GiftCard | null>(null);
   const [moreError, setMoreError] = useState('');
   const couponFits = inclusive !== undefined && !partOnly && !ticket;
-  const couponLines: Line[] = lines.map((l) => ({
-    unitPrice: l.product.price,
-    qtyMilli: l.qtyMilli,
-    taxBp: l.product.tax_bp,
-    discount: reward && useReward && l.product.id === reward.productId ? l.product.price : 0,
-  }));
+  const couponLines: Line[] = priced.map((p) => p.line);
   const couponOn = coupon !== null && couponFits && afterReward >= coupon.min_order;
   const couponPart = couponOn && inclusive !== undefined ? couponOff(couponLines, coupon, inclusive) : 0;
   const total = afterReward - couponPart;
@@ -131,7 +134,11 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
       idempotency_key: idempotencyKey,
       order_type: 'takeaway',
       // M9.3: a deposit or the remaining amount is one line the server builds from the order.
-      items: partOnly || ticket ? [] : lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qtyMilli })),
+      items: partOnly || ticket ? [] : lines.map((l, i) => ({
+        product_id: l.product.id,
+        qty_milli: l.qtyMilli,
+        ...(priced[i]?.promotion ? { promotion_id: priced[i].promotion.id } : {}),
+      })),
       payments: ticket?.shares
         ? ticket.shares.map((amount) => ({ method, amount, ...(method === 'cash' ? { tendered: amount } : {}) }))
         : [

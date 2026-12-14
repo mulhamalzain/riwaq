@@ -40,7 +40,11 @@ Catalog operations (INTENT catalog; prices are integers in halalas = riyals x 10
 - price change: {{"op":"update_price","product":ARABIC_NAME,"price":HALALAS}} (new price) or
   {{"op":"update_price","product":ARABIC_NAME,"price_delta":HALALAS}} (raise +, lower -)
   ريال = 100, ريالين = 200, نص ريال = 50
-- discount / offer: {{"op":"create_promotion","label":ARABIC,"percent":N}} or "amount":HALALAS
+- automatic discount / offer: {{"op":"create_promotion","label":ARABIC,"percent":N,
+  "product":"<product or category name>"}}; "amount":HALALAS (off each piece) instead of
+  "percent"; no "product" = every product. Daily hours: "starts":"HH:MM","ends":"HH:MM" (24h;
+  العصر/المساء = afternoon/evening, so 4 العصر = 16:00). "days":N = runs N days from today
+  (اليوم = 1). Never invent a product, hours or days the request did not say.
 - loyalty, "every N items the next one is free":
   {{"op":"update_loyalty_rule","stamps_required":N,"reward":"free_item","product":"<product or category name>"}}
 - loyalty points, "N points for every riyal" (0 turns points off):
@@ -113,7 +117,9 @@ Examples (keys are illustrative; always use the real keys from <tenant_data>):
 <request>خلّ سعر الشاي الأخضر 7 ريال</request>
   -> {{"intent":"catalog","ops":[{{"op":"update_price","product":"الشاي الأخضر","price":700}}]}}
 <request>خصم 20٪ على السندويشات</request>
-  -> {{"intent":"catalog","ops":[{{"op":"create_promotion","label":"خصم السندويشات","percent":20}}]}}
+  -> {{"intent":"catalog","ops":[{{"op":"create_promotion","label":"خصم السندويشات","percent":20,"product":"السندويشات"}}]}}
+<request>خصم 5 ريال على الكيك من 3 إلى 5 العصر اليوم</request>
+  -> {{"intent":"catalog","ops":[{{"op":"create_promotion","label":"خصم الكيك","amount":500,"product":"الكيك","starts":"15:00","ends":"17:00","days":1}}]}}
 <request>كيف أضيف طابعة؟</request> -> {{"intent":"help","topic":"printer","ops":[]}}
 <request>كيف أغير ألوان الإيصال؟</request> -> {{"intent":"help","topic":"branding","ops":[]}}
 <request>كيف أضيف حقل جديد؟</request> -> {{"intent":"help","topic":"designer","ops":[]}}

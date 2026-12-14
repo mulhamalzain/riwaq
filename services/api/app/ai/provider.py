@@ -21,7 +21,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.messages import MODULE_LABELS
 
 Role = Literal["intent", "ops"]
-PROMPT_VERSION = "ai-2026-12-14.1"
+PROMPT_VERSION = "ai-2026-12-15.1"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 # Interactions API, https://aistudio.google.com/docs/text-generation (read 2026-12-13).
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -476,18 +476,45 @@ def _amount(t: str) -> int | None:
     return None
 
 
+def _promotion(t: str, raw: str) -> list[dict[str, Any]]:
+    """«خصم 20% على لاتيه من 15:00 إلى 17:00», «خصم 3 ريال على الحلا», «… على كل المنتجات»."""
+    if "خصم" not in t:
+        return []
+    m = re.search(r"(\d+) ?(?:٪|%|بالميه|بالمئه)", t)
+    op: dict[str, Any] = {"op": "create_promotion"}
+    if m:
+        op["percent"] = int(m.group(1))
+    else:
+        op["amount"] = _amount(t) or 100
+    name = ""
+    hhmm = r"(\d{1,2})(?:[: ](\d{2}))?"  # light() turns «:» into a space
+    target = re.search(
+        rf" علي (.+?)( اليوم)?(?: من {hhmm} (?:الي|حتي) {hhmm}( العصر| المساء| مساء)?)?$", t
+    )
+    if target:
+        name = (raw or t)[target.start(1) : target.end(1)]
+        if not re.match(r"كل (المنتجات|شي)", target.group(1)):
+            op["product"] = name
+        g = target.groups()
+        if g[1]:
+            op["days"] = 1
+        if g[2]:
+            later = 12 if g[6] else 0  # «العصر» / «المساء»: afternoon and evening hours
+            start, end = int(g[2]), int(g[4])
+            start += later if start < 12 else 0
+            end += later if end < 12 else 0
+            op["starts"], op["ends"] = f"{start:02d}:{g[3] or '00'}", f"{end:02d}:{g[5] or '00'}"
+    op["label"] = f"خصم {name}".strip()
+    return [op]
+
+
 def _catalog(t: str, raw: str) -> list[dict[str, Any]]:
     loyalty = _loyalty(t, raw)
     if loyalty:
         return loyalty
-    if "خصم" in t:
-        m = re.search(r"(\d+) ?(?:٪|%|بالميه|بالمئه)", t)
-        op: dict[str, Any] = {"op": "create_promotion", "label": "خصم"}
-        if m:
-            op["percent"] = int(m.group(1))
-        else:
-            op["amount"] = _amount(t) or 100
-        return [op]
+    promotion = _promotion(t, raw)
+    if promotion:
+        return promotion
     m = re.match(r"(?:اضف|ضيف) (?:منتج|خدمه) (.+?) ب ?(\d+(?:\.\d+)?) ?ريال(?: في قسم (.+))?$", t)
     if m:
         op = {"op": "create_product", "name": raw[m.start(1) : m.end(1)],

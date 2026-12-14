@@ -18,13 +18,16 @@ from app.config_engine.templates import template_config
 EVALS = Path(__file__).resolve().parents[4] / "evals" / "ai"
 COMPARE = (
     "op", "entity", "field", "view", "type", "module", "enabled", "required", "target",
-    "stamps_required", "reward", "price", "price_delta",
+    "stamps_required", "reward", "price", "price_delta", "percent", "amount", "starts", "ends",
+    "days",
 )  # fmt: skip
 NAMES = ("label", "name", "product")  # compared after normalisation, without a leading «ال»
 
 
 def _canon(op: dict[str, Any]) -> dict[str, Any]:
     """update_field with only hidden=true is the same request as hide_field."""
+    if op.get("op") == "create_promotion" and "category" in op and "product" not in op:
+        op = {**op, "product": op["category"]}  # both are looked up by name (M12.a)
     if op.get("op") == "update_field" and op.get("hidden") is True and "required" not in op:
         if "label" not in op:
             return {"op": "hide_field", "entity": op.get("entity"), "field": op.get("field")}

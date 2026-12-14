@@ -16,8 +16,7 @@ def test_eval_set_size_and_shape() -> None:
         "reports",
         "help",
         "catalog",
-        "unavailable",
-    }
+    }  # «unavailable» is gone: promotions (M12.a) and loyalty (M12.b) are built
     assert len(load("injection/cases.json")) >= 15
 
 

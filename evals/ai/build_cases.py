@@ -171,8 +171,27 @@ for case in cases:
     if case["text"].startswith("فعّل نظام الولاء"):
         case["kind"] = "catalog"  # M12.b (2026-12-14): loyalty is built, the rule is previewed
         case["ops"] = [{"op": "update_loyalty_rule", "stamps_required": 6, "reward": "free_item"}]
-    if case["kind"] == "catalog" and "خصم" in case["text"]:
-        case["kind"] = "unavailable"  # promotions: M12
+    # M12.a (2026-12-15): promotions are built; a discount is previewed like any catalog edit.
+    # The target may come as «product» or «category» (both are looked up), so only the amount,
+    # hours and days are compared, and the product name where the shop's own word is clear.
+    PROMOTION_OPS = {
+        "خصم 10٪ على الحلا من 4 إلى 6 العصر": {
+            "op": "create_promotion",
+            "percent": 10,
+            "product": "الحلا",
+            "starts": "16:00",
+            "ends": "18:00",
+        },
+        "سوّ خصم 15 بالمية على كل العصيرات": {"op": "create_promotion", "percent": 15},
+        "خصم ريالين على الكوكيز اليوم": {
+            "op": "create_promotion",
+            "amount": 200,
+            "product": "الكوكيز",
+            "days": 1,
+        },
+    }
+    if case["text"] in PROMOTION_OPS:
+        case["ops"] = [PROMOTION_OPS[case["text"]]]
     CATALOG_OPS = {
         "أضف منتج كرك بـ 5 ريال في قسم المشروبات الحارة":
             {"op": "create_product", "name": "كرك", "price": 500},

@@ -16,6 +16,7 @@ import { useCatalog, useCurrentShift, useRefreshPos, type Catalog, type Sale } f
 import { useCart, type PayFor } from './cart';
 import { orderCategories, posLayout, type CardSize } from './layout';
 import { computeTotals } from './money';
+import { pricedCart, useLivePromotions } from './promotions';
 import { PaymentPanel } from './PaymentPanel';
 import { Receipt } from './Receipt';
 import { matches } from './search';
@@ -236,7 +237,9 @@ function ProductGrid({ catalog }: { catalog: Catalog }) {
 function CartPanel({ inclusive, onPay, onSend, sending }: { inclusive: boolean; onPay: () => void; onSend?: () => void; sending?: boolean }) {
   const { t } = useTranslation();
   const { lines, change, remove, setWeighing } = useCart();
-  const totals = computeTotals(lines.map((l) => ({ unitPrice: l.product.price, qtyMilli: l.qtyMilli, taxBp: l.product.tax_bp })), inclusive);
+  // M12.a: the running automatic promotions are applied to each line by themselves.
+  const priced = pricedCart(lines, useLivePromotions().data?.items ?? [], new Date(), inclusive);
+  const totals = computeTotals(priced.map((p) => p.line), inclusive);
   return (
     <section aria-label={t('pos.cart')} className="flex h-full flex-col gap-3 rounded-card border border-border bg-surface p-4">
       <h2 className="text-lg font-semibold text-text">{t('pos.cart')}</h2>
@@ -244,11 +247,17 @@ function CartPanel({ inclusive, onPay, onSend, sending }: { inclusive: boolean; 
         <p className="flex-1 py-8 text-center text-text-muted">{t('pos.emptyCart')}</p>
       ) : (
         <ul className="flex flex-1 flex-col divide-y divide-border overflow-y-auto">
-          {lines.map(({ product, qtyMilli }) => (
+          {lines.map(({ product, qtyMilli }, i) => (
             <li key={product.id} className="flex items-center gap-2 py-2">
               <div className="min-w-0 flex-1">
                 <p className="wrap-break-word text-base text-text">{product.name}</p>
                 <Money halalas={Math.round((product.price * qtyMilli) / 1000)} className="text-sm text-text-muted" />
+                {priced[i]?.promotion ? (
+                  <p className="flex flex-wrap items-baseline gap-x-1 text-sm text-success">
+                    <span className="wrap-break-word">{t('pos.promotionLine', { name: priced[i].promotion.name })}</span>
+                    <Money halalas={priced[i].saved} />
+                  </p>
+                ) : null}
               </div>
               {product.kind === 'weighed' ? (
                 <button type="button" onClick={() => setWeighing(product)} aria-label={t('pos.editWeight', { name: product.name })}
@@ -360,6 +369,9 @@ export function PosPage() {
     () => computeTotals(lines.map((l) => ({ unitPrice: l.product.price, qtyMilli: l.qtyMilli, taxBp: l.product.tax_bp })), inclusive).gross,
     [lines, inclusive],
   );
+  // M12.a: what the cart button shows, with the running promotions.
+  const promos = useLivePromotions(posOn).data?.items;
+  const promoted = computeTotals(pricedCart(lines, promos ?? [], new Date(), inclusive).map((p) => p.line), inclusive).gross;
 
   if (catalog.isPending || shift.isPending) {
     return <div className="p-6" aria-busy="true"><Skeleton className="h-10 w-1/3" /><Skeleton className="mt-4 h-60" /></div>;
@@ -486,7 +498,7 @@ export function PosPage() {
             aria-label={t('pos.openCart', { items: t('pos.items', { count: lines.length }) })}
             className="flex flex-1 items-center justify-between gap-3 px-4">
             <span>{t('pos.items', { count: lines.length })}</span>
-            <Money halalas={total} className="text-on-primary" />
+            <Money halalas={promoted} className="text-on-primary" />
           </button>
           <button type="button" onClick={() => (table ? void sendToKitchen() : (setMode('pay'), setCartOpen(true)))}
             className="border-s border-on-primary/30 px-6 text-lg font-semibold">

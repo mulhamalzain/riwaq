@@ -5,18 +5,22 @@ preview text comes from fixed templates; apply and undo are audited like manual 
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.ops import CreateProduct, UpdateLoyaltyRule, UpdatePrice, parse_ops
+from app.ai.ops import CreateProduct, CreatePromotion, UpdateLoyaltyRule, UpdatePrice, parse_ops
 from app.ai.provider import normalize
 from app.config_engine.templates import is_service
 from app.core import audit
 from app.core.deps import TenantContext
+from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import AI_PREVIEW, AI_REFUSALS, AI_STATUS, MESSAGES
+from app.pos import promotions
 from app.pos.loyalty import get_program
 from app.pos.rewards import create_card
 
@@ -104,6 +108,8 @@ async def resolve(
                 name=product.name, old=money(product.price), new=money(new)))  # fmt: skip
         elif isinstance(op, UpdateLoyaltyRule):
             await _loyalty_step(db, op, plan, lines)
+        elif isinstance(op, CreatePromotion):
+            await _promotion_step(db, op, plan, lines)
     return plan, lines
 
 
@@ -138,6 +144,55 @@ async def _loyalty_step(
         raise CatalogRefusalError(AI_STATUS["unclear"])
 
 
+async def _promotion_step(
+    db: AsyncSession, op: CreatePromotion, plan: list[dict[str, Any]], lines: list[str]
+) -> None:
+    """M12.a: an automatic promotion on a product, a category (by name) or everything."""
+    product = category = None
+    today = datetime.now(UTC).astimezone(promotions.RIYADH).date()
+    wanted = op.product or op.category
+    if wanted:
+        product = await _find(db, "products", wanted)
+        category = None if product else await _find(db, "categories", wanted)
+        if product is None and category is None:
+            raise CatalogRefusalError(AI_REFUSALS["promo_target"])
+    try:
+        body = promotions.PromotionIn.model_validate({
+            "name": op.label,
+            "kind": "percent" if op.percent is not None else "amount",
+            "value": op.percent if op.percent is not None else op.amount or 0,
+            "product_id": product.id if product else None,
+            "category_id": category.id if category else None,
+            "start_time": op.starts,
+            "end_time": op.ends,
+            "starts_on": today if op.days else None,
+            "ends_on": today + timedelta(days=op.days - 1) if op.days else None,
+        })  # fmt: skip
+    except ValidationError as exc:  # both or neither amount, bad hours, under one riyal
+        raise CatalogRefusalError(AI_STATUS["unclear"]) from exc
+    if op.percent is not None and op.amount is not None:
+        raise CatalogRefusalError(AI_STATUS["unclear"])
+    plan.append({"op": "add_promotion", "body": body.model_dump(mode="json")})
+    off = (
+        AI_PREVIEW["promo_percent"].format(n=body.value)
+        if body.kind == "percent"
+        else AI_PREVIEW["promo_amount"].format(amount=money(body.value))
+    )
+    target = product or category
+    hours = AI_PREVIEW["promo_hours"].format(start=op.starts, end=op.ends) if op.starts else ""
+    if body.ends_on is None:
+        days = ""
+    elif body.ends_on == today:
+        days = AI_PREVIEW["promo_today"]
+    else:
+        days = AI_PREVIEW["promo_until"].format(date=body.ends_on.strftime("%d/%m/%Y"))
+    lines.append(AI_PREVIEW["add_promotion"].format(
+        name=body.name, off=off, hours=hours + days,
+        target=AI_PREVIEW["promo_target"].format(name=target.name) if target
+        else AI_PREVIEW["promo_all"],
+    ))  # fmt: skip
+
+
 async def _save_program(ctx: TenantContext, program: dict[str, Any]) -> None:
     await ctx.db.execute(
         text(
@@ -158,7 +213,8 @@ async def _save_program(ctx: TenantContext, program: dict[str, Any]) -> None:
     )
 
 
-LOYALTY_STEPS = {"add_stamp_card", "set_points"}
+# Steps the owner does in the settings screens by hand (need settings.edit to apply).
+SETTINGS_STEPS = {"add_stamp_card", "set_points", "add_promotion"}
 
 
 async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str, Any]:
@@ -166,6 +222,7 @@ async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str
     changed since the preview."""
     undo: dict[str, Any] = {
         "created": [], "categories": [], "prices": [], "cards": [], "points": [],
+        "promotions": [],
     }  # fmt: skip
     tenant, actor = ctx.principal.tenant_id, ctx.principal.user_id
     service = await _sells_services(ctx.db)
@@ -213,6 +270,14 @@ async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str
                                entity="stamp_card", entity_id=card_id,
                                after={"needed": step["needed"], "via": "ai"})  # fmt: skip
             undo["cards"].append(str(card_id))
+        elif step["op"] == "add_promotion":
+            try:
+                made = await promotions.create(
+                    ctx, promotions.PromotionIn.model_validate(step["body"])
+                )
+            except AppError as exc:  # the product or category was removed meanwhile
+                raise CatalogRefusalError("stale") from exc
+            undo["promotions"].append(str(made.id))
         elif step["op"] == "set_points":
             if (await get_program(ctx.db)).payload() != step["old"]:
                 raise CatalogRefusalError("stale")
@@ -270,6 +335,17 @@ async def undo_plan(ctx: TenantContext, undo: dict[str, Any]) -> None:
     for step in undo.get("points", []):
         if (await get_program(ctx.db)).payload() != step["new"]:
             raise CatalogRefusalError("stale")
+    for pid in undo.get("promotions", []):
+        used = (
+            await ctx.db.execute(
+                text("select 1 from promotion_uses where promotion_id=:id limit 1"),
+                {"id": uuid.UUID(pid)},
+            )
+        ).first()
+        if used:
+            raise CatalogRefusalError("promo_used")
+    for pid in undo.get("promotions", []):
+        await ctx.db.execute(text("delete from promotions where id=:id"), {"id": uuid.UUID(pid)})
     for cid in undo.get("cards", []):
         await ctx.db.execute(
             text("update stamp_cards set active=false where id=:id"), {"id": uuid.UUID(cid)}

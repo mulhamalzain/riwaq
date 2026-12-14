@@ -71,6 +71,7 @@ describe('assistant store refreshes the screens', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['config'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['catalog'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['loyalty'] }); // M12.b: stamp cards, points
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['promotions'] }); // M12.a: the owner's list and the till's
 
     invalidate.mockClear();
     await useAssistant.getState().undo();

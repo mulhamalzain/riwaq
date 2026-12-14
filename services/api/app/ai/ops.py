@@ -166,6 +166,8 @@ class CreatePromotion(_Op):
     product: Label | None = None
     starts: Annotated[str, Field(pattern=r"^\d{2}:\d{2}$")] | None = None
     ends: Annotated[str, Field(pattern=r"^\d{2}:\d{2}$")] | None = None
+    # M12.a: how many days from today (Riyadh) it runs; «اليوم» = 1. None = no last day.
+    days: Annotated[int, Field(ge=1, le=365)] | None = None
 
 
 class UpdateLoyaltyRule(_Op):
@@ -184,7 +186,7 @@ ConfigOp = (
 CatalogOp = CreateProduct | UpdatePrice | CreatePromotion | UpdateLoyaltyRule
 Op = Annotated[ConfigOp | CatalogOp, Field(discriminator="op")]
 CATALOG_OPS = (CreateProduct, UpdatePrice, CreatePromotion, UpdateLoyaltyRule)
-LATER_OPS = (CreatePromotion,)  # recognised; available with M12.a (loyalty works: M12.b)
+LATER_OPS: tuple[type, ...] = ()  # nothing waits now: promotions (M12.a) and loyalty (M12.b) work
 _OPS = TypeAdapter(Annotated[list[Op], Field(min_length=1, max_length=MAX_OPS)])
 
 

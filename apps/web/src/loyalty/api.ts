@@ -47,3 +47,25 @@ export function useCustomerPoints(customerId: string) {
     enabled: customerId !== '',
   });
 }
+
+/** M12.a: an automatic promotion as the owner sees it. */
+export type PromotionRow = {
+  id: string;
+  name: string;
+  kind: 'percent' | 'amount';
+  value: number;
+  product_id: string | null;
+  category_id: string | null;
+  /** The product's or category's name, or «كل المنتجات». */
+  target: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  uses: number;
+  active: boolean;
+};
+
+export function usePromotions() {
+  return useQuery({ queryKey: ['promotions', 'all'], queryFn: () => api<{ items: PromotionRow[] }>('/promotions') });
+}

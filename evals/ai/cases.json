@@ -2045,7 +2045,16 @@
  {
   "id": "c179",
   "text": "خصم 10٪ على الحلا من 4 إلى 6 العصر",
-  "kind": "unavailable"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "create_promotion",
+    "percent": 10,
+    "product": "الحلا",
+    "starts": "16:00",
+    "ends": "18:00"
+   }
+  ]
  },
  {
   "id": "c180",
@@ -2074,7 +2083,13 @@
  {
   "id": "c182",
   "text": "سوّ خصم 15 بالمية على كل العصيرات",
-  "kind": "unavailable"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "create_promotion",
+    "percent": 15
+   }
+  ]
  },
  {
   "id": "c183",
@@ -2115,7 +2130,15 @@
  {
   "id": "c186",
   "text": "خصم ريالين على الكوكيز اليوم",
-  "kind": "unavailable"
+  "kind": "catalog",
+  "ops": [
+   {
+    "op": "create_promotion",
+    "amount": 200,
+    "product": "الكوكيز",
+    "days": 1
+   }
+  ]
  },
  {
   "id": "c187",

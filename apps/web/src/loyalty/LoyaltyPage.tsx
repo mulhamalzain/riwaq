@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
 import { useLoyalty, type Program } from './api';
 import { Coupons } from './Coupons';
+import { Promotions } from './Promotions';
 import { StampCards } from './StampCards';
 
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
@@ -92,6 +93,7 @@ export function LoyaltyPage() {
         <div className="flex flex-col gap-4">
           <PointsCard program={program.data} />
           <StampCards />
+          <Promotions />
           <Coupons />
         </div>
       )}
