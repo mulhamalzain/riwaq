@@ -304,7 +304,7 @@ async def apply(
             and running(p, at)
             and (p.active if occurred is None else await _on_at(ctx.db, p, at))
         )
-        if not ok:
+        if not ok or p is None:
             raise AppError("PROMOTION_INVALID", status_code=422)
         # M12.12 (owner 2026-12-16): a sale dated back could fall in a past happy hour, and the
         # server cannot tell it from a real offline sale: hours promotions offline need a manager.
