@@ -208,9 +208,20 @@ async def _plan(
             return intent, ops, lines, ""
         except (ProviderBusyError, ProviderUnavailableError, AssistantRefusalError):
             raise
-        except (ProviderError, OpsInvalidError, ConfigInvalidError):
+        except (ProviderError, OpsInvalidError, ConfigInvalidError) as exc:
             counter[0] += 1
+            log.warning(
+                "ai.rejected provider=%s attempt=%d error=%s reason=%s",
+                provider.name, counter[0], type(exc).__name__, _reason(exc),
+            )  # fmt: skip
     raise _UnclearError
+
+
+def _reason(exc: Exception) -> str:
+    """The first word of the rejection (a code such as «intent» or «entity»), never user text."""
+    words = str(exc).split()
+    first = words[0][:40] if words else ""
+    return first if re.fullmatch(r"[a-z0-9_]+", first) else "-"
 
 
 async def propose(

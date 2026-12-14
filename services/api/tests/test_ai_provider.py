@@ -4,6 +4,7 @@ untrusted tenant data, and the propose pipeline. No test here touches the networ
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 import httpx
@@ -245,3 +246,21 @@ def test_fake_provider_for_e2e_is_refused_in_production(monkeypatch: pytest.Monk
     assert isinstance(get_provider(ProviderSettings(ai_provider="fake")), FakeProvider)
     monkeypatch.setenv("ENV", "prod")
     assert get_provider(ProviderSettings(ai_provider="fake")) is None
+
+
+async def test_a_rejected_output_is_logged_with_its_reason_and_never_the_request(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Batch 2026-12-15: one real loyalty case came back «لم أفهم» once and never again in 11
+    tries; nothing said why. Each rejected output now leaves a short reason (no user text)."""
+    bad = {**EDIT, "ops": [{"op": "hide_field", "entity": "nope", "field": "x"}]}
+    p = _Scripted([bad, {"intent": "dance", "ops": []}])
+    with caplog.at_level(logging.WARNING, logger="riwaq.ai"):
+        result = await propose(p, cafe(), "أخفِ رمز المنتج السري")
+    assert result["kind"] == "unclear"
+    rejected = [r.getMessage() for r in caplog.records if "ai.rejected" in r.getMessage()]
+    assert rejected == [
+        "ai.rejected provider=scripted attempt=1 error=OpsInvalidError reason=entity",
+        "ai.rejected provider=scripted attempt=2 error=OpsInvalidError reason=intent",
+    ]
+    assert not any("السري" in r.getMessage() for r in caplog.records)
