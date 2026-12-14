@@ -85,6 +85,8 @@ def audit() -> None:
     run(py("check_tokens_usage.py"))
     run(py("check_rls.py"))
     run(py("check_permissions.py"))
+    # Batch 2026-12-16: exactly one Alembic head (alembic lives in the API's environment).
+    run(["uv", "run", "python", "../../scripts/check_migration_heads.py"], cwd=API)
     secret_scan()
 
 
