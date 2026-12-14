@@ -19,7 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import audit
-from app.core.deps import TenantContext, require
+from app.core.deps import TenantContext, can, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import MESSAGES
@@ -306,6 +306,11 @@ async def apply(
         )
         if not ok:
             raise AppError("PROMOTION_INVALID", status_code=422)
+        # M12.12 (owner 2026-12-16): a sale dated back could fall in a past happy hour, and the
+        # server cannot tell it from a real offline sale: hours promotions offline need a manager.
+        if occurred is not None and p.start_time is not None:
+            if not can(ctx.principal, "pos.offline_promotions"):
+                raise AppError("PROMOTION_NEEDS_MANAGER", status_code=422)
         extra = line_off(p, line)
         if not extra:
             continue

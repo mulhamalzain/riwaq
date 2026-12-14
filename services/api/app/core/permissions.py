@@ -6,6 +6,8 @@ from typing import Final
 PERMISSIONS: Final[dict[str, str]] = {
     "pos.sell": "البيع من الكاشير",
     "pos.discount": "تطبيق الخصومات",
+    # M12.12 (owner 2026-12-16): owner and manager have it; the default cashier does not.
+    "pos.offline_promotions": "عروض الساعات في البيع بلا اتصال",
     "pos.refund": "الاسترجاع",
     "pos.void": "إلغاء الطلبات",
     "pos.open_drawer": "فتح الدرج بدون بيع",

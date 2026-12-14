@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestPromotion, pricedCart, promotionOff, promotionRunning, type LivePromotion } from './promotions';
+import { bestPromotion, offlineNeedsManager, pricedCart, promotionOff, promotionRunning, type LivePromotion } from './promotions';
 
 // M12.a: the same rules as services/api/app/pos/promotions.py (running, fits, line_off). The till
 // picks the promotion; the server checks it and charges the same amount.
@@ -69,5 +69,17 @@ describe('pricedCart', () => {
     expect([freed.line.discount, freed.saved]).toEqual([1920, 320]);
     const [none] = pricedCart(cart, [], at('13:00'), true);
     expect([none.line.discount, none.promotion]).toEqual([0, null]);
+  });
+});
+
+describe('offlineNeedsManager (M12.12)', () => {
+  it('is true only for an hours promotion and a user without the permission', () => {
+    const line = { unitPrice: 1600, qtyMilli: 1000, taxBp: 1500 };
+    const hours = { line, saved: 320, promotion: { ...base, start_time: '15:00', end_time: '17:00' } };
+    const allDay = { line, saved: 320, promotion: base };
+    expect(offlineNeedsManager([hours], ['pos.sell'])).toBe(true);
+    expect(offlineNeedsManager([hours], ['pos.sell', 'pos.offline_promotions'])).toBe(false);
+    expect(offlineNeedsManager([allDay], ['pos.sell'])).toBe(false);
+    expect(offlineNeedsManager([{ line, saved: 0, promotion: null }], [])).toBe(false);
   });
 });

@@ -110,3 +110,12 @@ export function pricedCart(
     return { line: promoted, promotion: best.promotion, saved };
   });
 }
+
+/**
+ * M12.12 (owner 2026-12-16): an offline sale that uses a promotion with daily hours needs a
+ * manager (the server refuses it from anyone without «pos.offline_promotions»).
+ */
+export function offlineNeedsManager(priced: PricedLine[], permissions: string[]): boolean {
+  if (permissions.includes('pos.offline_promotions')) return false;
+  return priced.some((p) => p.promotion !== null && p.promotion.start_time !== null);
+}

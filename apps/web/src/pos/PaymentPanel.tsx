@@ -13,7 +13,7 @@ import { useCustomerOptions } from '../credit/api';
 import { Link } from 'react-router';
 import { useCustomerPoints, useLoyalty } from '../loyalty/api';
 import { computeLine, couponOff, type Coupon, type Line } from './money';
-import { pricedCart, useLivePromotions } from './promotions';
+import { offlineNeedsManager, pricedCart, useLivePromotions } from './promotions';
 import type { GiftCard } from '../gifts/api';
 
 type Method = PayMethod;
@@ -31,6 +31,7 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
   onCancel: () => void;
 }) {
   const tenantId = useSession((s) => s.me?.tenant.id ?? '');
+  const permissions = useSession((s) => s.me?.permissions) ?? [];
   const { t } = useTranslation();
   const { lines, idempotencyKey, reset, payFor } = useCart();
   const partOnly = payFor?.part === 'deposit' || payFor?.part === 'remaining';
@@ -158,6 +159,11 @@ export function PaymentPanel({ total: cartTotal, onPaid, onQueued, onCancel, tic
       // A gift card or a code is checked live: say so and keep the cart (owner rule 2026-12-14).
       if (needsConnection(body)) {
         setError(t('pos.needsConnection'));
+        return;
+      }
+      // M12.12: an hours promotion on a sale kept offline needs a manager; keep the cart.
+      if (offlineNeedsManager(priced, permissions)) {
+        setError(t('pos.needsManager'));
         return;
       }
       // Offline: keep the sale on this device with its key; it is sent when back online.

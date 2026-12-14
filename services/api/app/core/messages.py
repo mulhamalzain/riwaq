@@ -27,6 +27,7 @@ MESSAGES: Final[dict[str, str]] = {
     "COUPON_TAKEN": "هذا الرمز موجود من قبل.",
     "PROMOTION_INVALID": "هذا العرض لا ينطبق على هذا المنتج الآن. حدّث الشاشة وحاول مرة أخرى.",
     "PROMO_ALL": "كل المنتجات",
+    "PROMOTION_NEEDS_MANAGER": "عروض الساعات في البيع بلا اتصال تحتاج مديرًا.",
     "MORNING_TITLE": "ملخص الصباح",
     "MORNING_SALES": "مبيعات أمس: {amount} من {n} عملية.",
     "MORNING_NO_SALES": "لم تُسجَّل مبيعات أمس.",

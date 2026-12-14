@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -268,3 +269,39 @@ async def test_m12_9_a_promotion_stopped_before_its_stops_were_kept_is_stopped_s
     old = await _sale(client, s, latte, 1, price - _off(price, 1, 50), promo["id"],
                       occurred_at=sold_at)  # fmt: skip
     assert (old.status_code, old.json()["code"]) == (422, "PROMOTION_INVALID")
+
+
+async def test_m12_12_an_offline_sale_with_an_hours_promotion_needs_a_manager(
+    client: AsyncClient, sms: FakeSms
+) -> None:
+    """M12.12 (owner decision 2026-12-16, «يحتاج مديرًا»): an online till could date a sale
+    back into a past happy hour, and the server cannot tell it from a real offline sale. So an
+    offline sale that uses a promotion with daily hours is accepted only from a user with
+    «عروض الساعات في البيع بلا اتصال» (owner and manager; not the cashier). Online sales and
+    promotions without hours are not affected."""
+    s = await signup_tenant(client, name="مقهى المدير")
+    latte = product(await catalog(client, s), "لاتيه")
+    price = latte["price"]
+    await open_shift(client, s)
+    local = datetime.now(UTC).astimezone(RIYADH)
+    happy = await _promo(client, s, name="ساعة سعيدة", kind="percent", value=50,
+                         product_id=latte["id"],
+                         start_time=(local - timedelta(minutes=30)).strftime("%H:%M"),
+                         end_time=(local + timedelta(minutes=30)).strftime("%H:%M"))  # fmt: skip
+    plain = await _promo(client, s, name="خصم دائم", kind="percent", value=10,
+                         product_id=latte["id"])  # fmt: skip
+    cashier: Any = SimpleNamespace(auth=await _staff_auth(client, sms, s, "cashier"))
+    half, tenth = _off(price, 1, 50), _off(price, 1, 10)
+    now = datetime.now(UTC).isoformat()
+
+    refused = await _sale(client, cashier, latte, 1, price - half, happy["id"], occurred_at=now)
+    assert (refused.status_code, refused.json()["message"]) == (
+        422,
+        "عروض الساعات في البيع بلا اتصال تحتاج مديرًا.",
+    )
+    no_hours = await _sale(client, cashier, latte, 1, price - tenth, plain["id"], occurred_at=now)
+    assert no_hours.status_code == 201, no_hours.text
+    online = await _sale(client, cashier, latte, 1, price - half, happy["id"])
+    assert online.status_code == 201, online.text
+    manager = await _sale(client, s, latte, 1, price - half, happy["id"], occurred_at=now)
+    assert manager.status_code == 201, manager.text
