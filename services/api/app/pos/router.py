@@ -1214,7 +1214,7 @@ async def create_sale(
         await _close_ticket_items(ctx, body.ticket_id, ticket_item_ids, order_id)
     if on_credit and body.customer_id is not None:
         await add_credit(ctx, body.customer_id, "sale", on_credit, order_id=order_id)
-    await after_sale(ctx, body.customer_id, order_id, gross, on_points)
+    await after_sale(ctx, body.customer_id, order_id, gross, on_points, on_credit)
     await gift_cards.after_sale(ctx, on_cards, order_id)
     if coupon is not None:
         await coupons.record_use(ctx, coupon[0], order_id, coupon[1])

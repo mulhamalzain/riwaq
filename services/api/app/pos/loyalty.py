@@ -187,7 +187,7 @@ async def _add(
     customer_id: uuid.UUID,
     kind: str,
     points: int,
-    order_id: uuid.UUID,
+    order_id: uuid.UUID | None,
     expiry_days: int | None = None,
 ) -> None:
     if points == 0:
@@ -242,6 +242,7 @@ async def after_sale(
     order_id: uuid.UUID,
     gross: int,
     on_points: int,
+    on_credit: int = 0,
 ) -> None:
     if customer_id is None:
         return
@@ -249,8 +250,17 @@ async def after_sale(
     if on_points:
         await _add(ctx, customer_id, "redeem", -points_for(on_points, program), order_id)
     if program.enabled:
-        earned = (gross - on_points) * program.points_per_riyal // 100
+        # M12.5b: the «آجل» part earns nothing now; it earns when it is paid.
+        earned = (gross - on_points - on_credit) * program.points_per_riyal // 100
         await _add(ctx, customer_id, "earn", earned, order_id, program.expiry_days)
+
+
+async def after_credit_payment(ctx: TenantContext, customer_id: uuid.UUID, amount: int) -> None:
+    """M12.5b: a payment of the credit book earns the points of what was paid (no sale)."""
+    program = await get_program(ctx.db)
+    if program.enabled:
+        earned = amount * program.points_per_riyal // 100
+        await _add(ctx, customer_id, "earn", earned, None, program.expiry_days)
 
 
 async def after_refund(

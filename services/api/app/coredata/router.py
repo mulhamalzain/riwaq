@@ -26,6 +26,7 @@ from app.core.deps import TenantContext, member, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.core.messages import PAYMENT_LABELS
+from app.pos.loyalty import after_credit_payment
 from app.pos.router import add_credit, barcode_free, open_session, resolve_branch, seed_catalog
 
 router = APIRouter(prefix="/api/v1/data", tags=["data"])
@@ -407,6 +408,7 @@ async def record_credit_payment(
         if session is None:
             raise AppError("SHIFT_REQUIRED", status_code=409)
     row_id = await add_credit(ctx, customer_id, "payment", body.amount, method=body.method)
+    await after_credit_payment(ctx, customer_id, body.amount)  # M12.5b: points when paid
     if session is not None:
         await ctx.db.execute(
             text(
