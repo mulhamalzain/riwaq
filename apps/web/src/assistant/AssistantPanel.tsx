@@ -80,12 +80,23 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
     void useAssistant.getState().loadQuota();
   }, []);
 
-  function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onClose();
+  // Escape closes the panel from inside it, and also when focus has fallen to the page (after
+  // «تطبيق» the preview and its button disappear; owner batch 2026-12-15). Never from another
+  // dialog or field on the page.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      const target = e.target as Node | null;
+      const lost = target === document.body || target === document.documentElement;
+      if (lost || (target !== null && panel.current?.contains(target))) {
+        e.stopPropagation();
+        onClose();
+      }
     }
-  }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -120,7 +131,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="false"
       aria-labelledby="assistant-title"
-      onKeyDown={onKeyDown}
+      ref={panel}
       className="fixed inset-x-0 bottom-0 z-40 flex max-h-[85dvh] flex-col rounded-t-sheet border border-border bg-surface shadow-2 md:inset-y-0 md:start-auto md:end-0 md:max-h-none md:w-[24rem] md:rounded-none md:border-y-0 md:border-e-0"
     >
       <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">

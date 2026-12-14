@@ -23,7 +23,11 @@ test('assistant: a stamp card from one sentence, apply then undo @api', async ({
   await panel.getByRole('button', { name: 'تطبيق' }).click();
   const toast = page.getByRole('status').filter({ hasText: 'تم التطبيق' });
   await expect(toast).toBeVisible();
-  await panel.getByRole('button', { name: 'إغلاق المساعد' }).click();
+  // Owner batch 2026-12-15: Escape closes it on every device (also phones), even though the
+  // preview's buttons are gone, and focus goes back to the button that opened it.
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'اسأل رِواق' })).toBeFocused();
 
   await openNav(page, 'الولاء');
   const card = page.getByRole('listitem').filter({ hasText: 'كل 6 من «لاتيه» والتالي مجانًا' });
