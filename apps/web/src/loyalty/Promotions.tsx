@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
 import { useCatalog } from '../pos/api';
+import { DateInput } from '../renderer/DateInput';
 import { formatDate, formatDateTime, parseRiyals } from '../renderer/format';
 import { usePromotions, type PromotionRow } from './api';
 
@@ -55,6 +56,8 @@ function AddPromotion({ onSaved }: { onSaved: (message: string) => Promise<unkno
     }
   }
   const edit = (set: (v: string) => void) => (e: { target: { value: string } }) => { set(e.target.value); setError(''); };
+  // DateInput gives null while a part is missing: that counts as empty.
+  const pick = (set: (v: string) => void) => (v: string | null) => { set(v ?? ''); setError(''); };
 
   return (
     <Dialog open={open} onOpenChange={(next) => {
@@ -88,10 +91,11 @@ function AddPromotion({ onSaved }: { onSaved: (message: string) => Promise<unkno
           </select>
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <TextField label={t('promotions.firstDay')} hint={t('coupons.optional')} type="date" value={firstDay} onChange={edit(setFirstDay)} />
-          <TextField label={t('coupons.lastDay')} hint={t('coupons.optional')} type="date" value={lastDay} onChange={edit(setLastDay)} />
-          <TextField label={t('promotions.from')} hint={t('coupons.optional')} type="time" value={from} onChange={edit(setFrom)} />
-          <TextField label={t('promotions.to')} hint={t('coupons.optional')} type="time" value={to} onChange={edit(setTo)} />
+          {/* M12.10: the Arabic date/time element from M11, not the browser's own fields. */}
+          <DateInput kind="date" label={t('promotions.firstDay')} hint={t('coupons.optional')} value={firstDay} onChange={pick(setFirstDay)} />
+          <DateInput kind="date" label={t('coupons.lastDay')} hint={t('coupons.optional')} value={lastDay} onChange={pick(setLastDay)} />
+          <DateInput kind="time" label={t('promotions.from')} hint={t('coupons.optional')} value={from} onChange={pick(setFrom)} />
+          <DateInput kind="time" label={t('promotions.to')} hint={t('coupons.optional')} value={to} onChange={pick(setTo)} />
         </div>
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       </div>
