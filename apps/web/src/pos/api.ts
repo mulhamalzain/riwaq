@@ -62,7 +62,9 @@ export interface Sale {
   vat: number;
   gross: number;
   items: { id: string; name: string; qty_milli: number; refunded_qty_milli: number; gross: number }[];
-  payments: { method: 'cash' | 'card' | 'transfer'; amount: number; tendered: number | null; change: number | null }[];
+  payments: { method: 'cash' | 'card' | 'transfer' | 'credit' | 'points' | 'gift_card'; amount: number; tendered: number | null; change: number | null }[];
+  /** M12.5: who the sale was for (the refund screen then offers «نقاط»). */
+  customer_id?: string | null;
   invoice: Invoice;
   /** M7.7b: QR of the owner's review link, when set in the designer. */
   review_qr_svg?: string;

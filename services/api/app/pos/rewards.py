@@ -238,7 +238,7 @@ async def after_sale_stamps(
         return
     if redeemed is not None:
         card, _ = redeemed
-        await _stamp(ctx, customer_id, card.id, -int(card.stamps_needed), order_id)
+        await _stamp(ctx, customer_id, card.id, -int(card.stamps_needed), order_id, "redeem")
     cards = (await ctx.db.execute(text("select * from stamp_cards where active"))).all()
     for card in cards:
         good = await _qualifies(
@@ -250,15 +250,65 @@ async def after_sale_stamps(
         await _stamp(ctx, customer_id, card.id, units, order_id)
 
 
+async def after_refund_stamps(
+    ctx: TenantContext, customer_id: uuid.UUID | None, order_id: uuid.UUID, fully: bool
+) -> None:
+    """M12.5: takes back the stamps the refunded units earned (a reward's free unit is counted
+    as refunded last), and gives a used full card back when the whole sale is refunded."""
+    if customer_id is None:
+        return
+    rows = (
+        await ctx.db.execute(
+            text(
+                "select card_id, "
+                "coalesce(sum(stamps) filter (where kind='earn'), 0) as earned, "
+                "coalesce(-sum(stamps) filter (where kind='reverse'), 0) as reversed, "
+                "coalesce(-sum(stamps) filter (where kind='redeem'), 0) as redeemed, "
+                "bool_or(kind='return') as returned "
+                "from stamp_ledger where order_id=:o group by card_id"
+            ),
+            {"o": order_id},
+        )
+    ).all()
+    if not rows:
+        return
+    items = (
+        await ctx.db.execute(
+            text(
+                "select product_id, qty_milli, refunded_qty_milli from order_items "
+                "where order_id=:o and product_id is not null"
+            ),
+            {"o": order_id},
+        )
+    ).all()
+    for r in rows:
+        card = (
+            await ctx.db.execute(text("select * from stamp_cards where id=:id"), {"id": r.card_id})
+        ).one()
+        good = await _qualifies(ctx.db, card, [str(i.product_id) for i in items])
+        total = sum(i.qty_milli // 1000 for i in items if str(i.product_id) in good)
+        back = sum(i.refunded_qty_milli // 1000 for i in items if str(i.product_id) in good)
+        paid = total - (1 if r.redeemed else 0)
+        due = min(int(r.earned), min(back, paid))
+        await _stamp(ctx, customer_id, r.card_id, -(due - int(r.reversed)), order_id, "reverse")
+        if fully and r.redeemed and not r.returned:
+            await _stamp(ctx, customer_id, r.card_id, int(r.redeemed), order_id, "return")
+
+
 async def _stamp(
-    ctx: TenantContext, customer_id: uuid.UUID, card_id: uuid.UUID, stamps: int, order_id: uuid.UUID
+    ctx: TenantContext,
+    customer_id: uuid.UUID,
+    card_id: uuid.UUID,
+    stamps: int,
+    order_id: uuid.UUID,
+    kind: str = "earn",
 ) -> None:
     if stamps == 0:
         return
     await ctx.db.execute(
         text(
             "insert into stamp_ledger (id, tenant_id, customer_id, card_id, stamps, order_id, "
-            "created_by) values (:id, :t, :c, :k, :s, :o, :u)"
+            "kind, created_by) values (:id, :t, :c, :k, :s, :o, :kind, :u)"
         ),
         {
             "id": uuid7(),
@@ -267,6 +317,7 @@ async def _stamp(
             "k": card_id,
             "s": stamps,
             "o": order_id,
+            "kind": kind,
             "u": ctx.principal.user_id,
         },
     )

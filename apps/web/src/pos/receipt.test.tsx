@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import '../i18n';
 import type { Invoice } from './api';
 import { receiptLayout } from './layout';
-import { InvoiceView } from './Receipt';
+import { InvoiceView, refundMethods } from './Receipt';
 
 const invoice = {
   id: 'i1', kind: 'simplified', number: 'INV-1', issued_at: '2026-11-21T10:00:00Z',
@@ -27,5 +27,18 @@ describe('receipt layout (M7.7b)', () => {
     expect(screen.getByRole('img', { name: 'رمز التقييم' })).toBeInTheDocument();
     expect(screen.getByText('300000000000003')).toBeInTheDocument(); // VAT number: always
     expect(screen.getByText('INV-1')).toBeInTheDocument(); // invoice number: always
+  });
+});
+
+// M12.5: the refund screen offers «نقاط» when the sale had a customer, and «بطاقة هدية» when a
+// gift card paid it (the server sends the amount back to that card).
+describe('refund methods (M12.5)', () => {
+  const base = { id: 's1', items: [], invoice, customer_id: null, payments: [{ method: 'cash', amount: 1600, tendered: null, change: null }] };
+  it('cash, card and transfer for a plain sale', () => {
+    expect(refundMethods(base as never)).toEqual(['cash', 'card', 'transfer']);
+  });
+  it('adds points for a known customer and the gift card that paid', () => {
+    const sale = { ...base, customer_id: 'c1', payments: [{ method: 'gift_card', amount: 1600, tendered: null, change: null }] };
+    expect(refundMethods(sale as never)).toEqual(['cash', 'card', 'transfer', 'points', 'gift_card']);
   });
 });

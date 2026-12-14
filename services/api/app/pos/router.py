@@ -29,7 +29,7 @@ from app.pos import coupons, gift_cards
 from app.pos.loyalty import after_refund, after_sale, check_points_payment
 from app.pos.money import Line, compute_line
 from app.pos.recipes import move_stock
-from app.pos.rewards import after_sale_stamps, apply_reward
+from app.pos.rewards import after_refund_stamps, after_sale_stamps, apply_reward
 from app.zatca.service import qr_svg, sign_invoice
 
 router = APIRouter(prefix="/api/v1", tags=["pos"])
@@ -473,6 +473,8 @@ async def _sale_body(
         "vat": order.vat,
         "gross": order.gross,
         "created_at": order.created_at.isoformat(),
+        # M12.5: who the sale was for (the refund screen offers «نقاط» then).
+        "customer_id": None if order.customer_id is None else str(order.customer_id),
         "items": [
             {
                 "id": str(i.id),
@@ -1378,6 +1380,11 @@ async def refund_sale(
     await ctx.db.execute(
         text("update orders set status=:s where id=:id"), {"s": status, "id": order_id}
     )
+    # M12.5: stamps the refunded units earned come back off; a full refund returns the
+    # used full card and the discount code's use.
+    await after_refund_stamps(ctx, order.customer_id, order_id, status == "refunded")
+    if status == "refunded":
+        await coupons.release(ctx, order_id)
     await audit.record(
         ctx.db,
         tenant_id=ctx.principal.tenant_id,

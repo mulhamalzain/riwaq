@@ -68,3 +68,41 @@ test('a gift card and a discount code pay for a sale together @api', async ({ pa
   await page.getByRole('button', { name: 'عرض الرصيد' }).click();
   await expect(page.getByText('مستخدمة بالكامل').first()).toBeVisible();
 });
+
+// M12.5: a sale a gift card paid can be refunded «بطاقة هدية»: the amount goes back on the card.
+test('a refund to the gift card puts the amount back on it @api', async ({ page }) => {
+  test.slow(); // sign-up, shift, card, sale, refund, lookup
+  await signupOwner(page, 'مقهى استرجاع البطاقة', 'cafe');
+  await openTill(page);
+  await openNav(page, 'بطاقات الهدايا');
+  await page.getByLabel('المبلغ بالريال').fill('20');
+  await page.getByRole('button', { name: 'إصدار', exact: true }).click();
+  const issued = page.getByRole('status').filter({ hasText: 'صدرت البطاقة.' });
+  await expect(issued).toContainText('20.00');
+  const code = ((await issued.locator('[dir="ltr"]').first().textContent()) ?? '').replace(/\s/g, '');
+
+  await openNav(page, 'الكاشير');
+  await page.getByRole('button', { name: /^لاتيه/ }).click(); // 16.00
+  await page.getByRole('button', { name: 'دفع', exact: true }).last().click();
+  await page.getByRole('button', { name: 'بطاقة هدية أو رمز خصم' }).click();
+  await page.getByLabel('رقم بطاقة الهدية').fill(code);
+  await page.getByRole('button', { name: 'استخدام البطاقة' }).click();
+  await expect(page.getByText('من بطاقة الهدية').locator('..')).toContainText('16.00');
+  await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
+  await expect(page.locator('article.receipt')).toContainText('بطاقة هدية');
+
+  await page.getByRole('button', { name: 'استرجاع', exact: true }).click();
+  await page.getByLabel('كمية لاتيه المسترجعة').fill('1');
+  await page.getByLabel('سبب الاسترجاع').fill('العميل غيّر رأيه');
+  const methods = page.getByRole('radiogroup', { name: 'طريقة إرجاع المبلغ' });
+  await methods.getByRole('radio', { name: 'بطاقة هدية' }).click();
+  await page.getByRole('button', { name: 'تأكيد الاسترجاع' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'تم الاسترجاع' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'بيعة جديدة' }).click();
+  await openNav(page, 'بطاقات الهدايا');
+  await page.getByLabel('رقم البطاقة').fill(code);
+  await page.getByRole('button', { name: 'عرض الرصيد' }).click();
+  await expect(page.getByText('سارية').first()).toBeVisible();
+  await expect(page.locator('main')).toContainText('20.00');
+});

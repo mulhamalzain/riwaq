@@ -70,7 +70,13 @@ class ActiveIn(BaseModel):
 
 async def _payload(db: AsyncSession, c: Any) -> dict[str, Any]:
     uses = (
-        await db.execute(text("select count(*) from coupon_uses where coupon_id=:c"), {"c": c.id})
+        await db.execute(
+            text(
+                "select count(*) filter (where kind='use') - count(*) filter (where kind='return') "
+                "from coupon_uses where coupon_id=:c"
+            ),
+            {"c": c.id},
+        )
     ).scalar_one()
     last_day = (
         None
@@ -184,7 +190,12 @@ async def _usable(db: AsyncSession, raw: str, lock: bool) -> Any:
     if c.max_uses is not None:
         uses = (
             await db.execute(
-                text("select count(*) from coupon_uses where coupon_id=:c"), {"c": c.id}
+                text(
+                    "select count(*) filter (where kind='use') "
+                    "- count(*) filter (where kind='return') "
+                    "from coupon_uses where coupon_id=:c"
+                ),
+                {"c": c.id},
             )
         ).scalar_one()
         if uses >= c.max_uses:
@@ -236,6 +247,34 @@ async def apply(
         )
         line.update(net=amounts.net, vat=amounts.vat, gross=amounts.gross)
     return c.id, before - sum(line["gross"] for line in lines)
+
+
+async def release(ctx: TenantContext, order_id: uuid.UUID) -> None:
+    """M12.5: a fully refunded sale gives its code's use back (once)."""
+    used = (
+        await ctx.db.execute(
+            text(
+                "select coupon_id, bool_or(kind='return') as returned from coupon_uses "
+                "where order_id=:o group by coupon_id"
+            ),
+            {"o": order_id},
+        )
+    ).all()
+    for u in used:
+        if not u.returned:
+            await ctx.db.execute(
+                text(
+                    "insert into coupon_uses (id, tenant_id, coupon_id, order_id, discount, kind, "
+                    "created_by) values (:id, :t, :c, :o, 0, 'return', :u)"
+                ),
+                {
+                    "id": uuid7(),
+                    "t": ctx.principal.tenant_id,
+                    "c": u.coupon_id,
+                    "o": order_id,
+                    "u": ctx.principal.user_id,
+                },
+            )
 
 
 async def record_use(

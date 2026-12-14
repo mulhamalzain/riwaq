@@ -12,6 +12,16 @@ import { formatKilos } from './weigh';
 import { receiptLayout, type ReceiptLayout } from './layout';
 
 const METHODS = ['cash', 'card', 'transfer'] as const;
+type RefundMethod = (typeof METHODS)[number] | 'points' | 'gift_card';
+
+/** M12.5: «نقاط» for a known customer; «بطاقة هدية» when a gift card paid (it goes back on it). */
+export function refundMethods(sale: Sale): RefundMethod[] {
+  return [
+    ...METHODS,
+    ...(sale.customer_id ? (['points'] as const) : []),
+    ...(sale.payments.some((p) => p.method === 'gift_card') ? (['gift_card'] as const) : []),
+  ];
+}
 
 export function InvoiceView({ invoice, payments, layout = receiptLayout(undefined), reviewQrSvg, logoUrl }: {
   invoice: Invoice;
@@ -84,7 +94,8 @@ function RefundForm({ sale, onDone }: { sale: Sale; onDone: (note: Invoice) => v
   const { t } = useTranslation();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [reason, setReason] = useState('');
-  const [method, setMethod] = useState<'cash' | 'card' | 'transfer'>('cash');
+  const [method, setMethod] = useState<RefundMethod>('cash');
+  const methods = refundMethods(sale);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -117,7 +128,7 @@ function RefundForm({ sale, onDone }: { sale: Sale; onDone: (note: Invoice) => v
       })}
       <TextField label={t('pos.refundReason')} value={reason} onChange={(e) => setReason(e.target.value)} required />
       <div role="radiogroup" aria-label={t('pos.refundMethod')} className="grid grid-cols-3 gap-2">
-        {METHODS.map((m) => (
+        {methods.map((m) => (
           <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}
             className="min-h-11 rounded-button border border-border-input text-sm text-text aria-checked:border-primary aria-checked:bg-primary-tint aria-checked:text-primary">
             {t(`pos.${m}`)}
