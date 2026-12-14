@@ -70,6 +70,7 @@ describe('assistant store refreshes the screens', () => {
     expect(useAssistant.getState().applied?.token).toBe('u1');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['config'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['catalog'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['loyalty'] }); // M12.b: stamp cards, points
 
     invalidate.mockClear();
     await useAssistant.getState().undo();

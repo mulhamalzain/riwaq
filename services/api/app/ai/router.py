@@ -15,7 +15,7 @@ from sqlalchemy import text
 
 from app.ai import quota
 from app.ai.assistant import forbidden_phrase, propose, starts_with_edit_verb
-from app.ai.catalog import CatalogRefusalError, apply_plan, resolve, undo_plan
+from app.ai.catalog import LOYALTY_STEPS, CatalogRefusalError, apply_plan, resolve, undo_plan
 from app.ai.ops import AssistantRefusalError, OpsInvalidError, apply_ops, parse_ops
 from app.ai.store import AiStore
 from app.config_engine.models import TenantConfig
@@ -188,8 +188,14 @@ async def apply_route(body: ApplyIn, ctx: AiUser, request: Request) -> dict[str,
     saved = json.loads(raw)
     # M8.12: the assistant never grants more than the role has. Applying needs the same
     # permission as doing the change by hand (prices: catalog.edit; screens: builder.publish).
-    needed = "catalog.edit" if saved.get("kind") == "catalog" else "builder.publish"
-    if not can(ctx.principal, needed):
+    needed = {"catalog.edit"} if saved.get("kind") == "catalog" else {"builder.publish"}
+    if saved.get("kind") == "catalog":
+        steps = {step["op"] for step in saved["plan"]}
+        # M12.b: loyalty rules are settings (settings.edit by hand); products need catalog.edit.
+        needed = ({"settings.edit"} if steps & LOYALTY_STEPS else set()) | (
+            {"catalog.edit"} if steps - LOYALTY_STEPS else set()
+        )
+    if not all(can(ctx.principal, p) for p in needed):
         raise AppError("PERMISSION_DENIED", status_code=403)
     if saved.get("kind") == "catalog":
         try:

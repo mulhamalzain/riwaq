@@ -21,7 +21,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.messages import MODULE_LABELS
 
 Role = Literal["intent", "ops"]
-PROMPT_VERSION = "ai-2026-11-29.6"
+PROMPT_VERSION = "ai-2026-12-14.1"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 # Interactions API, https://aistudio.google.com/docs/text-generation (read 2026-12-13).
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -448,11 +448,17 @@ def _help_topic(t: str) -> str:
     return "other"
 
 
-def _loyalty(t: str) -> list[dict[str, Any]]:
-    m = re.search(r"كل (\d+) ", t)
-    if "ولاء" in t and m:
+def _loyalty(t: str, raw: str = "") -> list[dict[str, Any]]:
+    if "ولاء" not in t:
+        return []
+    points = re.search(r"(\d+) نقط\S* لكل ريال", t)
+    if points:
+        return [{"op": "update_loyalty_rule", "points_per_riyal": int(points.group(1))}]
+    m = re.search(r"كل (\d+) (?:من )?(\S+)", t)
+    if m:
+        product = (raw or t)[m.start(2) : m.end(2)]
         return [{"op": "update_loyalty_rule", "stamps_required": int(m.group(1)),
-                 "reward": "free_item"}]  # fmt: skip
+                 "reward": "free_item", "product": product}]  # fmt: skip
     return []
 
 
@@ -471,7 +477,7 @@ def _amount(t: str) -> int | None:
 
 
 def _catalog(t: str, raw: str) -> list[dict[str, Any]]:
-    loyalty = _loyalty(t)
+    loyalty = _loyalty(t, raw)
     if loyalty:
         return loyalty
     if "خصم" in t:

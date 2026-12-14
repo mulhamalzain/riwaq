@@ -166,6 +166,8 @@ AI_REFUSALS: Final[dict[str, str]] = {
     "out_of_scope": "هذا خارج ما أستطيع مساعدتك فيه داخل رِواق.",
     "product_not_found": "لم أجد منتجًا بهذا الاسم في المنتجات.",
     "negative_price": "لا يمكن أن يكون السعر أقل من صفر.",
+    "loyalty_target": "لم أجد منتجًا أو فئة بهذا الاسم لبطاقة الأختام.",
+    "stamps_free_only": "بطاقة الأختام تعطي المنتج التالي مجانًا فقط.",
     "no_financial": "لا تملك صلاحية عرض التقارير المالية.",
     "no_reports": "لا تملك صلاحية عرض التقارير.",
 }
@@ -239,6 +241,9 @@ AI_PREVIEW: Final[dict[str, str]] = {
     "create_product": "إضافة {noun} «{name}» بسعر {price} في قسم «{category}».",
     "create_product_plain": "إضافة {noun} «{name}» بسعر {price}.",
     "update_price": "تغيير سعر «{name}» من {old} إلى {new}.",
+    "add_stamp_card": "إضافة بطاقة أختام: {name}.",
+    "points_on": "تفعيل نقاط الولاء: {n} نقطة لكل ريال.",
+    "points_off": "إيقاف نقاط الولاء.",
 }
 
 FIELD_TYPE_LABELS: Final[dict[str, str]] = {

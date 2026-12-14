@@ -136,15 +136,13 @@ async def test_unknown_help_topic_is_other() -> None:
 # ---------------------------------------------------------------- loyalty rule
 
 
-async def test_loyalty_request_is_recognised_but_not_available_yet() -> None:
+async def test_loyalty_request_goes_to_the_preview_like_any_catalog_edit() -> None:
+    """M12.b (2026-12-14): loyalty is built, so the rule is previewed (the router resolves the
+    product and shows the server's preview line), never applied without «تطبيق»."""
     rule = {"op": "update_loyalty_rule", "stamps_required": 6, "reward": "free_item"}
     p = _Scripted([{"intent": "catalog", "ops": [rule]}])
     result = await propose(p, cafe(), "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا")
-    assert result == {
-        "kind": "unavailable",
-        "message": "هذه الميزة ستتوفر بعد تفعيل وحدة العروض والولاء.",
-        "ops": [rule],
-    }
+    assert result == {"kind": "catalog", "ops": [rule], "invalid_outputs": 0}
 
 
 async def test_catalog_rejects_config_operations() -> None:

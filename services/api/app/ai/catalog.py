@@ -10,13 +10,15 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.ops import CreateProduct, UpdatePrice, parse_ops
+from app.ai.ops import CreateProduct, UpdateLoyaltyRule, UpdatePrice, parse_ops
 from app.ai.provider import normalize
 from app.config_engine.templates import is_service
 from app.core import audit
 from app.core.deps import TenantContext
 from app.core.ids import uuid7
-from app.core.messages import AI_PREVIEW, AI_REFUSALS
+from app.core.messages import AI_PREVIEW, AI_REFUSALS, AI_STATUS, MESSAGES
+from app.pos.loyalty import get_program
+from app.pos.rewards import create_card
 
 
 class CatalogRefusalError(Exception):
@@ -100,13 +102,71 @@ async def resolve(
                          "new": new})  # fmt: skip
             lines.append(AI_PREVIEW["update_price"].format(
                 name=product.name, old=money(product.price), new=money(new)))  # fmt: skip
+        elif isinstance(op, UpdateLoyaltyRule):
+            await _loyalty_step(db, op, plan, lines)
     return plan, lines
+
+
+async def _loyalty_step(
+    db: AsyncSession, op: UpdateLoyaltyRule, plan: list[dict[str, Any]], lines: list[str]
+) -> None:
+    """M12.b: a stamp card on a product or category, or the points rate (0 = points off)."""
+    if op.stamps_required is not None:
+        if op.reward == "discount":
+            raise CatalogRefusalError(AI_REFUSALS["stamps_free_only"])
+        product = await _find(db, "products", op.product) if op.product else None
+        category = (
+            await _find(db, "categories", op.product) if op.product and product is None else None
+        )
+        target = product or category
+        if target is None:
+            raise CatalogRefusalError(AI_REFUSALS["loyalty_target"])
+        plan.append({
+            "op": "add_stamp_card", "needed": op.stamps_required, "target": target.name,
+            "product_id": str(product.id) if product else None,
+            "category_id": str(category.id) if category else None,
+        })  # fmt: skip
+        name = MESSAGES["CARD_NAME"].format(n=op.stamps_required, target=target.name)
+        lines.append(AI_PREVIEW["add_stamp_card"].format(name=name))
+    elif op.points_per_riyal is not None:
+        old = (await get_program(db)).payload()
+        rate = op.points_per_riyal
+        new = {**old, "enabled": rate > 0, "points_per_riyal": rate or old["points_per_riyal"]}
+        plan.append({"op": "set_points", "old": old, "new": new})
+        lines.append(AI_PREVIEW["points_on"].format(n=rate) if rate else AI_PREVIEW["points_off"])
+    else:
+        raise CatalogRefusalError(AI_STATUS["unclear"])
+
+
+async def _save_program(ctx: TenantContext, program: dict[str, Any]) -> None:
+    await ctx.db.execute(
+        text(
+            "insert into loyalty_programs (tenant_id, enabled, points_per_riyal, point_value, "
+            "expiry_days, updated_by) values (:t, :e, :ppr, :pv, :x, :u) "
+            "on conflict (tenant_id) do update set enabled=excluded.enabled, "
+            "points_per_riyal=excluded.points_per_riyal, point_value=excluded.point_value, "
+            "expiry_days=excluded.expiry_days, updated_by=excluded.updated_by, updated_at=now()"
+        ),
+        {
+            "t": ctx.principal.tenant_id,
+            "e": program["enabled"],
+            "ppr": program["points_per_riyal"],
+            "pv": program["point_value"],
+            "x": program["expiry_days"],
+            "u": ctx.principal.user_id,
+        },
+    )
+
+
+LOYALTY_STEPS = {"add_stamp_card", "set_points"}
 
 
 async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str, Any]:
     """Execute the plan; returns what undo needs. Raises CatalogRefusalError if a price
     changed since the preview."""
-    undo: dict[str, Any] = {"created": [], "categories": [], "prices": []}
+    undo: dict[str, Any] = {
+        "created": [], "categories": [], "prices": [], "cards": [], "points": [],
+    }  # fmt: skip
     tenant, actor = ctx.principal.tenant_id, ctx.principal.user_id
     service = await _sells_services(ctx.db)
     for step in plan:
@@ -141,6 +201,26 @@ async def apply_plan(ctx: TenantContext, plan: list[dict[str, Any]]) -> dict[str
             await audit.record(ctx.db, tenant_id=tenant, actor=actor, action="product.created",
                                entity="product", entity_id=pid, after=after)  # fmt: skip
             undo["created"].append(str(pid))
+        elif step["op"] == "add_stamp_card":
+            card_id = await create_card(
+                ctx,
+                uuid.UUID(step["product_id"]) if step["product_id"] else None,
+                uuid.UUID(step["category_id"]) if step["category_id"] else None,
+                step["target"],
+                step["needed"],
+            )
+            await audit.record(ctx.db, tenant_id=tenant, actor=actor, action="loyalty.card.add",
+                               entity="stamp_card", entity_id=card_id,
+                               after={"needed": step["needed"], "via": "ai"})  # fmt: skip
+            undo["cards"].append(str(card_id))
+        elif step["op"] == "set_points":
+            if (await get_program(ctx.db)).payload() != step["old"]:
+                raise CatalogRefusalError("stale")
+            await _save_program(ctx, step["new"])
+            await audit.record(ctx.db, tenant_id=tenant, actor=actor, action="loyalty.program",
+                               entity="loyalty", before=step["old"],
+                               after={**step["new"], "via": "ai"})  # fmt: skip
+            undo["points"].append(step)
         else:
             res = await ctx.db.execute(
                 text(
@@ -179,6 +259,23 @@ async def undo_plan(ctx: TenantContext, undo: dict[str, Any]) -> None:
         ).first()
         if current is None or current.price != step["new"]:
             raise CatalogRefusalError("stale")
+    for cid in undo.get("cards", []):
+        stamped = (
+            await ctx.db.execute(
+                text("select 1 from stamp_ledger where card_id=:id limit 1"), {"id": uuid.UUID(cid)}
+            )
+        ).first()
+        if stamped:
+            raise CatalogRefusalError("stale")
+    for step in undo.get("points", []):
+        if (await get_program(ctx.db)).payload() != step["new"]:
+            raise CatalogRefusalError("stale")
+    for cid in undo.get("cards", []):
+        await ctx.db.execute(
+            text("update stamp_cards set active=false where id=:id"), {"id": uuid.UUID(cid)}
+        )
+    for step in undo.get("points", []):
+        await _save_program(ctx, step["old"])
     for step in undo["prices"]:
         await ctx.db.execute(
             text("update products set price=:old, updated_at=now() where id=:id"),

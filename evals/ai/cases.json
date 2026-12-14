@@ -2079,7 +2079,7 @@
  {
   "id": "c183",
   "text": "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا",
-  "kind": "unavailable",
+  "kind": "catalog",
   "ops": [
    {
     "op": "update_loyalty_rule",

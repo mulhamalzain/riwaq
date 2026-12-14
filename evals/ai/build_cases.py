@@ -169,7 +169,7 @@ for case in cases:
     if case["text"] == "كيف أغير شعار المحل؟":
         case["to"] = "/designer?panel=logo"  # «خذني إلى هناك» opens the logo screen (M7.7g)
     if case["text"].startswith("فعّل نظام الولاء"):
-        case["kind"] = "unavailable"  # recognised, not applied until M12
+        case["kind"] = "catalog"  # M12.b (2026-12-14): loyalty is built, the rule is previewed
         case["ops"] = [{"op": "update_loyalty_rule", "stamps_required": 6, "reward": "free_item"}]
     if case["kind"] == "catalog" and "خصم" in case["text"]:
         case["kind"] = "unavailable"  # promotions: M12

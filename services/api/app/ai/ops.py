@@ -172,7 +172,9 @@ class UpdateLoyaltyRule(_Op):
     op: Literal["update_loyalty_rule"]
     stamps_required: Annotated[int, Field(ge=2, le=50)] | None = None
     points_per_riyal: Annotated[int, Field(ge=0, le=100)] | None = None
-    reward: Literal["free_item", "discount"]
+    reward: Literal["free_item", "discount"] | None = None
+    # M12.b: the product (or category) a stamp card counts.
+    product: Label | None = None
 
 
 ConfigOp = (
@@ -182,7 +184,7 @@ ConfigOp = (
 CatalogOp = CreateProduct | UpdatePrice | CreatePromotion | UpdateLoyaltyRule
 Op = Annotated[ConfigOp | CatalogOp, Field(discriminator="op")]
 CATALOG_OPS = (CreateProduct, UpdatePrice, CreatePromotion, UpdateLoyaltyRule)
-LATER_OPS = (CreatePromotion, UpdateLoyaltyRule)  # recognised; available with M12
+LATER_OPS = (CreatePromotion,)  # recognised; available with M12.a (loyalty works: M12.b)
 _OPS = TypeAdapter(Annotated[list[Op], Field(min_length=1, max_length=MAX_OPS)])
 
 

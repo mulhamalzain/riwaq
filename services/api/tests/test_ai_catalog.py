@@ -115,11 +115,20 @@ async def test_price_cannot_go_below_zero(client: AsyncClient) -> None:
     assert body["message"] == "لا يمكن أن يكون السعر أقل من صفر."
 
 
-async def test_promotion_and_loyalty_are_not_available_yet(client: AsyncClient) -> None:
+async def test_promotion_is_not_available_yet_and_loyalty_needs_a_known_product(
+    client: AsyncClient,
+) -> None:
     s = await signup_tenant(client, name="مقهى العروض", business_type="cafe")
-    for text in ("سوّ خصم 15 بالمية على كل العصيرات", "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا"):
-        body = (await client.post("/api/v1/ai/propose", json={"text": text}, headers=s.auth)).json()
-        assert body == {"kind": "unavailable", "message": UNAVAILABLE}
+    text = "سوّ خصم 15 بالمية على كل العصيرات"
+    body = (await client.post("/api/v1/ai/propose", json={"text": text}, headers=s.auth)).json()
+    assert body == {"kind": "unavailable", "message": UNAVAILABLE}
+    # M12.b: loyalty is built; «أكواب» is not a product or category here, so it is refused.
+    text = "فعّل نظام الولاء: كل 6 أكواب السابع مجانًا"
+    body = (await client.post("/api/v1/ai/propose", json={"text": text}, headers=s.auth)).json()
+    assert body == {
+        "kind": "refusal",
+        "message": "لم أجد منتجًا أو فئة بهذا الاسم لبطاقة الأختام.",
+    }
     versions = (await client.get("/api/v1/config/versions", headers=s.auth)).json()["items"]
     assert len(versions) == 1  # nothing applied
 

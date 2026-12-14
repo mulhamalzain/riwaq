@@ -82,23 +82,7 @@ async def add_card(body: CardIn, ctx: Owner) -> dict[str, Any]:
         ).scalar()
     if target is None:
         raise AppError("NOT_FOUND", status_code=404)
-    card_id = uuid7()
-    name = MESSAGES["CARD_NAME"].format(n=body.stamps_needed, target=target)
-    await ctx.db.execute(
-        text(
-            "insert into stamp_cards (id, tenant_id, name, product_id, category_id, "
-            "stamps_needed, created_by) values (:id, :t, :n, :p, :c, :s, :u)"
-        ),
-        {
-            "id": card_id,
-            "t": ctx.principal.tenant_id,
-            "n": name,
-            "p": body.product_id,
-            "c": body.category_id,
-            "s": body.stamps_needed,
-            "u": ctx.principal.user_id,
-        },
-    )
+    card_id = await create_card(ctx, body.product_id, body.category_id, target, body.stamps_needed)
     await audit.record(
         ctx.db,
         tenant_id=ctx.principal.tenant_id,
@@ -109,6 +93,34 @@ async def add_card(body: CardIn, ctx: Owner) -> dict[str, Any]:
         after=body.model_dump(mode="json"),
     )
     return _card(await _get(ctx.db, card_id))
+
+
+async def create_card(
+    ctx: TenantContext,
+    product_id: uuid.UUID | None,
+    category_id: uuid.UUID | None,
+    target: str,
+    needed: int,
+) -> uuid.UUID:
+    """Writes a stamp card (also used by the assistant, M12.b); its name is a server template."""
+    card_id = uuid7()
+    name = MESSAGES["CARD_NAME"].format(n=needed, target=target)
+    await ctx.db.execute(
+        text(
+            "insert into stamp_cards (id, tenant_id, name, product_id, category_id, "
+            "stamps_needed, created_by) values (:id, :t, :n, :p, :c, :s, :u)"
+        ),
+        {
+            "id": card_id,
+            "t": ctx.principal.tenant_id,
+            "n": name,
+            "p": product_id,
+            "c": category_id,
+            "s": needed,
+            "u": ctx.principal.user_id,
+        },
+    )
+    return card_id
 
 
 @router.patch("/loyalty/rewards/{card_id}")

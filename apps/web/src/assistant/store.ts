@@ -7,6 +7,7 @@ import { queryClient } from '../queryClient';
 function refreshScreens(): void {
   void queryClient.invalidateQueries({ queryKey: ['config'] });
   void queryClient.invalidateQueries({ queryKey: ['catalog'] });
+  void queryClient.invalidateQueries({ queryKey: ['loyalty'] }); // M12.b: stamp cards and points
 }
 
 /** Server answers (PRD 10.2). Every text shown comes from the server's fixed templates. */
