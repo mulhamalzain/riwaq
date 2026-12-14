@@ -264,3 +264,18 @@ async def test_a_rejected_output_is_logged_with_its_reason_and_never_the_request
         "ai.rejected provider=scripted attempt=2 error=OpsInvalidError reason=intent",
     ]
     assert not any("السري" in r.getMessage() for r in caplog.records)
+
+
+async def test_the_summary_role_works_on_an_openai_compatible_provider_too() -> None:
+    """Review 2026-12-16: «summary» (M12.6) is not in the Groq models list; it uses the «ops»
+    model instead of failing with a KeyError that the morning summary would hide."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content)["model"])
+        content = json.dumps({"order": ["sales"]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    out = await _groq(handler).complete_json("summary", "s", "u")
+    assert out == {"order": ["sales"]}
+    assert seen == [_groq(handler).model_for("ops")]

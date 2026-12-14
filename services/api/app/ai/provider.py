@@ -177,7 +177,7 @@ class OpenAICompatProvider:
         self, role: Role, system: str, user: str, context: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         body = {
-            "model": self.models[role],
+            "model": self.model_for(role),
             "temperature": 0,
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],

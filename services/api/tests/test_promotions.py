@@ -14,6 +14,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from httpx import AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.api_helpers import FakeSms, Session, signup_tenant
 from tests.test_ai_api import _staff_auth
@@ -245,3 +247,24 @@ async def test_m12_9_an_offline_sale_cannot_use_a_promotion_after_it_was_stopped
     assert online.status_code == 201, online.text
     report = (await client.get(f"{PROMOS}/offline-uses", headers=s.auth)).json()["items"]
     assert len(report) == 2  # online sales are not listed
+
+
+async def test_m12_9_a_promotion_stopped_before_its_stops_were_kept_is_stopped_since_made(
+    client: AsyncClient, owner_engine: AsyncEngine
+) -> None:
+    """Review 2026-12-16: a promotion stopped before 0030 has no stop in the book; its stop time
+    is unknown, so an offline sale is judged as if it was stopped since it was made."""
+    s = await signup_tenant(client, name="مقهى العرض القديم")
+    latte = product(await catalog(client, s), "لاتيه")
+    price = latte["price"]
+    await open_shift(client, s)
+    promo = await _promo(client, s, name="خصم قديم", kind="percent", value=50,
+                         product_id=latte["id"])  # fmt: skip
+    async with owner_engine.begin() as conn:  # stopped the old way: no stop in the book
+        await conn.execute(
+            text("update promotions set active = false where id = :p"), {"p": promo["id"]}
+        )
+    sold_at = datetime.now(UTC).isoformat()
+    old = await _sale(client, s, latte, 1, price - _off(price, 1, 50), promo["id"],
+                      occurred_at=sold_at)  # fmt: skip
+    assert (old.status_code, old.json()["code"]) == (422, "PROMOTION_INVALID")

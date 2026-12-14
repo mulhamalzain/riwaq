@@ -236,7 +236,14 @@ async def _on_at(db: AsyncSession, p: Any, at: datetime) -> bool:
             {"p": p.id, "at": at},
         )
     ).first()
-    return True if last is None else bool(last.active)
+    if last is not None:
+        return bool(last.active)
+    # No stop or restart in the book before that moment. If it is stopped now and the book has
+    # no stop at all, it was stopped before the book existed (0030): the time is unknown, so it
+    # counts as stopped since it was made.
+    if not p.active and p.stopped_at is None:
+        return False
+    return True
 
 
 def running(p: Any, at: datetime) -> bool:

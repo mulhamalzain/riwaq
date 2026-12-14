@@ -31,7 +31,7 @@ MESSAGES: Final[dict[str, str]] = {
     "MORNING_SALES": "مبيعات أمس: {amount} من {n} عملية.",
     "MORNING_NO_SALES": "لم تُسجَّل مبيعات أمس.",
     "MORNING_LOW": "قاربت على النفاد: {names}.",
-    "MORNING_EXPIRY": "دفعات تنتهي خلال 7 أيام: {names}.",
+    "MORNING_EXPIRY": "دفعات انتهت أو تنتهي خلال 7 أيام: {names}.",
     "MORNING_REORDER": "يُقترح إعادة طلب: {names}.",
     "MORNING_MORE": "{names} و{n} غيرها",
     "COUPON_UNKNOWN": "رمز الخصم غير صحيح.",

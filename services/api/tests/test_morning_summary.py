@@ -128,3 +128,14 @@ async def test_only_who_sees_the_money_and_per_shop(client: AsyncClient, sms: Fa
     theirs = (await client.get(MORNING, headers=b.auth)).json()
     assert f"مبيعات أمس: {_money(sold)} من 1 عملية." in mine["lines"]
     assert theirs["lines"][0] == "لم تُسجَّل مبيعات أمس."
+
+
+def test_money_and_expired_batches_are_said_correctly() -> None:
+    """Review 2026-12-16: refunds above sales give a negative amount; batches already past their
+    date are named with those that end within 7 days, so the line says both."""
+    from app.core.messages import MESSAGES
+    from app.reports.morning import _money
+
+    assert _money(-150) == "-1.50 ر.س"
+    assert _money(3200) == "32.00 ر.س"
+    assert MESSAGES["MORNING_EXPIRY"].startswith("دفعات انتهت أو تنتهي خلال 7 أيام")

@@ -37,7 +37,8 @@ SYSTEM = (
 
 
 def _money(halalas: int) -> str:
-    return f"{halalas // 100}.{halalas % 100:02d} ر.س"
+    sign, value = ("-", -halalas) if halalas < 0 else ("", halalas)
+    return f"{sign}{value // 100}.{value % 100:02d} ر.س"
 
 
 def _names(items: list[str]) -> str:
