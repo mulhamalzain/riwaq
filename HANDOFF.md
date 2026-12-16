@@ -22,8 +22,22 @@
 | M9 القوالب | منجز بدليل (M9.1–M9.8c) | انظر قسم M9 أدناه. |
 | M10 المطبخ والطاولات | منجز بدليل (M10.1–M10.7، وإصلاح إشارة المطبخ `666c7bf`) | انظر قسم M10. |
 | M11 المخزون المتقدم | **منجز بدليل (M11.1–M11.12)، آخر التزام `87780ba`** | انظر قسم M11 و«تسليم 2026-12-09» أدناه. |
-| M12 الولاء والعروض | **منجز بدليل: M12.1–M12.12 وM12.a وM12.b** (آخرها `ed323c3`) | الباقي: حقل «آخر يوم» في «رموز الخصم» (تنسيق المتصفح)، وM12.11 (اختباران كُتبا بعد الكود). |
-| M13 – M18 | لم يبدأ | انظر «خارطة الطريق المتبقية». |
+| M12 الولاء والعروض | **منجز بدليل: M12.1–M12.14 وM12.a وM12.b** (آخرها `8b293bc`) | أُغلق حقل «آخر يوم» في «رموز الخصم» (`3fbb7c5`)، وe2e عرض الساعات بلا اتصال (`8b293bc`). باقٍ: M12.11 (اختباران كُتبا بعد الكود، مسجّل). |
+| M13 المنيو العام والطلبات أونلاين | **جزئي: M13.1–M13.3 منجزة بدليل** (`acfd8cb`، `d69e101`، `11d5afe`، `fab5e36`) | المنجز: إعدادات المنيو العام وQR، الصفحة العامة `/s/:slug`، الطلب أونلاين وشاشة «الطلبات» وتتبع الحالة (المسار 18). الباقي: M13.4 (الدفع على الطاولة)، M13.5 (الحجز أونلاين وحساب العميل)، M13.6 (التوصيل ومن السيارة وتوقف الصلاة ووضع رمضان وPWA). |
+| M14 – M18 | لم يبدأ | انظر «خارطة الطريق المتبقية». |
+
+### دفعة 2026-12-16 (ب): M12.13، M12.14، وبداية M13 (M13.1–M13.3)
+**بداية الجلسة:** `git status` فارغ، HEAD = origin/dev = `c1238b8`.
+
+| البند | الالتزام | الدليل |
+|---|---|---|
+| 1. M12.13 تعريب «آخر يوم» في «رموز الخصم» | `3fbb7c5` | `Coupons.test.tsx` فشل أولًا (حقل `type="date"`) ثم نجح `1/1` |
+| 2. M12.14 اختبار e2e لعرض الساعات بلا اتصال | `8b293bc` | `offline.spec.ts` على `chromium-desktop` و`iphone-13`: `2/2` (الكاشير يُرفض وتبقى السلة، المالك يحفظ ويزامن) |
+| 3. M13.1 خادم وإعدادات المنيو العام + QR | `acfd8cb`، `d69e101` | `test_storefront_public.py` + `test_rls.py` فشلا (404) ثم `8/8`؛ `StorefrontSettingsPage.test.tsx` فشل ثم `1/1`؛ `0032_storefront`؛ إصلاح `slug` بآخر 12 خانة عشوائية من UUIDv7 |
+| 4. M13.2 واجهة المنيو العام `/s/:slug` | `11d5afe` | `PublicMenuPage.test.tsx` فشل ثم `1/1`؛ حزمة `PublicMenuPage` المضغوطة `4.12 kB` (والأساسية `87.08 kB` gzip) |
+| 5. M13.3 الطلب أونلاين + «الطلبات» + تتبع الحالة (المسار 18) | `fab5e36` | `test_online_orders.py` + `test_rls.py` فشلا (404) ثم `8/8`؛ `OnlineOrdersPage.test.tsx` فشل ثم `1/1`؛ `0033_online_orders`؛ e2e `storefront.spec.ts` `3/3` على Chromium وWebKit وiPhone 13 |
+
+**الخطوة التالية بالضبط:** **M13.4–M13.6** (الدفع على الطاولة من QR، والحجز أونلاين وحساب العميل، والتوصيل ومن السيارة وتوقف الصلاة ووضع رمضان وPWA الخاص). أول ملف: `services/api/app/storefront/orders.py` و`apps/web/src/storefront/`. أول أمر: `cd C:\Users\Shaki\Downloads\riwaq\riwaq` ثم `git fetch origin && git status`.
 
 ### دفعة 2026-12-16: المساعدون للقراءة فقط، M12.9 ثغرة العروض، M12.10، M12.6 «ملخص الصباح»، e2e الكامل
 **بداية الجلسة:** `git status` فارغ، HEAD = origin/dev = `8b9f7b3`.
@@ -684,7 +698,7 @@ infra/               docker-compose.yml, api.Dockerfile, web.Dockerfile, nginx.c
 
 ## ملحق: نسخة حرفية من `.agent/` (غير مرفوع إلى Git)
 ### `.agent/state.json`
-{"current_item":"M10 end: full e2e, then M11","last_full_suite":"M10 full e2e 559/561 on 83aafb1","last_full_suite":"M9 end 531 passed (6 = new M10.1 test failing first)","cycle":24,"last_full_suite":"M8.11 470/471 on dc064c7","open_items":"M9.4-M18"}
+{"current_item":"M13.4 pay at table from QR","last_full_suite":"M12 full e2e 717/717 on 890e36c (1 worker); API 598 passed","cycle":35,"open_items":"M13.4-M18"}
 
 ### `.agent/checklist.md`
 # Checklist (local only — never committed)
@@ -892,6 +906,18 @@ M13 المنيو العام · M14 تقارير · M15 الموقع التسوي
 | M12.7 | gift cards and codes refused offline («بطاقات الهدايا ورموز الخصم تحتاج اتصالًا بالإنترنت») | منجز بدليل 2026-12-14 (`132e8d9`) |
 | M12.8 | cancel an issued gift card (reason, only what is left, drawer) | منجز بدليل 2026-12-14 (`4022e57`) |
 | M12.6 | «ملخص الصباح»: one model request a day per shop, server-written lines, fallback | منجز بدليل 2026-12-16 (`b277a70`، `890e36c`) |
+| M12.13 | coupons «آخر يوم» uses Arabic DateInput | منجز بدليل 2026-12-16 (`3fbb7c5`) |
+| M12.14 | e2e: offline hours promotion needs a manager | منجز بدليل 2026-12-16 (`8b293bc`) |
+
+## M13 — public menu and online ordering (split 2026-12-16, PRD 13.7, 13.3, 18.2 path 18)
+| id | item | status |
+|---|---|---|
+| M13.1 | storefront settings (slug, on/off, hours, cutoff, Eastern digits, welcome), shop + table QR, public read API (RLS, sanitized, rate limited) | منجز بدليل 2026-12-16 (`acfd8cb`، `d69e101`) |
+| M13.2 | public menu page /s/:slug: brand, open/closed, sections, Arabic search, cart with notes, Eastern digits option | منجز بدليل 2026-12-16 (`11d5afe`) |
+| M13.3 | online order (pickup / at the table, pay on receipt) + merchant «الطلبات» accept/reject/ready + guest tracking by number (path 18) | منجز بدليل 2026-12-16 (`fab5e36`) |
+| M13.4 | pay at table from QR (split, tip) — needs a payment gateway adapter | مفتوح |
+| M13.5 | online booking (tables, appointments) + optional customer account | مفتوح |
+| M13.6 | delivery and drive-thru orders, prayer pause, Ramadan mode, branded PWA | مفتوح |
 
 ## UX-1 — owner walkthrough fixes (2026-11-29)
 | id | item | status |

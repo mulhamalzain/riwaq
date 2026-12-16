@@ -13,7 +13,8 @@ test('path 18: public menu pickup order -> merchant accepts and marks ready -> g
   await expect(page.getByRole('heading', { level: 1, name: 'المنيو العام' })).toBeVisible();
   await expectNothingClipped(page, 'storefront settings');
 
-  await page.getByLabel('رابط المنيو').fill('e2e-menu-cafe');
+  const slug = `e2e-menu-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
+  await page.getByLabel('رابط المنيو').fill(slug);
   await page.getByRole('button', { name: 'حفظ الإعدادات' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'حُفظت إعدادات المنيو العام.' })).toBeVisible();
 
@@ -21,7 +22,7 @@ test('path 18: public menu pickup order -> merchant accepts and marks ready -> g
   const guest = await context.browser()!.newContext();
   try {
     const gPage = await guest.newPage();
-    await gPage.goto('/s/e2e-menu-cafe');
+    await gPage.goto(`/s/${slug}`);
     await expect(gPage.getByRole('heading', { level: 1, name: 'مقهى المنيو العام' })).toBeVisible();
     await expect(gPage.getByText('مفتوح الآن')).toBeVisible();
     await expectNothingClipped(gPage, 'public menu');
