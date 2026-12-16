@@ -124,6 +124,11 @@ const GiftCardsPage = withShell(() =>
     default: () => <s.AppShell><m.GiftCardsPage /></s.AppShell>,
   })),
 );
+const StorefrontSettingsPage = withShell(() =>
+  Promise.all([import('./storefront/StorefrontSettingsPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.StorefrontSettingsPage /></s.AppShell>,
+  })),
+);
 
 const StatementPage = withShell(() =>
   Promise.all([import('./credit/StatementPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
@@ -197,6 +202,7 @@ if (root) {
             <Route path="/transfers/:transferId" element={<RequireSession need="tenant"><TransferPage /></RequireSession>} />
             <Route path="/branches" element={<RequireSession need="tenant"><BranchesPage /></RequireSession>} />
             <Route path="/loyalty" element={<RequireSession need="tenant"><LoyaltyPage /></RequireSession>} />
+            <Route path="/storefront" element={<RequireSession need="tenant"><StorefrontSettingsPage /></RequireSession>} />
             <Route path="/gift-cards" element={<RequireSession need="tenant"><GiftCardsPage /></RequireSession>} />
             <Route path="/stock/reorder" element={<RequireSession need="tenant"><ReorderPage /></RequireSession>} />
             <Route path="/products/tools" element={<RequireSession need="tenant"><CatalogToolsPage /></RequireSession>} />

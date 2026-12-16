@@ -21,11 +21,8 @@ import { useDesigner } from './store';
 interface Draft { draft_version: number; published_version: number; config: TenantConfig }
 interface Version { version: number; source: string; created_at: string; by: string }
 
-const TABS = ['fields', 'cashier', 'logo', 'home', 'advanced'] as const;
-/** The public menu is built in M13; until then its settings have no tab (owner, 2026-12-01).
- * The panel stays reachable at ?tab=menu so its tests keep running. */
-const UNLISTED = 'menu';
-type Tab = (typeof TABS)[number] | typeof UNLISTED;
+const TABS = ['fields', 'cashier', 'menu', 'logo', 'home', 'advanced'] as const;
+type Tab = (typeof TABS)[number];
 
 /** Designer (PRD 9.4) as clear tabs: one tab, one task. */
 export function DesignerPage() {
@@ -38,7 +35,7 @@ export function DesignerPage() {
   const [changes, setChanges] = useState<string[]>([]);
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab') ?? params.get('panel'); // ?panel=logo from the assistant's «خذني إلى هناك»
-  const tab: Tab = asked === UNLISTED ? UNLISTED : (TABS.find((x) => x === asked) ?? 'fields');
+  const tab: Tab = TABS.find((x) => x === asked) ?? 'fields';
 
   const draft = useQuery({ queryKey: ['designer-draft'], queryFn: () => api<Draft>('/config/draft'), refetchOnWindowFocus: false });
   const versions = useQuery({ queryKey: ['designer-versions'], queryFn: () => api<{ items: Version[] }>('/config/versions') });
@@ -165,14 +162,14 @@ export function DesignerPage() {
       {/* Wraps on small screens: every tab stays readable. */}
       <div role="tablist" aria-label={t('designer.title')} onKeyDown={onTabKey} className="flex flex-wrap gap-2">
         {TABS.map((x) => (
-          <button key={x} id={`tab-${x}`} type="button" role="tab" aria-selected={tab === x} aria-controls="designer-panel" tabIndex={tab === x || (tab === UNLISTED && x === TABS[0]) ? 0 : -1} onClick={() => choose(x)}
+          <button key={x} id={`tab-${x}`} type="button" role="tab" aria-selected={tab === x} aria-controls="designer-panel" tabIndex={tab === x ? 0 : -1} onClick={() => choose(x)}
             className="min-h-11 grow basis-36 rounded-button border border-border px-3 py-2 text-base text-text hover:bg-surface-2 aria-selected:border-primary aria-selected:bg-primary-tint aria-selected:font-semibold aria-selected:text-primary">
             {t(`designer.tabs.${x}`)}
           </button>
         ))}
       </div>
 
-      <div id="designer-panel" role="tabpanel" {...(tab === UNLISTED ? { 'aria-label': t('designer.tabs.menu') } : { 'aria-labelledby': `tab-${tab}` })}>
+      <div id="designer-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'fields' ? <FieldsTab config={config} run={run} /> : null}
         {tab === 'cashier' ? (
           <div className="grid gap-4 lg:grid-cols-2">

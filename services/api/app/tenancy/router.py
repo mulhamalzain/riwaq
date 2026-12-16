@@ -130,9 +130,10 @@ async def create_tenant(
             extra={"fields": {"needs": VALIDATION_MESSAGES["invalid"]}},
         )
     tenant_id = uuid7()
+    default_slug = f"s-{tenant_id.hex[:10]}"
     await db.execute(
-        text("insert into tenants (id, name, business_type) values (:id, :n, :b)"),
-        {"id": tenant_id, "n": body.name, "b": body.business_type},
+        text("insert into tenants (id, name, business_type, slug) values (:id, :n, :b, :s)"),
+        {"id": tenant_id, "n": body.name, "b": body.business_type, "s": default_slug},
     )
     # From here on the transaction acts inside the new tenant (RLS applies).
     await bind_tenant(db, tenant_id)

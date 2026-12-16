@@ -40,8 +40,8 @@ for (const c of CASES) {
     await openNav(page, 'المصمّم');
     const region = page.getByRole('region', { name: 'معرض الشاشات الجاهزة' });
     await expect(region).toBeVisible();
-    // The public menu is built in M13: until then the designer does not offer it (owner, 2026-12-01).
-    await expect(page.getByRole('tab')).toHaveText(['الشاشات والحقول', 'الكاشير والإيصال', 'الشعار', 'الرئيسية', 'متقدم']);
+    // M13: the public menu tab is now built and shown in the designer.
+    await expect(page.getByRole('tab')).toHaveText(['الشاشات والحقول', 'الكاشير والإيصال', 'المنيو', 'الشعار', 'الرئيسية', 'متقدم']);
     for (const g of gallery.items) {
       const add = region.getByRole('button', { name: `أضف شاشة ${g.title}` });
       // A new shop already has the screens of its business (M9.1): shown as «مضافة», not offered

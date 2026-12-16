@@ -3,6 +3,7 @@ import type { TenantConfig } from '@riwaq/config-schema';
 import tokens from '../../../../packages/brand/tokens.json';
 import { Card, IconButton } from '@riwaq/ui';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { brandForWhiteText } from '../lib/contrast';
 import { useCatalog } from '../pos/api';
 import { orderCategories } from '../pos/layout';
@@ -59,6 +60,9 @@ export function MenuPanel({ config, run }: { config: TenantConfig; run: Run }) {
             </ol>
           )}
         </div>
+        <Link to="/storefront" className="text-sm font-medium text-primary underline">
+          {t('storefrontSettings.title')}
+        </Link>
       </Card>
     </section>
   );

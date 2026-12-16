@@ -137,6 +137,14 @@ MESSAGES: Final[dict[str, str]] = {
     "INVALID_CR": "رقم السجل التجاري غير صحيح. يتكوّن من 10 أرقام.",
     "MASTER_KEY_MISSING": "إعدادات التوقيع غير مكتملة. تواصل مع الدعم.",
     "BAD_SALE_TIME": "وقت العملية غير صحيح. تحقق من ساعة الجهاز.",
+    "STOREFRONT_SLUG_TAKEN": "هذا الرابط مستخدم لمحل آخر. اختر رابطًا مختلفًا.",
+    "STOREFRONT_SLUG_INVALID": (
+        "اكتب رابطًا من حروف إنجليزية صغيرة وأرقام وشرطة فقط (3 إلى 60 خانة)."
+    ),
+    "STOREFRONT_HOURS_INVALID": "حدد وقت الفتح ووقت الإغلاق معًا.",
+    "STOREFRONT_CLOSED": "المحل مغلق حاليًا ولا يستقبل طلبات.",
+    "ONLINE_ORDER_CLOSED": "لا يمكن تعديل هذا الطلب الآن.",
+    "REJECT_REASON_REQUIRED": "اكتب سبب رفض الطلب.",
 }
 
 VALIDATION_MESSAGES: Final[dict[str, str]] = {
