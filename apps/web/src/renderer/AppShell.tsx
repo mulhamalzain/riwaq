@@ -91,6 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const seesRecipes = useSession((st) => (st.me?.profile.recipes ?? false) && (st.me?.permissions.includes('catalog.edit') ?? false));
   // M11.11: owners and managers manage branches.
   const managesBranches = useSession((st) => st.me?.permissions.includes('branches.manage') ?? false);
+  const managesOrders = useSession((st) => st.me?.permissions.includes('orders.manage') ?? false);
   // M12.1: the owner sets the shop's loyalty program.
   const setsLoyalty = useSession((st) => st.me?.permissions.includes('settings.edit') ?? false);
   const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
@@ -124,6 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ...(seesRecipes ? [{ to: '/recipes', icon: 'recipes', label: t('nav.recipes') }] : []),
       ...(managesBranches ? [{ to: '/branches', icon: 'branches', label: t('nav.branches') }] : []),
       ...(setsLoyalty ? [{ to: '/loyalty', icon: 'loyalty', label: t('nav.loyalty') }] : []),
+      ...(managesOrders ? [{ to: '/orders', icon: 'receipt', label: t('nav.orders') }] : []),
       ...(setsLoyalty ? [{ to: '/storefront', icon: 'branches', label: t('nav.storefront') }] : []),
       // M12.3: gift cards are sold at the till.
       ...(showPos ? [{ to: '/gift-cards', icon: 'gift', label: t('nav.giftCards') }] : []),

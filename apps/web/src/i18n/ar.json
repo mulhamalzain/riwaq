@@ -1318,6 +1318,54 @@
     "currency": "ر.س",
     "notFoundTitle": "المنيو غير متاح",
     "notFoundText": "تأكد من الرابط، أو ربما أوقف صاحب المحل المنيو العام.",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "checkoutTitle": "إتمام الطلب",
+    "fulfillment": "طريقة الاستلام",
+    "pickup": "استلام من المحل",
+    "atTable": "على الطاولة ({{name}})",
+    "customerName": "الاسم",
+    "customerPhone": "رقم الجوال",
+    "orderNote": "ملاحظات على الطلب",
+    "payOnReceipt": "الدفع عند الاستلام",
+    "submitOrder": "إرسال الطلب",
+    "nameRequired": "اكتب اسمك.",
+    "phoneError": "اكتب رقم جوال سعوديًا صحيحًا. مثال: 05xxxxxxxx"
+  },
+  "trackOrder": {
+    "title": "تتبع الطلب رقم {{number}}",
+    "subtitle": "تُحدَّث الحالة تلقائيًا كل بضع ثوانٍ.",
+    "prepMinutes": "الوقت المتوقع للتجهيز: {{minutes}} دقيقة",
+    "rejectReason": "سبب الرفض: {{reason}}",
+    "backToMenu": "العودة إلى المنيو",
+    "items": "الأصناف",
+    "status": {
+      "new": "جديد",
+      "accepted": "مقبول",
+      "preparing": "قيد التجهيز",
+      "ready": "جاهز",
+      "completed": "مكتمل",
+      "rejected": "ملغى"
+    }
+  },
+  "onlineOrders": {
+    "title": "الطلبات",
+    "hint": "طلبات العملاء من المنيو العام: اقبل الطلب أو ارفضه وتابع تجهيزه.",
+    "empty": "لا توجد طلبات أونلاين بعد.",
+    "orderNumber": "طلب رقم {{number}}",
+    "pickup": "استلام من المحل",
+    "table": "طاولة: {{name}}",
+    "prepMinutes": "وقت التجهيز (دقيقة)",
+    "accept": "قبول الطلب",
+    "reject": "رفض الطلب",
+    "rejectTitle": "رفض الطلب رقم {{number}}",
+    "rejectReason": "سبب الرفض",
+    "rejectReasonError": "اكتب سبب رفض الطلب.",
+    "confirmReject": "تأكيد الرفض",
+    "startPrep": "بدء التجهيز",
+    "markReady": "جاهز للاستلام",
+    "markDone": "تم التسليم",
+    "acceptedNotice": "قُبل الطلب رقم {{number}}.",
+    "rejectedNotice": "رُفض الطلب رقم {{number}}.",
+    "updatedNotice": "حُدّثت حالة الطلب رقم {{number}}."
   }
 }

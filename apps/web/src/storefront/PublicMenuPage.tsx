@@ -2,15 +2,16 @@ import { Minus, Plus, ShoppingBag, Trash } from '@phosphor-icons/react';
 import { Button, Card, Chip, Dialog, EmptyState, IconButton, Skeleton, TextField } from '@riwaq/ui';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import tokens from '../../../../packages/brand/tokens.json';
 import { formatClock } from '../branches/clock';
-import { ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { brandForWhiteText } from '../lib/contrast';
+import { normalizeDigits } from '../lib/digits';
 import { computeTotals } from '../pos/money';
 import { pricedCart } from '../pos/promotions';
 import { matches } from '../pos/search';
-import { usePublicStorefront, type PublicProduct } from './api';
+import { usePublicStorefront, type OnlineOrder, type PublicProduct } from './api';
 import { formatPublicNumber, formatPublicPrice } from './format';
 
 const ON_BRAND = tokens.light['on-primary'];
@@ -24,6 +25,7 @@ export interface PublicCartLine {
 /** M13.2 (PRD 13.7): customer-facing public menu at /s/:slug (optionally bound to ?table=id). */
 export function PublicMenuPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { slug = '' } = useParams();
   const [searchParams] = useSearchParams();
   const tableId = searchParams.get('table');
@@ -36,6 +38,12 @@ export function PublicMenuPage() {
   const [draftNote, setDraftNote] = useState('');
   const [cart, setCart] = useState<PublicCartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [fulfillment, setFulfillment] = useState<'pickup' | 'table'>('pickup');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [orderNote, setOrderNote] = useState('');
+  const [orderError, setOrderError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const data = query.data;
   const eastern = data?.shop.eastern_digits ?? false;
@@ -88,6 +96,45 @@ export function PublicMenuPage() {
         .map((l, i) => (i === index ? { ...l, qty: l.qty + delta } : l))
         .filter((l) => l.qty > 0),
     );
+  }
+
+  async function submitOrder(): Promise<boolean> {
+    if (cart.length === 0 || submitting) return false;
+    setOrderError('');
+    if (!customerName.trim()) {
+      setOrderError(t('publicMenu.nameRequired'));
+      return false;
+    }
+    const phone = normalizeDigits(customerPhone);
+    if (!/^05\d{8}$/.test(phone)) {
+      setOrderError(t('publicMenu.phoneError'));
+      return false;
+    }
+    const chosenMode = data?.table ? fulfillment : 'pickup';
+    setSubmitting(true);
+    try {
+      const order = await api<OnlineOrder>(`/storefront/public/${encodeURIComponent(slug)}/orders`, {
+        method: 'POST',
+        body: {
+          fulfillment: chosenMode,
+          table_id: chosenMode === 'table' ? data?.table?.id : null,
+          customer_name: customerName.trim(),
+          customer_phone: phone,
+          note: orderNote.trim(),
+          idempotency_key: crypto.randomUUID(),
+          items: cart.map((c) => ({ product_id: c.product.id, qty: c.qty, note: c.note })),
+        },
+      });
+      setCart([]);
+      setCartOpen(false);
+      navigate(`/s/${slug}/orders/${order.order_number}`);
+      return true;
+    } catch (err) {
+      setOrderError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (query.isLoading) {
@@ -341,11 +388,15 @@ export function PublicMenuPage() {
 
       <Dialog
         open={cartOpen}
-        onOpenChange={setCartOpen}
+        onOpenChange={(open) => {
+          setCartOpen(open);
+          if (open && table) setFulfillment('table');
+          if (!open) setOrderError('');
+        }}
         title={t('publicMenu.cartTitle')}
-        confirmLabel={t('publicMenu.close')}
+        confirmLabel={cart.length > 0 ? t('publicMenu.submitOrder') : t('publicMenu.close')}
         cancelLabel={t('publicMenu.close')}
-        onConfirm={() => true}
+        onConfirm={() => (cart.length > 0 ? submitOrder() : true)}
       >
         {cart.length === 0 ? (
           <p className="text-text-muted">{t('publicMenu.emptyCart')}</p>
@@ -396,6 +447,53 @@ export function PublicMenuPage() {
                 <span>{t('publicMenu.currency')}</span>
               </span>
             </div>
+            {table ? (
+              <fieldset className="flex flex-col gap-2 pt-1">
+                <legend className="text-sm font-medium text-text">{t('publicMenu.fulfillment')}</legend>
+                <label className="inline-flex min-h-11 items-center gap-2 text-sm text-text">
+                  <input
+                    type="radio"
+                    name="fulfillment"
+                    checked={fulfillment === 'table'}
+                    onChange={() => setFulfillment('table')}
+                    className="size-4 accent-primary"
+                  />
+                  {t('publicMenu.atTable', { name: table.name })}
+                </label>
+                <label className="inline-flex min-h-11 items-center gap-2 text-sm text-text">
+                  <input
+                    type="radio"
+                    name="fulfillment"
+                    checked={fulfillment === 'pickup'}
+                    onChange={() => setFulfillment('pickup')}
+                    className="size-4 accent-primary"
+                  />
+                  {t('publicMenu.pickup')}
+                </label>
+              </fieldset>
+            ) : null}
+            <TextField
+              label={t('publicMenu.customerName')}
+              maxLength={120}
+              value={customerName}
+              onChange={(e) => { setCustomerName(e.target.value); setOrderError(''); }}
+            />
+            <TextField
+              label={t('publicMenu.customerPhone')}
+              hint={t('auth.phoneHint')}
+              inputMode="tel"
+              dir="ltr"
+              value={customerPhone}
+              onChange={(e) => { setCustomerPhone(e.target.value); setOrderError(''); }}
+            />
+            <TextField
+              label={t('publicMenu.orderNote')}
+              maxLength={240}
+              value={orderNote}
+              onChange={(e) => setOrderNote(e.target.value)}
+            />
+            <p className="text-xs text-text-muted">{t('publicMenu.payOnReceipt')}</p>
+            {orderError ? <p role="alert" className="text-sm text-danger">{orderError}</p> : null}
           </div>
         )}
       </Dialog>

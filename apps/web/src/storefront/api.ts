@@ -89,3 +89,56 @@ export function usePublicStorefront(slug: string, tableId: string | null) {
     retry: false,
   });
 }
+
+export type OnlineOrderStatus = 'new' | 'accepted' | 'preparing' | 'ready' | 'completed' | 'rejected';
+
+export interface OnlineOrderItem {
+  product_id: string;
+  name: string;
+  qty: number;
+  unit_price: number;
+  net: number;
+  vat: number;
+  gross: number;
+  note: string;
+}
+
+export interface OnlineOrder {
+  id: string;
+  order_number: number;
+  status: OnlineOrderStatus;
+  fulfillment: 'pickup' | 'table';
+  table_name: string | null;
+  prep_minutes: number | null;
+  reject_reason: string;
+  note: string;
+  net: number;
+  vat: number;
+  gross: number;
+  items: OnlineOrderItem[];
+  created_at: string;
+  customer_name?: string;
+  customer_phone?: string;
+}
+
+export function useOnlineOrders() {
+  return useQuery({
+    queryKey: ['storefront', 'orders'],
+    queryFn: () => api<{ items: OnlineOrder[] }>('/storefront/orders'),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useTrackOrder(slug: string, orderNumber: string) {
+  return useQuery({
+    queryKey: ['storefront', 'track', slug, orderNumber],
+    queryFn: () =>
+      api<OnlineOrder>(`/storefront/public/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderNumber)}`),
+    enabled: Boolean(slug) && /^\d+$/.test(orderNumber),
+    refetchInterval: (query) => {
+      const st = query.state.data?.status;
+      return st === 'completed' || st === 'rejected' ? false : 5_000;
+    },
+    retry: false,
+  });
+}

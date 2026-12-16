@@ -132,6 +132,14 @@ const StorefrontSettingsPage = withShell(() =>
 const PublicMenuPage = lazy(() =>
   import('./storefront/PublicMenuPage').then((m) => ({ default: m.PublicMenuPage })),
 );
+const TrackOrderPage = lazy(() =>
+  import('./storefront/TrackOrderPage').then((m) => ({ default: m.TrackOrderPage })),
+);
+const OnlineOrdersPage = withShell(() =>
+  Promise.all([import('./storefront/OnlineOrdersPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.OnlineOrdersPage /></s.AppShell>,
+  })),
+);
 
 const StatementPage = withShell(() =>
   Promise.all([import('./credit/StatementPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
@@ -165,6 +173,7 @@ if (root) {
             <Route path="/" element={<App />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/s/:slug" element={<PublicMenuPage />} />
+            <Route path="/s/:slug/orders/:orderNumber" element={<TrackOrderPage />} />
             <Route
               path="/onboarding"
               element={
@@ -207,6 +216,7 @@ if (root) {
             <Route path="/branches" element={<RequireSession need="tenant"><BranchesPage /></RequireSession>} />
             <Route path="/loyalty" element={<RequireSession need="tenant"><LoyaltyPage /></RequireSession>} />
             <Route path="/storefront" element={<RequireSession need="tenant"><StorefrontSettingsPage /></RequireSession>} />
+            <Route path="/orders" element={<RequireSession need="tenant"><OnlineOrdersPage /></RequireSession>} />
             <Route path="/gift-cards" element={<RequireSession need="tenant"><GiftCardsPage /></RequireSession>} />
             <Route path="/stock/reorder" element={<RequireSession need="tenant"><ReorderPage /></RequireSession>} />
             <Route path="/products/tools" element={<RequireSession need="tenant"><CatalogToolsPage /></RequireSession>} />
