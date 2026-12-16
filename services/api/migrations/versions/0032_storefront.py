@@ -20,7 +20,7 @@ CURRENT_TENANT = "nullif(current_setting('app.tenant_id', true), '')::uuid"
 def upgrade() -> None:
     op.execute("alter table tenants add column slug text")
     op.execute(
-        "update tenants set slug = 's-' || substring(replace(id::text, '-', '') from 1 for 10) "
+        "update tenants set slug = 's-' || substring(replace(id::text, '-', '') from 21 for 12) "
         "where slug is null"
     )
     op.execute(

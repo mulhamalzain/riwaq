@@ -127,7 +127,7 @@ async def _ensure_slug(db: AsyncSession, tenant_id: uuid.UUID) -> str:
     ).scalar()
     if slug:
         return str(slug)
-    generated = f"s-{tenant_id.hex[:10]}"
+    generated = f"s-{tenant_id.hex[-12:]}"
     await db.execute(
         text("update tenants set slug=:s where id=:id and slug is null"),
         {"s": generated, "id": tenant_id},

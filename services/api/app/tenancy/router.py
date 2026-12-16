@@ -130,7 +130,7 @@ async def create_tenant(
             extra={"fields": {"needs": VALIDATION_MESSAGES["invalid"]}},
         )
     tenant_id = uuid7()
-    default_slug = f"s-{tenant_id.hex[:10]}"
+    default_slug = f"s-{tenant_id.hex[-12:]}"
     await db.execute(
         text("insert into tenants (id, name, business_type, slug) values (:id, :n, :b, :s)"),
         {"id": tenant_id, "n": body.name, "b": body.business_type, "s": default_slug},
