@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../lib/api';
+import { DateInput } from '../renderer/DateInput';
 import { formatDate, parseRiyals } from '../renderer/format';
 import { useCoupons, type CouponRow } from '../gifts/api';
 
@@ -47,6 +48,7 @@ function AddCoupon({ onSaved }: { onSaved: (message: string) => Promise<unknown>
     return false;
   }
   const edit = (set: (v: string) => void) => (e: { target: { value: string } }) => { set(e.target.value); setError(''); };
+  const pick = (set: (v: string) => void) => (v: string | null) => { set(v ?? ''); setError(''); };
 
   return (
     <Dialog open={open} onOpenChange={(next) => {
@@ -67,7 +69,7 @@ function AddCoupon({ onSaved }: { onSaved: (message: string) => Promise<unknown>
         <TextField label={t(kind === 'percent' ? 'coupons.valuePercent' : 'coupons.valueAmount')} inputMode="decimal" dir="ltr" value={value} onChange={edit(setValue)} />
         <TextField label={t('coupons.minOrder')} hint={t('coupons.optional')} inputMode="decimal" dir="ltr" value={min} onChange={edit(setMin)} />
         <TextField label={t('coupons.maxUses')} hint={t('coupons.optional')} inputMode="numeric" dir="ltr" value={uses} onChange={edit(setUses)} />
-        <TextField label={t('coupons.lastDay')} hint={t('coupons.optional')} type="date" value={lastDay} onChange={edit(setLastDay)} />
+        <DateInput kind="date" label={t('coupons.lastDay')} hint={t('coupons.optional')} value={lastDay} onChange={pick(setLastDay)} />
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       </div>
     </Dialog>
