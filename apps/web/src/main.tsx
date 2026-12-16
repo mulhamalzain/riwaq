@@ -129,6 +129,9 @@ const StorefrontSettingsPage = withShell(() =>
     default: () => <s.AppShell><m.StorefrontSettingsPage /></s.AppShell>,
   })),
 );
+const PublicMenuPage = lazy(() =>
+  import('./storefront/PublicMenuPage').then((m) => ({ default: m.PublicMenuPage })),
+);
 
 const StatementPage = withShell(() =>
   Promise.all([import('./credit/StatementPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
@@ -161,6 +164,7 @@ if (root) {
           <Routes>
             <Route path="/" element={<App />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/s/:slug" element={<PublicMenuPage />} />
             <Route
               path="/onboarding"
               element={

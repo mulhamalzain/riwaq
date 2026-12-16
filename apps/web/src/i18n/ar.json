@@ -1291,5 +1291,33 @@
     "tablesQrHint": "كل رمز يفتح المنيو مربوطًا بالطاولة نفسها.",
     "noTables": "لا توجد طاولات مضافة في هذا النشاط.",
     "qrAlt": "رمز QR لـ {{name}}"
+  },
+  "publicMenu": {
+    "openNow": "مفتوح الآن",
+    "closedNow": "مغلق الآن",
+    "cutoffNotice": "توقفت الطلبات قبل الإغلاق",
+    "hours": "ساعات العمل: من {{opens}} إلى {{closes}}",
+    "search": "بحث في المنيو",
+    "allCategories": "الكل",
+    "emptyCatalog": "لا توجد عناصر متاحة الآن.",
+    "noResults": "لا توجد نتائج مطابقة لبحثك.",
+    "add": "أضف",
+    "addAria": "إضافة {{name}}",
+    "addToCart": "أضف إلى السلة",
+    "itemNote": "ملاحظات على الصنف",
+    "itemNoteHint": "مثال: بدون سكر، زيادة صوص",
+    "qty": "الكمية",
+    "increase": "زيادة الكمية",
+    "decrease": "تقليل الكمية",
+    "remove": "حذف",
+    "promoBadge": "عرض: {{name}}",
+    "viewCart": "عرض السلة ({{count}})",
+    "cartTitle": "سلة الطلب",
+    "emptyCart": "السلة فارغة. اختر من القائمة لإضافته.",
+    "total": "الإجمالي",
+    "currency": "ر.س",
+    "notFoundTitle": "المنيو غير متاح",
+    "notFoundText": "تأكد من الرابط، أو ربما أوقف صاحب المحل المنيو العام.",
+    "close": "إغلاق"
   }
 }
