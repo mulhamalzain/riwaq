@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openNav, signupOwner } from './auth-helpers';
+import { loginWithOtp, openNav, randomPhone, signupOwner } from './auth-helpers';
 
 // PRD 18.2 #13 / 15.1: 20 sales without internet -> reconnect -> each sale arrives exactly
 // once (idempotency keys), totals and counts match.
@@ -75,4 +75,85 @@ test('a discount code needs the internet: nothing is queued @api', async ({ page
   await expect(status).toContainText('متصل');
   await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
   await expect(page.locator('article.receipt')).toContainText('لاتيه');
+});
+
+// M12.14 / M12.12 (owner decision 2026-12-16, «يحتاج مديرًا»): a cashier without
+// pos.offline_promotions cannot queue an offline sale carrying an hours promotion;
+// the till shows the Arabic message and keeps the cart, while the owner/manager can.
+test('an hours promotion offline needs a manager: cashier refused, owner queues and syncs @api', async ({ page, context, browser }) => {
+  test.slow(); // owner setup, cashier offline refusal, owner offline queue + sync
+  await signupOwner(page, 'مقهى عروض بلا اتصال', 'cafe');
+  const cashierPhone = randomPhone();
+  const riyadhHour = Number(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hourCycle: 'h23' }).format(new Date()),
+  );
+  const pad = (h: number) => `${String((h + 24) % 24).padStart(2, '0')}:00`;
+  const startTime = pad(riyadhHour - 1);
+  const endTime = pad(riyadhHour + 2);
+
+  const setup = await page.evaluate(
+    async ({ phone, start, end }) => {
+      const csrf = { 'X-Riwaq-CSRF': '1' };
+      const refresh = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: csrf, credentials: 'same-origin' });
+      const { access_token: token } = (await refresh.json()) as { access_token: string };
+      const headers = { ...csrf, 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+      const promo = await fetch('/api/v1/promotions', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({ name: 'ساعة القهوة', kind: 'percent', value: 20, start_time: start, end_time: end }),
+      });
+      const staff = await fetch('/api/v1/staff', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({ phone, display_name: 'كاشير الفترة', role_key: 'cashier' }),
+      });
+      return { promo: promo.status, staff: staff.status };
+    },
+    { phone: cashierPhone, start: startTime, end: endTime },
+  );
+  expect(setup).toEqual({ promo: 201, staff: 201 });
+
+  const cashierCtx = await browser.newContext();
+  try {
+    const cashierPage = await cashierCtx.newPage();
+    await loginWithOtp(cashierPage, cashierPhone);
+    await openNav(cashierPage, 'الكاشير');
+    await cashierPage.getByLabel('المبلغ الافتتاحي').fill('0');
+    await cashierPage.getByRole('button', { name: 'فتح الصندوق' }).click();
+    await cashierPage.getByRole('button', { name: /^لاتيه/ }).click();
+    const cart = cashierPage.getByRole('region', { name: 'السلة' });
+    if (!(await cart.isVisible())) await cashierPage.getByRole('button', { name: /عرض السلة/ }).click();
+    await expect(cart.getByText('عرض «ساعة القهوة»: خصم')).toBeVisible();
+    await cashierPage.getByRole('button', { name: 'دفع', exact: true }).last().click();
+
+    const cashierStatus = cashierPage.getByRole('status', { name: 'حالة الاتصال' });
+    await cashierCtx.setOffline(true);
+    await expect(cashierStatus).toContainText('بدون إنترنت');
+    await cashierPage.getByRole('button', { name: 'تأكيد الدفع' }).click();
+    await expect(
+      cashierPage.getByRole('alert').filter({ hasText: 'عروض الساعات في البيع بلا اتصال تحتاج مديرًا.' }),
+    ).toBeVisible();
+    await expect(cashierStatus).not.toContainText('بانتظار الإرسال');
+  } finally {
+    await cashierCtx.close();
+  }
+
+  await openNav(page, 'الكاشير');
+  await page.getByRole('button', { name: /^لاتيه/ }).click();
+  await page.getByRole('button', { name: 'دفع', exact: true }).last().click();
+  const ownerStatus = page.getByRole('status', { name: 'حالة الاتصال' });
+  await context.setOffline(true);
+  await expect(ownerStatus).toContainText('بدون إنترنت');
+  await page.getByRole('button', { name: 'تأكيد الدفع' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'تعذّر الاتصال. سنحفظ العملية ونرسلها عند عودة الإنترنت.' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'بيعة جديدة' }).click();
+  await expect(ownerStatus).toContainText('عملية واحدة بانتظار الإرسال');
+
+  await context.setOffline(false);
+  await expect(ownerStatus).toContainText('متصل', { timeout: 20_000 });
+  await expect(ownerStatus).not.toContainText('بانتظار الإرسال');
 });
