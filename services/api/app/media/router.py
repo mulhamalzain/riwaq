@@ -16,7 +16,7 @@ from app.core.storage import Storage, tenant_key
 
 router = APIRouter(prefix="/api/v1/media", tags=["media"])
 Member = Annotated[TenantContext, Depends(member())]
-EDIT = ("catalog.edit", "customers.edit", "records.edit")
+EDIT = ("catalog.edit", "customers.edit", "records.edit", "expenses.manage")
 
 
 def _storage(request: Request) -> Storage:

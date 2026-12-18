@@ -5,6 +5,8 @@ from typing import Final
 MESSAGES: Final[dict[str, str]] = {
     "OK": "النظام يعمل.",
     "NOT_FOUND": "غير موجود.",
+    "EXPENSE_VAT_EXCEEDS_AMOUNT": "ضريبة المصروف لا يمكن أن تتجاوز المبلغ الإجمالي.",
+    "EXPENSE_BRANCH_NOT_FOUND": "الفرع غير موجود.",
     "ALREADY_PAID": "دُفعت هذه العملية من قبل.",
     "TABLE_SPOT_TAKEN": "في هذا المكان طاولة أخرى.",
     "TABLE_BUSY": "على هذه الطاولة طلب مفتوح. أضف إليه.",

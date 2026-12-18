@@ -21,6 +21,7 @@ from app.core.messages import message
 from app.core.ratelimit import RateLimiter, RedisRateLimiter
 from app.core.storage import MemoryStorage, S3Storage
 from app.coredata.router import router as coredata_router
+from app.expenses.router import router as expenses_router
 from app.media.router import router as media_router
 from app.pos.catalog_tools import router as catalog_tools_router
 from app.pos.coupons import router as coupons_router
@@ -146,6 +147,7 @@ def create_app(
     app.include_router(morning_router)
     app.include_router(branding_router)
     app.include_router(coredata_router)
+    app.include_router(expenses_router)
     app.include_router(media_router)
     app.include_router(storefront_router)
     app.include_router(manifest_router)

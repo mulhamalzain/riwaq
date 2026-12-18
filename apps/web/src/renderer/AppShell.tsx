@@ -92,6 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // M11.11: owners and managers manage branches.
   const managesBranches = useSession((st) => st.me?.permissions.includes('branches.manage') ?? false);
   const managesOrders = useSession((st) => st.me?.permissions.includes('orders.manage') ?? false);
+  const seesExpenses = useSession((st) => st.me?.permissions.includes('expenses.view') ?? false);
   // M12.1: the owner sets the shop's loyalty program.
   const setsLoyalty = useSession((st) => st.me?.permissions.includes('settings.edit') ?? false);
   const canDesign = useSession((st) => st.me?.permissions.includes('builder.edit') ?? false);
@@ -126,6 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ...(managesBranches ? [{ to: '/branches', icon: 'branches', label: t('nav.branches') }] : []),
       ...(setsLoyalty ? [{ to: '/loyalty', icon: 'loyalty', label: t('nav.loyalty') }] : []),
       ...(managesOrders ? [{ to: '/orders', icon: 'receipt', label: t('nav.orders') }] : []),
+      ...(seesExpenses ? [{ to: '/expenses', icon: 'receipt', label: t('nav.expenses') }] : []),
       ...(setsLoyalty ? [{ to: '/storefront', icon: 'branches', label: t('nav.storefront') }] : []),
       // M12.3: gift cards are sold at the till.
       ...(showPos ? [{ to: '/gift-cards', icon: 'gift', label: t('nav.giftCards') }] : []),
