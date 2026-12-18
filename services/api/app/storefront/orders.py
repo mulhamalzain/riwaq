@@ -27,6 +27,7 @@ from app.core.ratelimit import enforce
 from app.core.types import Phone
 from app.pos.money import Line, compute_line
 from app.pos.promotions import fits, line_off, running
+from app.storefront.prayer import active_prayer_pause
 from app.storefront.router import clean_text, operating_status, resolve_public_tenant
 
 router = APIRouter(prefix="/api/v1/storefront", tags=["storefront-orders"])
@@ -42,8 +43,12 @@ class OnlineOrderItemIn(BaseModel):
 
 
 class OnlineOrderIn(BaseModel):
-    fulfillment: Literal["pickup", "table"]
+    fulfillment: Literal["pickup", "table", "delivery", "curbside"]
     table_id: uuid.UUID | None = None
+    delivery_zone_id: uuid.UUID | None = None
+    delivery_address: str = Field(default="", max_length=300)
+    car_plate: str = Field(default="", max_length=30)
+    car_color: str = Field(default="", max_length=30)
     customer_name: str = Field(min_length=1, max_length=120)
     customer_phone: Phone
     note: str = Field(default="", max_length=240)
@@ -99,6 +104,11 @@ def _public_order_dict(row: Any, items: list[dict[str, Any]]) -> dict[str, Any]:
         "status": str(row.status),
         "fulfillment": str(row.fulfillment),
         "table_name": row.table_name,
+        "delivery_zone_name": getattr(row, "delivery_zone_name", None),
+        "delivery_address": getattr(row, "delivery_address", ""),
+        "delivery_fee_halalas": int(getattr(row, "delivery_fee_halalas", 0) or 0),
+        "car_plate": getattr(row, "car_plate", ""),
+        "car_color": getattr(row, "car_color", ""),
         "prep_minutes": row.prep_minutes,
         "reject_reason": row.reject_reason,
         "note": row.note,
@@ -127,9 +137,23 @@ async def create_public_order(
 ) -> dict[str, Any]:
     await enforce(limiter_of(request), f"sf_order:{_client_ip(request)}", limit=20, window_s=60)
     tenant_id, tenant, settings = await resolve_public_tenant(db, slug)
-    _, accepting = operating_status(
-        settings["opens"], settings["closes"], settings["cutoff_minutes"]
+    if settings["prayer_pause_enabled"]:
+        paused, prayer_name, reopens = active_prayer_pause(
+            settings["prayer_city"], settings["prayer_pause_minutes"]
+        )
+        if paused and prayer_name and reopens:
+            raise AppError("PRAYER_PAUSED", status_code=409, prayer=prayer_name, reopens=reopens)
+    eff_opens = (
+        settings["ramadan_opens"]
+        if settings["ramadan_mode_enabled"] and settings["ramadan_opens"]
+        else settings["opens"]
     )
+    eff_closes = (
+        settings["ramadan_closes"]
+        if settings["ramadan_mode_enabled"] and settings["ramadan_closes"]
+        else settings["closes"]
+    )
+    _, accepting = operating_status(eff_opens, eff_closes, settings["cutoff_minutes"])
     if not accepting:
         raise AppError("STOREFRONT_CLOSED", status_code=422)
 
@@ -162,6 +186,44 @@ async def create_public_order(
             raise AppError("NOT_FOUND", status_code=404)
         table_id = uuid.UUID(str(trow.id))
         table_name = clean_text(str(trow.name))
+
+    delivery_zone_id: uuid.UUID | None = None
+    delivery_zone_name: str | None = None
+    delivery_address = ""
+    delivery_fee_halalas = 0
+    min_order_halalas = 0
+    car_plate = ""
+    car_color = ""
+
+    if body.fulfillment == "delivery":
+        if body.delivery_zone_id is None:
+            raise AppError("DELIVERY_ZONE_INVALID", status_code=422)
+        zrow = (
+            await db.execute(
+                text(
+                    "select id, name, fee_halalas, min_order_halalas from delivery_zones "
+                    "where id=:id and active = true"
+                ),
+                {"id": body.delivery_zone_id},
+            )
+        ).first()
+        if zrow is None:
+            raise AppError("DELIVERY_ZONE_INVALID", status_code=422)
+        delivery_address = clean_text(body.delivery_address)
+        if len(delivery_address) < 3:
+            raise AppError("VALIDATION_ERROR", status_code=422)
+        delivery_zone_id = uuid.UUID(str(zrow.id))
+        delivery_zone_name = clean_text(str(zrow.name))
+        delivery_fee_halalas = int(zrow.fee_halalas)
+        min_order_halalas = int(zrow.min_order_halalas)
+
+    if body.fulfillment == "curbside":
+        if not settings["curbside_enabled"]:
+            raise AppError("CURBSIDE_DISABLED", status_code=422)
+        car_plate = clean_text(body.car_plate)
+        car_color = clean_text(body.car_color)
+        if not car_plate or not car_color:
+            raise AppError("CAR_DETAILS_REQUIRED", status_code=422)
 
     tenant_settings = (
         tenant.settings
@@ -226,6 +288,14 @@ async def create_public_order(
             }
         )
 
+    if body.fulfillment == "delivery" and total_gross < min_order_halalas:
+        raise AppError(
+            "DELIVERY_MIN_ORDER",
+            status_code=422,
+            amount=f"{min_order_halalas / 100:.2f} ر.س",
+        )
+    total_gross += delivery_fee_halalas
+
     await db.execute(
         text("select pg_advisory_xact_lock(hashtext(:k))"),
         {"k": f"online_order:{tenant_id}"},
@@ -242,10 +312,18 @@ async def create_public_order(
             """
             insert into online_orders (
               id, tenant_id, order_number, fulfillment, table_id, table_name,
+              delivery_zone_id, delivery_zone_name, delivery_address, delivery_fee_halalas,
+              car_plate, car_color,
               customer_name, customer_phone, note, status,
               net, vat, gross, idempotency_key
             )
-            values (:id, :t, :num, :ful, :tid, :tn, :cn, :cp, :note, 'new', :net, :vat, :gross, :ik)
+            values (
+              :id, :t, :num, :ful, :tid, :tn,
+              :dzid, :dzn, :daddr, :dfee,
+              :cplate, :ccolor,
+              :cn, :cp, :note, 'new',
+              :net, :vat, :gross, :ik
+            )
             """
         ),
         {
@@ -255,6 +333,12 @@ async def create_public_order(
             "ful": body.fulfillment,
             "tid": table_id,
             "tn": table_name,
+            "dzid": delivery_zone_id,
+            "dzn": delivery_zone_name,
+            "daddr": delivery_address,
+            "dfee": delivery_fee_halalas,
+            "cplate": car_plate,
+            "ccolor": car_color,
             "cn": customer_name,
             "cp": body.customer_phone,
             "note": order_note,

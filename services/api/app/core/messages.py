@@ -152,6 +152,11 @@ MESSAGES: Final[dict[str, str]] = {
     "BOOKING_DISABLED": "الحجز أونلاين غير مفعّل حاليًا.",
     "BOOKING_CLOSED": "لا يمكن تعديل هذا الحجز الآن.",
     "BOOKING_SMS": "تم تأكيد حجزك في {shop} برمز {code} يوم {when}.",
+    "DELIVERY_MIN_ORDER": "الحد الأدنى للطلب في هذه المنطقة {amount}.",
+    "DELIVERY_ZONE_INVALID": "منطقة التوصيل غير متاحة حاليًا.",
+    "CURBSIDE_DISABLED": "الطلب من السيارة غير مفعّل حاليًا.",
+    "CAR_DETAILS_REQUIRED": "أدخل رقم لوحة السيارة ولونها.",
+    "PRAYER_PAUSED": "المتجر متوقف مؤقتًا وقت صلاة {prayer} حتى {reopens}.",
 }
 
 VALIDATION_MESSAGES: Final[dict[str, str]] = {

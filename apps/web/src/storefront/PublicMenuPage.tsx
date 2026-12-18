@@ -1,6 +1,6 @@
 import { Minus, Plus, ShoppingBag, Trash } from '@phosphor-icons/react';
 import { Button, Card, Chip, Dialog, EmptyState, IconButton, Skeleton, TextField } from '@riwaq/ui';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import tokens from '../../../../packages/brand/tokens.json';
@@ -39,7 +39,11 @@ export function PublicMenuPage() {
   const [draftNote, setDraftNote] = useState('');
   const [cart, setCart] = useState<PublicCartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [fulfillment, setFulfillment] = useState<'pickup' | 'table'>('pickup');
+  const [fulfillment, setFulfillment] = useState<'pickup' | 'table' | 'delivery' | 'curbside'>('pickup');
+  const [zoneId, setZoneId] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [carPlate, setCarPlate] = useState('');
+  const [carColor, setCarColor] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [orderNote, setOrderNote] = useState('');
@@ -49,6 +53,17 @@ export function PublicMenuPage() {
   const data = query.data;
   const eastern = data?.shop.eastern_digits ?? false;
   const inclusive = data?.shop.prices_include_vat ?? true;
+
+  useEffect(() => {
+    if (!slug) return;
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = `/api/v1/public/s/${encodeURIComponent(slug)}/manifest.webmanifest`;
+    document.head.appendChild(link);
+    return () => {
+      link.remove();
+    };
+  }, [slug]);
 
   const filteredProducts = useMemo(() => {
     if (!data) return [];
@@ -111,7 +126,17 @@ export function PublicMenuPage() {
       setOrderError(t('publicMenu.phoneError'));
       return false;
     }
-    const chosenMode = data?.table ? fulfillment : 'pickup';
+    const zones = data?.delivery_zones ?? [];
+    const chosenMode = !data?.table && fulfillment === 'table' ? 'pickup' : fulfillment;
+    const chosenZoneId = chosenMode === 'delivery' ? (zoneId || zones[0]?.id || '') : null;
+    if (chosenMode === 'delivery' && (!chosenZoneId || deliveryAddress.trim().length < 3)) {
+      setOrderError(t('errors.required'));
+      return false;
+    }
+    if (chosenMode === 'curbside' && (!carPlate.trim() || !carColor.trim())) {
+      setOrderError(t('errors.required'));
+      return false;
+    }
     setSubmitting(true);
     try {
       const order = await api<OnlineOrder>(`/storefront/public/${encodeURIComponent(slug)}/orders`, {
@@ -119,6 +144,10 @@ export function PublicMenuPage() {
         body: {
           fulfillment: chosenMode,
           table_id: chosenMode === 'table' ? data?.table?.id : null,
+          delivery_zone_id: chosenZoneId,
+          delivery_address: chosenMode === 'delivery' ? deliveryAddress.trim() : '',
+          car_plate: chosenMode === 'curbside' ? carPlate.trim() : '',
+          car_color: chosenMode === 'curbside' ? carColor.trim() : '',
           customer_name: customerName.trim(),
           customer_phone: phone,
           note: orderNote.trim(),
@@ -191,12 +220,20 @@ export function PublicMenuPage() {
               <p className="text-sm opacity-90">{shop.business_type_name}</p>
             </div>
             <Chip tone={shop.accepting_orders ? 'success' : 'warning'}>
-              {shop.accepting_orders
-                ? t('publicMenu.openNow')
-                : shop.open_now
-                  ? t('publicMenu.cutoffNotice')
-                  : t('publicMenu.closedNow')}
+              {shop.prayer_paused
+                ? t('storefrontExtra.prayerPausedBanner', {
+                    prayer: shop.pause_reason ?? '',
+                    reopens: shop.reopens_at ?? '',
+                  })
+                : shop.accepting_orders
+                  ? t('publicMenu.openNow')
+                  : shop.open_now
+                    ? t('publicMenu.cutoffNotice')
+                    : t('publicMenu.closedNow')}
             </Chip>
+            {shop.ramadan_mode_enabled ? (
+              <Chip tone="primary">{t('storefrontExtra.ramadanBadge')}</Chip>
+            ) : null}
           </div>
           {shop.welcome_note ? (
             <p className="text-sm opacity-95 wrap-break-word">{shop.welcome_note}</p>
@@ -471,19 +508,21 @@ export function PublicMenuPage() {
                 <span>{t('publicMenu.currency')}</span>
               </span>
             </div>
-            {table ? (
+            {(table || (data.delivery_zones ?? []).length > 0 || shop.curbside_enabled) ? (
               <fieldset className="flex flex-col gap-2 pt-1">
                 <legend className="text-sm font-medium text-text">{t('publicMenu.fulfillment')}</legend>
-                <label className="inline-flex min-h-11 items-center gap-2 text-sm text-text">
-                  <input
-                    type="radio"
-                    name="fulfillment"
-                    checked={fulfillment === 'table'}
-                    onChange={() => setFulfillment('table')}
-                    className="size-4 accent-primary"
-                  />
-                  {t('publicMenu.atTable', { name: table.name })}
-                </label>
+                {table ? (
+                  <label className="inline-flex min-h-11 items-center gap-2 text-sm text-text">
+                    <input
+                      type="radio"
+                      name="fulfillment"
+                      checked={fulfillment === 'table'}
+                      onChange={() => setFulfillment('table')}
+                      className="size-4 accent-primary"
+                    />
+                    {t('publicMenu.atTable', { name: table.name })}
+                  </label>
+                ) : null}
                 <label className="inline-flex min-h-11 items-center gap-2 text-sm text-text">
                   <input
                     type="radio"
@@ -494,7 +533,71 @@ export function PublicMenuPage() {
                   />
                   {t('publicMenu.pickup')}
                 </label>
+                {(data.delivery_zones ?? []).length > 0 ? (
+                  <label className="inline-flex min-h-11 items-center gap-2 text-sm text-text">
+                    <input
+                      type="radio"
+                      name="fulfillment"
+                      checked={fulfillment === 'delivery'}
+                      onChange={() => setFulfillment('delivery')}
+                      className="size-4 accent-primary"
+                    />
+                    {t('storefrontExtra.delivery')}
+                  </label>
+                ) : null}
+                {shop.curbside_enabled ? (
+                  <label className="inline-flex min-h-11 items-center gap-2 text-sm text-text">
+                    <input
+                      type="radio"
+                      name="fulfillment"
+                      checked={fulfillment === 'curbside'}
+                      onChange={() => setFulfillment('curbside')}
+                      className="size-4 accent-primary"
+                    />
+                    {t('storefrontExtra.curbside')}
+                  </label>
+                ) : null}
               </fieldset>
+            ) : null}
+            {fulfillment === 'delivery' && (data.delivery_zones ?? []).length > 0 ? (
+              <>
+                <label className="flex flex-col gap-1 text-sm text-text">
+                  {t('storefrontExtra.deliveryZone')}
+                  <select
+                    value={zoneId || data.delivery_zones![0]!.id}
+                    onChange={(e) => setZoneId(e.target.value)}
+                    className="min-h-11 rounded-field border border-border-input bg-surface px-3 text-base text-text"
+                  >
+                    {(data.delivery_zones ?? []).map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.name} ({formatPublicPrice(z.fee_halalas, eastern)} {t('publicMenu.currency')})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <TextField
+                  label={t('storefrontExtra.deliveryAddress')}
+                  maxLength={300}
+                  value={deliveryAddress}
+                  onChange={(e) => { setDeliveryAddress(e.target.value); setOrderError(''); }}
+                />
+              </>
+            ) : null}
+            {fulfillment === 'curbside' && shop.curbside_enabled ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField
+                  label={t('storefrontExtra.carPlate')}
+                  maxLength={30}
+                  value={carPlate}
+                  onChange={(e) => { setCarPlate(e.target.value); setOrderError(''); }}
+                />
+                <TextField
+                  label={t('storefrontExtra.carColor')}
+                  maxLength={30}
+                  value={carColor}
+                  onChange={(e) => { setCarColor(e.target.value); setOrderError(''); }}
+                />
+              </div>
             ) : null}
             <TextField
               label={t('publicMenu.customerName')}

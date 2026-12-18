@@ -20,6 +20,13 @@ export interface StorefrontSettings {
   bookings_enabled?: boolean;
   booking_slot_minutes?: number;
   booking_advance_days?: number;
+  curbside_enabled?: boolean;
+  prayer_pause_enabled?: boolean;
+  prayer_city?: string;
+  prayer_pause_minutes?: number;
+  ramadan_mode_enabled?: boolean;
+  ramadan_opens?: string | null;
+  ramadan_closes?: string | null;
   brand_color: string;
   url?: string;
   qr_svg: string;
@@ -42,6 +49,11 @@ export interface PublicShop {
   cutoff_minutes: number;
   open_now: boolean;
   accepting_orders: boolean;
+  prayer_paused?: boolean;
+  pause_reason?: string | null;
+  reopens_at?: string | null;
+  ramadan_mode_enabled?: boolean;
+  curbside_enabled?: boolean;
   item_singular: string;
   item_plural: string;
 }
@@ -68,11 +80,20 @@ export interface PublicProduct {
   details: PublicProductDetail[];
 }
 
+export interface DeliveryZone {
+  id: string;
+  name: string;
+  fee_halalas: number;
+  min_order_halalas: number;
+  active?: boolean;
+}
+
 export interface PublicStorefront {
   shop: PublicShop;
   categories: PublicCategory[];
   products: PublicProduct[];
   promotions: LivePromotion[];
+  delivery_zones?: DeliveryZone[];
   table: { id: string; name: string } | null;
 }
 
@@ -110,8 +131,13 @@ export interface OnlineOrder {
   id: string;
   order_number: number;
   status: OnlineOrderStatus;
-  fulfillment: 'pickup' | 'table';
+  fulfillment: 'pickup' | 'table' | 'delivery' | 'curbside';
   table_name: string | null;
+  delivery_zone_name?: string | null;
+  delivery_address?: string;
+  delivery_fee_halalas?: number;
+  car_plate?: string;
+  car_color?: string;
   prep_minutes: number | null;
   reject_reason: string;
   note: string;

@@ -145,7 +145,11 @@ export function OnlineOrdersPage() {
                   <span>
                     {order.fulfillment === 'table' && order.table_name
                       ? t('onlineOrders.table', { name: order.table_name })
-                      : t('onlineOrders.pickup')}
+                      : order.fulfillment === 'delivery'
+                        ? `${t('storefrontExtra.delivery')}: ${order.delivery_zone_name ?? ''} — ${order.delivery_address ?? ''}`
+                        : order.fulfillment === 'curbside'
+                          ? `${t('storefrontExtra.curbside')}: ${order.car_plate ?? ''} (${order.car_color ?? ''})`
+                          : t('onlineOrders.pickup')}
                   </span>
                   {order.customer_name ? <span>{order.customer_name}</span> : null}
                   {order.customer_phone ? <span dir="ltr">{order.customer_phone}</span> : null}

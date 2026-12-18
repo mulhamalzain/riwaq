@@ -43,6 +43,7 @@ from app.storefront.bookings import merchant_bookings_router, public_bookings_ro
 from app.storefront.customer_portal import router as customer_portal_router
 from app.storefront.orders import router as storefront_orders_router
 from app.storefront.pay_at_table import router as pay_at_table_router
+from app.storefront.router import manifest_router
 from app.storefront.router import router as storefront_router
 from app.tenancy.router import router as tenancy_router
 from app.zatca.router import router as zatca_router
@@ -147,6 +148,7 @@ def create_app(
     app.include_router(coredata_router)
     app.include_router(media_router)
     app.include_router(storefront_router)
+    app.include_router(manifest_router)
     app.include_router(storefront_orders_router)
     app.include_router(pay_at_table_router)
     app.include_router(public_bookings_router)

@@ -35,13 +35,16 @@ from app.config_engine.validate import live
 from app.core import audit
 from app.core.deps import TenantContext, UserDb, limiter_of, member, public, require
 from app.core.errors import AppError
+from app.core.ids import uuid7
 from app.core.ratelimit import enforce
 from app.core.storage import Storage, tenant_key
 from app.db.tenancy import bind_tenant
 from app.pos.promotions import terms as promotion_terms
+from app.storefront.prayer import SAUDI_CITIES, active_prayer_pause
 from app.zatca.service import qr_svg
 
 router = APIRouter(prefix="/api/v1/storefront", tags=["storefront"])
+manifest_router = APIRouter(prefix="/api/v1/public/s", tags=["storefront"])
 
 Member = Annotated[TenantContext, Depends(member())]
 Editor = Annotated[TenantContext, Depends(require("settings.edit"))]
@@ -122,6 +125,21 @@ class StorefrontSettingsIn(BaseModel):
     bookings_enabled: bool = False
     booking_slot_minutes: int = Field(default=60, ge=15, le=240)
     booking_advance_days: int = Field(default=14, ge=1, le=90)
+    curbside_enabled: bool = False
+    prayer_pause_enabled: bool = False
+    prayer_city: str = Field(default="riyadh", max_length=30)
+    prayer_pause_minutes: int = Field(default=20, ge=10, le=45)
+    ramadan_mode_enabled: bool = False
+    ramadan_opens: str | None = None
+    ramadan_closes: str | None = None
+    ramadan_category_ids: list[str] = Field(default_factory=list, max_length=50)
+
+
+class DeliveryZoneIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    fee_halalas: int = Field(default=0, ge=0, le=100_000)
+    min_order_halalas: int = Field(default=0, ge=0, le=1_000_000)
+    active: bool = True
 
 
 async def _ensure_slug(db: AsyncSession, tenant_id: uuid.UUID) -> str:
@@ -151,7 +169,17 @@ async def _read_settings_row(db: AsyncSession) -> dict[str, Any]:
             "bookings_enabled": False,
             "booking_slot_minutes": 60,
             "booking_advance_days": 14,
+            "curbside_enabled": False,
+            "prayer_pause_enabled": False,
+            "prayer_city": "riyadh",
+            "prayer_pause_minutes": 20,
+            "ramadan_mode_enabled": False,
+            "ramadan_opens": None,
+            "ramadan_closes": None,
+            "ramadan_category_ids": [],
         }
+    raw_rcats = getattr(row, "ramadan_category_ids", [])
+    rcats = raw_rcats if isinstance(raw_rcats, list) else json.loads(raw_rcats or "[]")
     return {
         "enabled": bool(row.enabled),
         "opens": row.opens,
@@ -162,6 +190,14 @@ async def _read_settings_row(db: AsyncSession) -> dict[str, Any]:
         "bookings_enabled": bool(getattr(row, "bookings_enabled", False)),
         "booking_slot_minutes": int(getattr(row, "booking_slot_minutes", 60)),
         "booking_advance_days": int(getattr(row, "booking_advance_days", 14)),
+        "curbside_enabled": bool(getattr(row, "curbside_enabled", False)),
+        "prayer_pause_enabled": bool(getattr(row, "prayer_pause_enabled", False)),
+        "prayer_city": str(getattr(row, "prayer_city", "riyadh")),
+        "prayer_pause_minutes": int(getattr(row, "prayer_pause_minutes", 20)),
+        "ramadan_mode_enabled": bool(getattr(row, "ramadan_mode_enabled", False)),
+        "ramadan_opens": getattr(row, "ramadan_opens", None),
+        "ramadan_closes": getattr(row, "ramadan_closes", None),
+        "ramadan_category_ids": [str(x) for x in rcats],
     }
 
 
@@ -243,9 +279,15 @@ async def update_storefront_settings(
             insert into storefront_settings (
               tenant_id, enabled, opens, closes, cutoff_minutes,
               eastern_digits, welcome_note, bookings_enabled,
-              booking_slot_minutes, booking_advance_days, updated_at
+              booking_slot_minutes, booking_advance_days,
+              curbside_enabled, prayer_pause_enabled, prayer_city,
+              prayer_pause_minutes, ramadan_mode_enabled, ramadan_opens,
+              ramadan_closes, ramadan_category_ids, updated_at
             )
-            values (:t, :e, :o, :c, :cut, :east, :w, :be, :bsm, :bad, now())
+            values (
+              :t, :e, :o, :c, :cut, :east, :w, :be, :bsm, :bad,
+              :curb, :ppe, :pcity, :ppm, :rme, :ro, :rc, cast(:rcats as jsonb), now()
+            )
             on conflict (tenant_id) do update set
               enabled = excluded.enabled,
               opens = excluded.opens,
@@ -256,6 +298,14 @@ async def update_storefront_settings(
               bookings_enabled = excluded.bookings_enabled,
               booking_slot_minutes = excluded.booking_slot_minutes,
               booking_advance_days = excluded.booking_advance_days,
+              curbside_enabled = excluded.curbside_enabled,
+              prayer_pause_enabled = excluded.prayer_pause_enabled,
+              prayer_city = excluded.prayer_city,
+              prayer_pause_minutes = excluded.prayer_pause_minutes,
+              ramadan_mode_enabled = excluded.ramadan_mode_enabled,
+              ramadan_opens = excluded.ramadan_opens,
+              ramadan_closes = excluded.ramadan_closes,
+              ramadan_category_ids = excluded.ramadan_category_ids,
               updated_at = now()
             """
         ),
@@ -270,6 +320,14 @@ async def update_storefront_settings(
             "be": body.bookings_enabled,
             "bsm": body.booking_slot_minutes,
             "bad": body.booking_advance_days,
+            "curb": body.curbside_enabled,
+            "ppe": body.prayer_pause_enabled,
+            "pcity": body.prayer_city if body.prayer_city in SAUDI_CITIES else "riyadh",
+            "ppm": body.prayer_pause_minutes,
+            "rme": body.ramadan_mode_enabled,
+            "ro": body.ramadan_opens,
+            "rc": body.ramadan_closes,
+            "rcats": json.dumps(body.ramadan_category_ids),
         },
     )
     await audit.record(
@@ -353,9 +411,41 @@ async def get_public_storefront(
     )
     prices_include_vat = bool(tenant_settings.get("prices_include_vat", True))
     has_logo = (await _storage(request).get(tenant_key(tenant_id, "branding/logo.png"))) is not None
-    open_now, accepting_orders = operating_status(
-        settings["opens"], settings["closes"], settings["cutoff_minutes"]
+    eff_opens = (
+        settings["ramadan_opens"]
+        if settings["ramadan_mode_enabled"] and settings["ramadan_opens"]
+        else settings["opens"]
     )
+    eff_closes = (
+        settings["ramadan_closes"]
+        if settings["ramadan_mode_enabled"] and settings["ramadan_closes"]
+        else settings["closes"]
+    )
+    open_now, accepting_orders = operating_status(eff_opens, eff_closes, settings["cutoff_minutes"])
+    prayer_paused, pause_reason, reopens_at = (
+        active_prayer_pause(settings["prayer_city"], settings["prayer_pause_minutes"])
+        if settings["prayer_pause_enabled"]
+        else (False, None, None)
+    )
+    if prayer_paused:
+        accepting_orders = False
+    zone_rows = (
+        await db.execute(
+            text(
+                "select id, name, fee_halalas, min_order_halalas from delivery_zones "
+                "where active = true order by name"
+            )
+        )
+    ).all()
+    delivery_zones = [
+        {
+            "id": str(z.id),
+            "name": clean_text(str(z.name)),
+            "fee_halalas": int(z.fee_halalas),
+            "min_order_halalas": int(z.min_order_halalas),
+        }
+        for z in zone_rows
+    ]
 
     # Allowed custom fields on the product entity for the `storefront` surface.
     product_entity = next((e for e in live(cfg.entities) if e.key == "product"), None)
@@ -457,17 +547,23 @@ async def get_public_storefront(
             "prices_include_vat": prices_include_vat,
             "eastern_digits": settings["eastern_digits"],
             "welcome_note": settings["welcome_note"],
-            "opens": settings["opens"],
-            "closes": settings["closes"],
+            "opens": eff_opens,
+            "closes": eff_closes,
             "cutoff_minutes": settings["cutoff_minutes"],
             "open_now": open_now,
             "accepting_orders": accepting_orders,
+            "prayer_paused": prayer_paused,
+            "pause_reason": pause_reason,
+            "reopens_at": reopens_at,
+            "ramadan_mode_enabled": settings["ramadan_mode_enabled"],
+            "curbside_enabled": settings["curbside_enabled"],
             "item_singular": "خدمة" if service_shop else "منتج",
             "item_plural": "خدمات" if service_shop else "منتجات",
         },
         "categories": [{"id": c["id"], "name": c["name"]} for c in categories],
         "products": products,
         "promotions": promotions,
+        "delivery_zones": delivery_zones,
         "table": bound_table,
     }
 
@@ -480,6 +576,109 @@ async def get_public_logo(slug: str, request: Request, db: UserDb) -> Response:
     if png is None:
         raise AppError("NOT_FOUND", status_code=404)
     return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
+
+
+@router.get("/delivery-zones")
+async def list_delivery_zones(ctx: Member) -> dict[str, Any]:
+    rows = (
+        await ctx.db.execute(
+            text(
+                "select id, name, fee_halalas, min_order_halalas, active "
+                "from delivery_zones order by name"
+            )
+        )
+    ).all()
+    return {
+        "items": [
+            {
+                "id": str(r.id),
+                "name": r.name,
+                "fee_halalas": int(r.fee_halalas),
+                "min_order_halalas": int(r.min_order_halalas),
+                "active": bool(r.active),
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.post("/delivery-zones", status_code=201)
+async def create_delivery_zone(body: DeliveryZoneIn, ctx: Editor) -> dict[str, Any]:
+    name = clean_text(body.name)
+    if not name:
+        raise AppError("VALIDATION_ERROR", status_code=422)
+    zid = uuid7()
+    await ctx.db.execute(
+        text(
+            "insert into delivery_zones "
+            "(id, tenant_id, name, fee_halalas, min_order_halalas, active) "
+            "values (:id, :t, :n, :f, :m, :a)"
+        ),
+        {
+            "id": zid,
+            "t": ctx.principal.tenant_id,
+            "n": name,
+            "f": body.fee_halalas,
+            "m": body.min_order_halalas,
+            "a": body.active,
+        },
+    )
+    return {
+        "id": str(zid),
+        "name": name,
+        "fee_halalas": body.fee_halalas,
+        "min_order_halalas": body.min_order_halalas,
+        "active": body.active,
+    }
+
+
+@router.delete("/delivery-zones/{zone_id}", status_code=204)
+async def delete_delivery_zone(zone_id: uuid.UUID, ctx: Editor) -> None:
+    res = await ctx.db.execute(text("delete from delivery_zones where id=:id"), {"id": zone_id})
+    if res.rowcount == 0:  # type: ignore[attr-defined]
+        raise AppError("NOT_FOUND", status_code=404)
+
+
+@manifest_router.get("/{slug}/manifest.webmanifest", dependencies=[Depends(public())])
+async def get_storefront_manifest(slug: str, request: Request, db: UserDb) -> Response:
+    await enforce(limiter_of(request), f"sf_asset:{_client_ip(request)}", limit=120, window_s=60)
+    tenant_id, tenant, _ = await resolve_public_tenant(db, slug)
+    cfg = await published_config(db)
+    brand_color = (
+        cfg.storefront.brand_color
+        if cfg.storefront and cfg.storefront.brand_color
+        else DEFAULT_BRAND_COLOR
+    )
+    clean_slug = slug.strip().lower()
+    name = clean_text(str(tenant.name))
+    has_logo = (await _storage(request).get(tenant_key(tenant_id, "branding/logo.png"))) is not None
+    icons = (
+        [
+            {
+                "src": f"/api/v1/storefront/public/{clean_slug}/logo",
+                "sizes": "512x512",
+                "type": "image/png",
+            }
+        ]
+        if has_logo
+        else []
+    )
+    manifest = {
+        "name": name,
+        "short_name": name[:24],
+        "start_url": f"/s/{clean_slug}",
+        "scope": f"/s/{clean_slug}",
+        "display": "standalone",
+        "dir": "rtl",
+        "lang": "ar",
+        "theme_color": brand_color,
+        "background_color": "#FAF8F4",
+        "icons": icons,
+    }
+    return Response(
+        json.dumps(manifest, ensure_ascii=False),
+        media_type="application/manifest+json",
+    )
 
 
 @router.get("/public/{slug}/media/{media_id}", dependencies=[Depends(public())])
