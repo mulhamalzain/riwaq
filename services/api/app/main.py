@@ -39,6 +39,8 @@ from app.pos.tickets import router as tickets_router
 from app.pos.transfers import router as transfers_router
 from app.reports.morning import router as morning_router
 from app.reports.router import router as reports_router
+from app.storefront.bookings import merchant_bookings_router, public_bookings_router
+from app.storefront.customer_portal import router as customer_portal_router
 from app.storefront.orders import router as storefront_orders_router
 from app.storefront.pay_at_table import router as pay_at_table_router
 from app.storefront.router import router as storefront_router
@@ -147,6 +149,9 @@ def create_app(
     app.include_router(storefront_router)
     app.include_router(storefront_orders_router)
     app.include_router(pay_at_table_router)
+    app.include_router(public_bookings_router)
+    app.include_router(merchant_bookings_router)
+    app.include_router(customer_portal_router)
     return app
 
 

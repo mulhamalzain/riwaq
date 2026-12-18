@@ -17,6 +17,9 @@ export interface StorefrontSettings {
   cutoff_minutes: number;
   eastern_digits: boolean;
   welcome_note: string;
+  bookings_enabled?: boolean;
+  booking_slot_minutes?: number;
+  booking_advance_days?: number;
   brand_color: string;
   url?: string;
   qr_svg: string;

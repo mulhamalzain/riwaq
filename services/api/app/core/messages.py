@@ -148,6 +148,10 @@ MESSAGES: Final[dict[str, str]] = {
     "PAYMENT_FAILED": "لم يكتمل الدفع. حاول مرة أخرى.",
     "TIP_TOO_LARGE": "مبلغ الإكرامية أكبر من الحد المسموح.",
     "NO_OPEN_BILL": "لا توجد فاتورة مفتوحة لهذه الطاولة.",
+    "BOOKING_SLOT_TAKEN": "هذا الوقت محجوز. اختر وقتًا آخر.",
+    "BOOKING_DISABLED": "الحجز أونلاين غير مفعّل حاليًا.",
+    "BOOKING_CLOSED": "لا يمكن تعديل هذا الحجز الآن.",
+    "BOOKING_SMS": "تم تأكيد حجزك في {shop} برمز {code} يوم {when}.",
 }
 
 VALIDATION_MESSAGES: Final[dict[str, str]] = {

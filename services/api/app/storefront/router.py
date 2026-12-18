@@ -119,6 +119,9 @@ class StorefrontSettingsIn(BaseModel):
     cutoff_minutes: int = Field(default=0, ge=0, le=180)
     eastern_digits: bool = False
     welcome_note: str = Field(default="", max_length=240)
+    bookings_enabled: bool = False
+    booking_slot_minutes: int = Field(default=60, ge=15, le=240)
+    booking_advance_days: int = Field(default=14, ge=1, le=90)
 
 
 async def _ensure_slug(db: AsyncSession, tenant_id: uuid.UUID) -> str:
@@ -145,6 +148,9 @@ async def _read_settings_row(db: AsyncSession) -> dict[str, Any]:
             "cutoff_minutes": 0,
             "eastern_digits": False,
             "welcome_note": "",
+            "bookings_enabled": False,
+            "booking_slot_minutes": 60,
+            "booking_advance_days": 14,
         }
     return {
         "enabled": bool(row.enabled),
@@ -153,6 +159,9 @@ async def _read_settings_row(db: AsyncSession) -> dict[str, Any]:
         "cutoff_minutes": int(row.cutoff_minutes),
         "eastern_digits": bool(row.eastern_digits),
         "welcome_note": clean_text(row.welcome_note),
+        "bookings_enabled": bool(getattr(row, "bookings_enabled", False)),
+        "booking_slot_minutes": int(getattr(row, "booking_slot_minutes", 60)),
+        "booking_advance_days": int(getattr(row, "booking_advance_days", 14)),
     }
 
 
@@ -233,9 +242,10 @@ async def update_storefront_settings(
             """
             insert into storefront_settings (
               tenant_id, enabled, opens, closes, cutoff_minutes,
-              eastern_digits, welcome_note, updated_at
+              eastern_digits, welcome_note, bookings_enabled,
+              booking_slot_minutes, booking_advance_days, updated_at
             )
-            values (:t, :e, :o, :c, :cut, :east, :w, now())
+            values (:t, :e, :o, :c, :cut, :east, :w, :be, :bsm, :bad, now())
             on conflict (tenant_id) do update set
               enabled = excluded.enabled,
               opens = excluded.opens,
@@ -243,6 +253,9 @@ async def update_storefront_settings(
               cutoff_minutes = excluded.cutoff_minutes,
               eastern_digits = excluded.eastern_digits,
               welcome_note = excluded.welcome_note,
+              bookings_enabled = excluded.bookings_enabled,
+              booking_slot_minutes = excluded.booking_slot_minutes,
+              booking_advance_days = excluded.booking_advance_days,
               updated_at = now()
             """
         ),
@@ -254,6 +267,9 @@ async def update_storefront_settings(
             "cut": body.cutoff_minutes,
             "east": body.eastern_digits,
             "w": note,
+            "be": body.bookings_enabled,
+            "bsm": body.booking_slot_minutes,
+            "bad": body.booking_advance_days,
         },
     )
     await audit.record(

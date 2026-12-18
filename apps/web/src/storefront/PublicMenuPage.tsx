@@ -215,6 +215,18 @@ export function PublicMenuPage() {
                 {table.name}
               </span>
             ) : null}
+            <Link
+              to={`/s/${slug}/book`}
+              className="rounded-chip border border-current px-3 py-1 text-xs font-medium"
+            >
+              {t('bookings.link')}
+            </Link>
+            <Link
+              to={`/s/${slug}/account`}
+              className="rounded-chip border border-current px-3 py-1 text-xs font-medium"
+            >
+              {t('customerAccount.link')}
+            </Link>
           </div>
         </div>
       </header>

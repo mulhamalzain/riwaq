@@ -138,6 +138,12 @@ const TrackOrderPage = lazy(() =>
 const PayAtTablePage = lazy(() =>
   import('./storefront/PayAtTablePage').then((m) => ({ default: m.PayAtTablePage })),
 );
+const BookPage = lazy(() =>
+  import('./storefront/BookPage').then((m) => ({ default: m.BookPage })),
+);
+const CustomerAccountPage = lazy(() =>
+  import('./storefront/CustomerAccountPage').then((m) => ({ default: m.CustomerAccountPage })),
+);
 const OnlineOrdersPage = withShell(() =>
   Promise.all([import('./storefront/OnlineOrdersPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.OnlineOrdersPage /></s.AppShell>,
@@ -178,6 +184,8 @@ if (root) {
             <Route path="/s/:slug" element={<PublicMenuPage />} />
             <Route path="/s/:slug/orders/:orderNumber" element={<TrackOrderPage />} />
             <Route path="/s/:slug/table/:tableId/pay" element={<PayAtTablePage />} />
+            <Route path="/s/:slug/book" element={<BookPage />} />
+            <Route path="/s/:slug/account" element={<CustomerAccountPage />} />
             <Route
               path="/onboarding"
               element={

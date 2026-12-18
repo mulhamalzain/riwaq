@@ -64,6 +64,44 @@ def decode_access(settings: Settings, token: str) -> AccessClaims:
         raise AppError("SESSION_EXPIRED", status_code=401) from exc
 
 
+@dataclass(frozen=True)
+class CustomerClaims:
+    customer_id: uuid.UUID
+    tenant_id: uuid.UUID
+    phone: str
+
+
+def issue_customer_access(
+    settings: Settings, customer_id: uuid.UUID, tenant_id: uuid.UUID, phone: str
+) -> str:
+    """Customer-scoped JWT: distinct `typ` and `aud='customer'` so merchant routes reject it."""
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(customer_id),
+        "tid": str(tenant_id),
+        "phone": phone,
+        "typ": "customer_access",
+        "aud": "customer",
+        "iat": now,
+        "exp": now + timedelta(days=7),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=_ALG)
+
+
+def decode_customer_access(settings: Settings, token: str) -> CustomerClaims:
+    try:
+        data = jwt.decode(token, settings.jwt_secret, algorithms=[_ALG], audience="customer")
+        if data.get("typ") != "customer_access":
+            raise jwt.InvalidTokenError("wrong type")
+        return CustomerClaims(
+            customer_id=uuid.UUID(data["sub"]),
+            tenant_id=uuid.UUID(data["tid"]),
+            phone=str(data["phone"]),
+        )
+    except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
+        raise AppError("SESSION_EXPIRED", status_code=401) from exc
+
+
 def hash_token(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 

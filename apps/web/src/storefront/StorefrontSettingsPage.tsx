@@ -28,6 +28,8 @@ function SettingsForm({ initial }: { initial: StorefrontSettings }) {
   const [cutoff, setCutoff] = useState(String(initial.cutoff_minutes));
   const [easternDigits, setEasternDigits] = useState(initial.eastern_digits);
   const [welcomeNote, setWelcomeNote] = useState(initial.welcome_note);
+  const [bookingsEnabled, setBookingsEnabled] = useState(Boolean(initial.bookings_enabled));
+  const [bookingSlot, setBookingSlot] = useState(String(initial.booking_slot_minutes ?? 60));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -59,6 +61,8 @@ function SettingsForm({ initial }: { initial: StorefrontSettings }) {
           cutoff_minutes: cutoffNum,
           eastern_digits: easternDigits,
           welcome_note: welcomeNote.trim(),
+          bookings_enabled: bookingsEnabled,
+          booking_slot_minutes: Math.min(240, Math.max(15, Number(bookingSlot) || 60)),
         },
       });
       client.setQueryData(['storefront', 'settings'], updated);
@@ -172,6 +176,28 @@ function SettingsForm({ initial }: { initial: StorefrontSettings }) {
           />
           {t('storefrontSettings.easternDigits')}
         </label>
+
+        <label className="inline-flex min-h-11 items-center gap-3 text-base text-text">
+          <input
+            type="checkbox"
+            checked={bookingsEnabled}
+            disabled={!canEdit}
+            onChange={(e) => { setBookingsEnabled(e.target.checked); setNotice(''); setError(''); }}
+            className="size-5 accent-primary"
+          />
+          {t('bookings.enable')}
+        </label>
+
+        {bookingsEnabled ? (
+          <TextField
+            label={t('bookings.slotMinutes')}
+            inputMode="numeric"
+            dir="ltr"
+            disabled={!canEdit}
+            value={bookingSlot}
+            onChange={(e) => { setBookingSlot(e.target.value); setNotice(''); setError(''); }}
+          />
+        ) : null}
 
         <p role="status" className={notice ? 'text-sm text-success' : 'sr-only'}>{notice}</p>
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
