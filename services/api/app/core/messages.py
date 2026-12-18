@@ -145,6 +145,9 @@ MESSAGES: Final[dict[str, str]] = {
     "STOREFRONT_CLOSED": "المحل مغلق حاليًا ولا يستقبل طلبات.",
     "ONLINE_ORDER_CLOSED": "لا يمكن تعديل هذا الطلب الآن.",
     "REJECT_REASON_REQUIRED": "اكتب سبب رفض الطلب.",
+    "PAYMENT_FAILED": "لم يكتمل الدفع. حاول مرة أخرى.",
+    "TIP_TOO_LARGE": "مبلغ الإكرامية أكبر من الحد المسموح.",
+    "NO_OPEN_BILL": "لا توجد فاتورة مفتوحة لهذه الطاولة.",
 }
 
 VALIDATION_MESSAGES: Final[dict[str, str]] = {

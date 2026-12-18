@@ -2,7 +2,7 @@ import { Minus, Plus, ShoppingBag, Trash } from '@phosphor-icons/react';
 import { Button, Card, Chip, Dialog, EmptyState, IconButton, Skeleton, TextField } from '@riwaq/ui';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import tokens from '../../../../packages/brand/tokens.json';
 import { formatClock } from '../branches/clock';
 import { ApiError, api } from '../lib/api';
@@ -11,7 +11,7 @@ import { normalizeDigits } from '../lib/digits';
 import { computeTotals } from '../pos/money';
 import { pricedCart } from '../pos/promotions';
 import { matches } from '../pos/search';
-import { usePublicStorefront, type OnlineOrder, type PublicProduct } from './api';
+import { usePublicStorefront, useTableBill, type OnlineOrder, type PublicProduct } from './api';
 import { formatPublicNumber, formatPublicPrice } from './format';
 
 const ON_BRAND = tokens.light['on-primary'];
@@ -30,6 +30,7 @@ export function PublicMenuPage() {
   const [searchParams] = useSearchParams();
   const tableId = searchParams.get('table');
   const query = usePublicStorefront(slug, tableId);
+  const billQuery = useTableBill(slug, tableId);
 
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState<string>('all');
@@ -219,6 +220,17 @@ export function PublicMenuPage() {
       </header>
 
       <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4">
+        {table && billQuery.data?.has_open_bill ? (
+          <Card className="flex flex-wrap items-center justify-between gap-3 border-primary bg-primary-tint">
+            <span className="font-medium text-text">{t('payAtTable.banner')}</span>
+            <Link
+              to={`/s/${slug}/table/${table.id}/pay`}
+              className="inline-flex min-h-11 items-center rounded-button bg-primary px-4 py-2 text-sm font-semibold text-on-primary"
+            >
+              {t('payAtTable.openBill')}
+            </Link>
+          </Card>
+        ) : null}
         <TextField
           label={t('publicMenu.search')}
           value={search}

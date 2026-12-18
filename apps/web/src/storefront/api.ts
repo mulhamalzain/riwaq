@@ -142,3 +142,49 @@ export function useTrackOrder(slug: string, orderNumber: string) {
     retry: false,
   });
 }
+
+export interface TableBillItem {
+  id: string;
+  name: string;
+  qty_milli: number;
+  unit_price: number;
+  gross: number;
+  paid: boolean;
+}
+
+export interface TableBill {
+  has_open_bill: boolean;
+  table_id: string;
+  table_name: string;
+  ticket_number?: number;
+  items: TableBillItem[];
+  subtotal: number;
+  vat: number;
+  total: number;
+  paid_amount: number;
+  due: number;
+  eastern_digits: boolean;
+  brand_color: string;
+}
+
+export interface TablePaymentReceipt {
+  payment_id?: string;
+  receipt_number: string;
+  table_name: string;
+  amount_halalas: number;
+  tip_halalas: number;
+  total_paid_halalas: number;
+  remaining_due: number;
+  ticket_closed: boolean;
+  created_at: string;
+}
+
+export function useTableBill(slug: string, tableId: string | null) {
+  return useQuery({
+    queryKey: ['storefront', 'table-bill', slug, tableId],
+    queryFn: () =>
+      api<TableBill>(`/public/s/${encodeURIComponent(slug)}/tables/${encodeURIComponent(tableId ?? '')}/bill`),
+    enabled: Boolean(slug) && Boolean(tableId),
+    retry: false,
+  });
+}

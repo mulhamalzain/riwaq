@@ -135,6 +135,9 @@ const PublicMenuPage = lazy(() =>
 const TrackOrderPage = lazy(() =>
   import('./storefront/TrackOrderPage').then((m) => ({ default: m.TrackOrderPage })),
 );
+const PayAtTablePage = lazy(() =>
+  import('./storefront/PayAtTablePage').then((m) => ({ default: m.PayAtTablePage })),
+);
 const OnlineOrdersPage = withShell(() =>
   Promise.all([import('./storefront/OnlineOrdersPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.OnlineOrdersPage /></s.AppShell>,
@@ -174,6 +177,7 @@ if (root) {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/s/:slug" element={<PublicMenuPage />} />
             <Route path="/s/:slug/orders/:orderNumber" element={<TrackOrderPage />} />
+            <Route path="/s/:slug/table/:tableId/pay" element={<PayAtTablePage />} />
             <Route
               path="/onboarding"
               element={
