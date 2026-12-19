@@ -206,11 +206,11 @@ const DesignerPage = withShell(() =>
 );
 
 
-// Component gallery: dev builds and the e2e test build only, until the platform admin
-// area (M16) guards it. The Compose production build never sets VITE_DESIGN_GALLERY.
-const DesignPage = import.meta.env.DEV || import.meta.env.VITE_DESIGN_GALLERY === '1'
-  ? lazy(() => import('./pages/DesignPage').then((m) => ({ default: m.DesignPage })))
-  : null;
+const DesignPage = lazy(() => import('./pages/DesignPage').then((m) => ({ default: m.DesignPage })));
+const AdminTenantsPage = lazy(() =>
+  import('./admin/AdminTenantsPage').then((m) => ({ default: m.AdminTenantsPage })),
+);
+const allowPublicDesign = import.meta.env.DEV || import.meta.env.VITE_DESIGN_GALLERY === '1';
 
 applyTheme(loadTheme());
 
@@ -291,8 +291,21 @@ if (root) {
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />
             <Route path="/app/:viewKey/:recordId" element={<RequireSession need="tenant"><ViewPage /></RequireSession>} />
+            <Route path="/admin" element={<RequireSession need="platform_admin"><AdminTenantsPage /></RequireSession>} />
+            <Route path="/admin/tenants" element={<RequireSession need="platform_admin"><AdminTenantsPage /></RequireSession>} />
+            <Route
+              path="/_design"
+              element={
+                allowPublicDesign ? (
+                  <DesignPage />
+                ) : (
+                  <RequireSession need="platform_admin">
+                    <DesignPage />
+                  </RequireSession>
+                )
+              }
+            />
             <Route path="*" element={<NotFoundPage />} />
-            {DesignPage ? <Route path="/_design" element={<DesignPage />} /> : null}
           </Routes>
         </Suspense>
       </BrowserRouter>

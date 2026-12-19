@@ -39,13 +39,21 @@ def verify_password(stored: str | None, password: str) -> bool:
 class AccessClaims:
     user_id: uuid.UUID
     tenant_id: uuid.UUID | None
+    two_fa_verified: bool = False
 
 
-def issue_access(settings: Settings, user_id: uuid.UUID, tenant_id: uuid.UUID | None) -> str:
+def issue_access(
+    settings: Settings,
+    user_id: uuid.UUID,
+    tenant_id: uuid.UUID | None,
+    *,
+    two_fa_verified: bool = False,
+) -> str:
     now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
         "tid": str(tenant_id) if tenant_id else None,
+        "tfa": two_fa_verified,
         "typ": "access",
         "iat": now,
         "exp": now + timedelta(seconds=settings.access_ttl_seconds),
@@ -59,7 +67,11 @@ def decode_access(settings: Settings, token: str) -> AccessClaims:
         if data.get("typ") != "access":
             raise jwt.InvalidTokenError("wrong type")
         tid = data.get("tid")
-        return AccessClaims(uuid.UUID(data["sub"]), uuid.UUID(tid) if tid else None)
+        return AccessClaims(
+            uuid.UUID(data["sub"]),
+            uuid.UUID(tid) if tid else None,
+            bool(data.get("tfa", False)),
+        )
     except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
         raise AppError("SESSION_EXPIRED", status_code=401) from exc
 

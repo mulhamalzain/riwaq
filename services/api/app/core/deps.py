@@ -173,6 +173,29 @@ def require(permission: str) -> Callable[..., Awaitable[TenantContext]]:
     return mark(_require, riwaq_access="permission", riwaq_permission=permission)
 
 
+def platform_admin(*, require_2fa: bool = True) -> Callable[[Request], Awaitable[AccessClaims]]:
+    async def _platform_admin(request: Request) -> AccessClaims:
+        claims = _claims(request)
+        maker: async_sessionmaker[AsyncSession] = request.app.state.sessionmaker
+        async with maker() as session, session.begin():
+            row = (
+                await session.execute(
+                    text(
+                        "select is_platform_admin from users "
+                        "where id = :uid and deleted_at is null"
+                    ),
+                    {"uid": claims.user_id},
+                )
+            ).first()
+        if row is None or not row.is_platform_admin:
+            raise AppError("PERMISSION_DENIED", status_code=403)
+        if require_2fa and not claims.two_fa_verified:
+            raise AppError("TWO_FA_REQUIRED", status_code=403)
+        return claims
+
+    return mark(_platform_admin, riwaq_access="platform_admin")
+
+
 def check_csrf(request: Request) -> None:
     """Cookie-authenticated routes need a custom header, which cross-site forms cannot send."""
     if request.headers.get("x-riwaq-csrf") != "1":

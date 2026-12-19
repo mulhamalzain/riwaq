@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
+from app.admin.router import router as admin_router
 from app.ai.provider import LLMProvider, get_provider
 from app.ai.router import router as ai_router
 from app.ai.store import MemoryAiStore, RedisAiStore
@@ -162,6 +163,7 @@ def create_app(
     app.include_router(merchant_bookings_router)
     app.include_router(customer_portal_router)
     app.include_router(marketing_router)
+    app.include_router(admin_router)
     return app
 
 

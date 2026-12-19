@@ -122,7 +122,11 @@ async def _login_payload(
     access = await start_session(db, settings, response, user_id)
     user = (
         await db.execute(
-            text("select id, phone, email, display_name from users where id=:u"), {"u": user_id}
+            text(
+                "select id, phone, email, display_name, is_platform_admin, totp_enabled "
+                "from users where id=:u"
+            ),
+            {"u": user_id},
         )
     ).one()
     return {
@@ -132,6 +136,8 @@ async def _login_payload(
             "phone": user.phone,
             "email": user.email,
             "display_name": user.display_name,
+            "is_platform_admin": bool(user.is_platform_admin),
+            "totp_enabled": bool(user.totp_enabled),
         },
         "memberships": await memberships(db, user_id),
     }
@@ -243,6 +249,26 @@ async def refresh(request: Request, response: Response, db: UserDb) -> dict[str,
         raise AppError("SESSION_EXPIRED", status_code=401)
     if row.expires_at < datetime.now(UTC):
         raise AppError("SESSION_EXPIRED", status_code=401)
+    if row.tenant_id is not None:
+        t_row = (
+            await db.execute(
+                text("select status, suspended_reason from tenants where id=:tid"),
+                {"tid": row.tenant_id},
+            )
+        ).first()
+        if t_row is not None and t_row.status == "suspended":
+            await db.execute(
+                text("update refresh_tokens set revoked_at = now() where id=:id"),
+                {"id": row.id},
+            )
+            await db.commit()
+            if t_row.suspended_reason:
+                raise AppError(
+                    "TENANT_SUSPENDED_REASON",
+                    status_code=403,
+                    reason=t_row.suspended_reason,
+                )
+            raise AppError("TENANT_SUSPENDED", status_code=403)
     await db.execute(
         text("update refresh_tokens set revoked_at = now() where id=:id"), {"id": row.id}
     )
@@ -292,6 +318,15 @@ async def select_tenant(
     if chosen is None:
         raise AppError("NOT_FOUND", status_code=404)
     if chosen["status"] == "suspended":
+        reason_row = (
+            await db.execute(
+                text("select suspended_reason from tenants where id=:tid"),
+                {"tid": body.tenant_id},
+            )
+        ).first()
+        reason = reason_row.suspended_reason if reason_row else ""
+        if reason:
+            raise AppError("TENANT_SUSPENDED_REASON", status_code=403, reason=reason)
         raise AppError("TENANT_SUSPENDED", status_code=403)
     access = await start_session(db, settings_of(request), response, claims.user_id, body.tenant_id)
     return {"access_token": access, "tenant": chosen}

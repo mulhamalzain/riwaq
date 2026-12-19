@@ -6,7 +6,7 @@ import { loadSavedMe } from './savedSession';
 import { useSession } from './session';
 import { loadMe } from './tenant';
 
-type Need = 'user' | 'tenant';
+type Need = 'user' | 'tenant' | 'platform_admin';
 
 /**
  * Restores the session from the HttpOnly refresh cookie on first load, then gates the page:
@@ -17,7 +17,7 @@ type Need = 'user' | 'tenant';
 export function RequireSession({ need, children }: { need: Need; children: ReactNode }) {
   const token = useSession((s) => s.accessToken);
   const me = useSession((s) => s.me);
-  const [state, setState] = useState<'checking' | 'ready' | 'anonymous' | 'no-tenant'>('checking');
+  const [state, setState] = useState<'checking' | 'ready' | 'anonymous' | 'no-tenant' | 'forbidden'>('checking');
 
   useEffect(() => {
     let cancelled = false;
@@ -32,6 +32,20 @@ export function RequireSession({ need, children }: { need: Need; children: React
       if (session === 'rejected') return 'anonymous' as const;
       if (session === 'offline') return openSaved();
       if (need === 'user') return 'ready' as const;
+      if (need === 'platform_admin') {
+        const currentToken = useSession.getState().accessToken;
+        if (!currentToken) return 'anonymous' as const;
+        try {
+          const res = await fetch('/api/v1/admin/2fa/status', {
+            headers: { Authorization: `Bearer ${currentToken}` },
+          });
+          if (res.status === 401) return 'anonymous' as const;
+          if (!res.ok) return 'forbidden' as const;
+          return 'ready' as const;
+        } catch {
+          return 'forbidden' as const;
+        }
+      }
       if (me) return 'ready' as const;
       try {
         await loadMe();
@@ -56,5 +70,6 @@ export function RequireSession({ need, children }: { need: Need; children: React
   }
   if (state === 'anonymous' || (need === 'tenant' && state === 'ready' && me === null)) return <Navigate to="/login" replace />;
   if (state === 'no-tenant') return <Navigate to="/onboarding" replace />;
+  if (state === 'forbidden') return <Navigate to="/" replace />;
   return <>{children}</>;
 }

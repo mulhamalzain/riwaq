@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, iter_route_contexts
 
-VALID = {"public", "authenticated", "member", "permission"}
+VALID = {"public", "authenticated", "member", "permission", "platform_admin"}
 
 
 def _walk(dep: Dependant) -> Iterator[Dependant]:
