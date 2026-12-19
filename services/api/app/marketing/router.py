@@ -94,9 +94,7 @@ async def public_platform_status(request: Request) -> dict[str, object]:
         {"key": "redis", "label": "الذاكرة المؤقتة", "status": redis_status},
         {"key": "storage", "label": "تخزين الملفات", "status": storage_status},
     ]
-    overall = (
-        "operational" if all(c["status"] == "operational" for c in components) else "degraded"
-    )
+    overall = "operational" if all(c["status"] == "operational" for c in components) else "degraded"
     checked_at = datetime.now(ZoneInfo("Asia/Riyadh")).isoformat()
     return {
         "overall": overall,
