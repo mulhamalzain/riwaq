@@ -158,6 +158,7 @@ MESSAGES: Final[dict[str, str]] = {
     "BOOKING_SLOT_TAKEN": "هذا الوقت محجوز. اختر وقتًا آخر.",
     "BOOKING_DISABLED": "الحجز أونلاين غير مفعّل حاليًا.",
     "BOOKING_CLOSED": "لا يمكن تعديل هذا الحجز الآن.",
+    "CONTACT_RECEIVED": "تم استلام طلبك بنجاح، وسيتواصل معك فريق رِواق قريبًا.",
     "BOOKING_SMS": "تم تأكيد حجزك في {shop} برمز {code} يوم {when}.",
     "DELIVERY_MIN_ORDER": "الحد الأدنى للطلب في هذه المنطقة {amount}.",
     "DELIVERY_ZONE_INVALID": "منطقة التوصيل غير متاحة حاليًا.",

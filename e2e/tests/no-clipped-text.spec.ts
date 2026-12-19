@@ -20,6 +20,11 @@ for (const type of ['cafe', 'tailor_men']) {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNothingClipped(page, '/');
+    for (const pubPath of ['/for/restaurant', '/pricing', '/privacy', '/terms', '/contact']) {
+      await page.goto(pubPath);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expectNothingClipped(page, pubPath);
+    }
     await loginWithOtp(page, randomPhone());
     await expect(page.getByRole('heading', { name: 'جهّز نشاطك' })).toBeVisible();
     await expectNothingClipped(page, 'onboarding');

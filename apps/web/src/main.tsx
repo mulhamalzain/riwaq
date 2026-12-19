@@ -16,6 +16,15 @@ const IndustryPage = lazy(() =>
 const PricingPage = lazy(() =>
   import('./marketing/PricingPage').then((m) => ({ default: m.PricingPage })),
 );
+const PrivacyPage = lazy(() =>
+  import('./marketing/PrivacyPage').then((m) => ({ default: m.PrivacyPage })),
+);
+const TermsPage = lazy(() =>
+  import('./marketing/TermsPage').then((m) => ({ default: m.TermsPage })),
+);
+const ContactPage = lazy(() =>
+  import('./marketing/ContactPage').then((m) => ({ default: m.ContactPage })),
+);
 
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -207,6 +216,9 @@ if (root) {
             <Route path="/" element={<App />} />
             <Route path="/for/:slug" element={<IndustryPage />} />
             <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/contact" element={<ContactPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/s/:slug" element={<PublicMenuPage />} />
             <Route path="/s/:slug/orders/:orderNumber" element={<TrackOrderPage />} />
