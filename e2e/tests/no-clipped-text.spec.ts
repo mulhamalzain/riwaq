@@ -20,7 +20,7 @@ for (const type of ['cafe', 'tailor_men']) {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNothingClipped(page, '/');
-    for (const pubPath of ['/for/restaurant', '/pricing', '/privacy', '/terms', '/contact']) {
+    for (const pubPath of ['/for/restaurant', '/pricing', '/privacy', '/terms', '/contact', '/tools', '/help', '/status']) {
       await page.goto(pubPath);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expectNothingClipped(page, pubPath);
