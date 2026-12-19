@@ -10,6 +10,12 @@ import { RequireSession } from './lib/RequireSession';
 import { applyTheme, loadTheme } from './theme';
 
 const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
+const IndustryPage = lazy(() =>
+  import('./marketing/IndustryPage').then((m) => ({ default: m.IndustryPage })),
+);
+const PricingPage = lazy(() =>
+  import('./marketing/PricingPage').then((m) => ({ default: m.PricingPage })),
+);
 
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -199,6 +205,8 @@ if (root) {
         <Suspense fallback={<Splash />}>
           <Routes>
             <Route path="/" element={<App />} />
+            <Route path="/for/:slug" element={<IndustryPage />} />
+            <Route path="/pricing" element={<PricingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/s/:slug" element={<PublicMenuPage />} />
             <Route path="/s/:slug/orders/:orderNumber" element={<TrackOrderPage />} />
