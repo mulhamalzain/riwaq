@@ -6,7 +6,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,10 +14,16 @@ from app.config_engine.models import TenantConfig
 from app.config_engine.router import published_config
 from app.config_engine.templates import is_service
 from app.config_engine.validate import live
+from app.core.audit import record as record_audit
 from app.core.deps import TenantContext, can, member, require
 from app.core.messages import AI_REPORT
 from app.pos.router import resolve_branch
 from app.reports.export import export_csv, export_pdf
+from app.reports.insights import (
+    daily_closing_summary,
+    product_profitability,
+    why_changed,
+)
 from app.reports.service import (
     compare_periods,
     expenses_for_report,
@@ -204,6 +210,80 @@ async def export_report(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="riwaq-{dataset}.pdf"'},
     )
+
+
+ComparisonParam = Literal[
+    "today_vs_yesterday", "this_week_vs_last_week", "this_month_vs_last_month"
+]
+
+
+@router.get("/why-changed")
+async def why_changed_report(
+    ctx: Financial,
+    request: Request,
+    comparison: Annotated[ComparisonParam, Query()] = "today_vs_yesterday",
+    branch_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    branches = (
+        [await resolve_branch(ctx, branch_id)] if branch_id else list(ctx.principal.branch_ids)
+    )
+    provider = getattr(request.app.state, "ai_provider", None)
+    return await why_changed(ctx.db, comparison, branches, provider=provider)
+
+
+@router.get("/profitability")
+async def profitability_report(
+    ctx: Financial,
+    period: Annotated[PeriodParam, Query()] = "today",
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+    branch_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    branches = (
+        [await resolve_branch(ctx, branch_id)] if branch_id else list(ctx.principal.branch_ids)
+    )
+    start, end, _, _, label, _ = resolve_bounds(period, from_date, to_date)
+    data = await product_profitability(ctx.db, start, end, branches)
+    return {**data, "period": period, "period_label": label}
+
+
+@router.get("/daily-closing")
+async def get_daily_closing(
+    ctx: Financial,
+    request: Request,
+    branch_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    branches = (
+        [await resolve_branch(ctx, branch_id)] if branch_id else list(ctx.principal.branch_ids)
+    )
+    provider = getattr(request.app.state, "ai_provider", None)
+    return await daily_closing_summary(ctx.db, branches, provider=provider)
+
+
+@router.post("/daily-closing/send")
+async def send_daily_closing(
+    ctx: Financial,
+    request: Request,
+    branch_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    branches = (
+        [await resolve_branch(ctx, branch_id)] if branch_id else list(ctx.principal.branch_ids)
+    )
+    provider = getattr(request.app.state, "ai_provider", None)
+    summary = await daily_closing_summary(ctx.db, branches, provider=provider)
+    await record_audit(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        actor=ctx.principal.user_id,
+        action="daily_closing.sent",
+        entity="report",
+        after={
+            "date": summary["date"],
+            "net_sales_halalas": summary["net_sales_halalas"],
+            "channel": "log",
+        },
+    )
+    return {"sent": True, "channel": "log", "summary": summary}
 
 
 HOME_DEFAULT = ["sales_today", "compare_yesterday", "top_products", "low_stock"]
