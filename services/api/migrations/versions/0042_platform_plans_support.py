@@ -73,7 +73,9 @@ def upgrade() -> None:
         )
         """
     )
-    op.execute("create index ix_support_tickets_tenant on support_tickets(tenant_id, created_at desc)")
+    op.execute(
+        "create index ix_support_tickets_tenant on support_tickets(tenant_id, created_at desc)"
+    )
     op.execute("alter table support_tickets enable row level security")
     op.execute("alter table support_tickets force row level security")
     op.execute(
@@ -113,7 +115,9 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("drop table if exists feature_requests")
     op.execute("drop table if exists support_tickets")
-    op.execute("alter table contact_leads drop column if exists notes, drop column if exists status")
+    op.execute(
+        "alter table contact_leads drop column if exists notes, drop column if exists status"
+    )
     op.execute(
         """
         alter table plans

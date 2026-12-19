@@ -13,6 +13,12 @@ interface AdminTenantRow {
   branches_count: number;
 }
 
+interface ImpersonateSnapshot {
+  read_only: boolean;
+  tenant: { id: string; name: string; business_type: string; plan_key: string; status: string };
+  summary: { branches_count: number; products_count: number; orders_today_count: number };
+}
+
 export function AdminTenantsPage() {
   const { t } = useTranslation();
   const token = useSession((s) => s.accessToken);
@@ -23,6 +29,10 @@ export function AdminTenantsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [suspendTarget, setSuspendTarget] = useState<AdminTenantRow | null>(null);
   const [reason, setReason] = useState('');
+  const [impTarget, setImpTarget] = useState<AdminTenantRow | null>(null);
+  const [impConsent, setImpConsent] = useState(false);
+  const [impReason, setImpReason] = useState('');
+  const [snapshot, setSnapshot] = useState<ImpersonateSnapshot | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -80,6 +90,26 @@ export function AdminTenantsPage() {
       },
     });
     if (res.ok) setTick((n) => n + 1);
+  }
+
+  async function handleImpersonate() {
+    if (!impTarget || !impConsent || !impReason.trim()) return;
+    const res = await fetch(`/api/v1/admin/tenants/${impTarget.id}/impersonate`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'Content-Type': 'application/json',
+        'X-Riwaq-CSRF': '1',
+      },
+      body: JSON.stringify({ owner_consent: impConsent, reason: impReason.trim() }),
+    });
+    if (res.ok) {
+      const body = (await res.json()) as ImpersonateSnapshot;
+      setSnapshot(body);
+      setImpTarget(null);
+      setImpConsent(false);
+      setImpReason('');
+    }
   }
 
   return (
@@ -181,6 +211,16 @@ export function AdminTenantsPage() {
                         ? t('admin.tenants.readOnly')
                         : t('admin.tenants.active')}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImpTarget(item);
+                      setSnapshot(null);
+                    }}
+                    className="min-h-11 rounded-button border border-border-input bg-surface px-3 text-sm font-medium text-text"
+                  >
+                    {t('admin.impersonate.button')}
+                  </button>
                   {item.status === 'suspended' ? (
                     <button
                       type="button"
@@ -203,6 +243,62 @@ export function AdminTenantsPage() {
             ))}
           </div>
         )}
+        {impTarget ? (
+          <div className="space-y-3 rounded-card border border-primary/40 bg-surface p-5">
+            <h2 className="text-base font-semibold text-text">
+              {t('admin.impersonate.title')}: {impTarget.name}
+            </h2>
+            <label className="flex items-center gap-2 text-sm text-text">
+              <input
+                type="checkbox"
+                checked={impConsent}
+                onChange={(e) => setImpConsent(e.target.checked)}
+              />
+              <span>{t('admin.impersonate.consentLabel')}</span>
+            </label>
+            <div>
+              <label htmlFor="imp-reason" className="block text-sm font-medium text-text">
+                {t('admin.impersonate.reasonLabel')}
+              </label>
+              <input
+                id="imp-reason"
+                type="text"
+                value={impReason}
+                onChange={(e) => setImpReason(e.target.value)}
+                className="mt-1 min-h-11 w-full rounded-input border border-border-input bg-surface px-3 text-sm text-text"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={!impConsent || !impReason.trim()}
+                onClick={() => void handleImpersonate()}
+                className="min-h-11 rounded-button bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
+              >
+                {t('admin.impersonate.start')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setImpTarget(null)}
+                className="min-h-11 rounded-button border border-border-input bg-surface px-4 text-sm text-text"
+              >
+                {t('admin.tenants.cancel')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {snapshot ? (
+          <div className="space-y-2 rounded-card border border-primary bg-primary-tint p-5">
+            <p className="text-xs font-semibold text-primary">{t('admin.impersonate.badge')}</p>
+            <h2 className="text-lg font-semibold text-text">{snapshot.tenant.name}</h2>
+            <div className="flex flex-wrap gap-6 text-sm text-text tabular-nums">
+              <span>{t('admin.impersonate.branches')}: {snapshot.summary.branches_count}</span>
+              <span>{t('admin.impersonate.products')}: {snapshot.summary.products_count}</span>
+              <span>{t('admin.impersonate.ordersToday')}: {snapshot.summary.orders_today_count}</span>
+            </div>
+          </div>
+        ) : null}
       </section>
     </AdminLayout>
   );

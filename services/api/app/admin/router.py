@@ -573,3 +573,180 @@ async def admin_update_feature_request(
     if row is None:
         raise AppError("NOT_FOUND", status_code=404)
     return {"id": str(row.id), "status": row.status}
+
+
+# ------------------------------------------------------------------ M16.3 Overview & Impersonate
+
+
+class ImpersonateIn(BaseModel):
+    owner_consent: bool
+    reason: str = Field(min_length=2, max_length=240)
+
+
+@router.get("/overview")
+async def admin_overview(
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    request: Request,
+    db: UserDb,
+) -> dict[str, Any]:
+    db_status = "operational"
+    try:
+        await db.execute(text("select 1"))
+    except Exception:
+        db_status = "degraded"
+
+    redis_status = "operational"
+    redis = getattr(request.app.state, "redis", None)
+    if redis is not None:
+        try:
+            await redis.ping()
+        except Exception:
+            redis_status = "degraded"
+
+    storage_status = (
+        "operational" if getattr(request.app.state, "storage", None) is not None else "degraded"
+    )
+
+    tenants = (
+        await db.execute(
+            text(
+                """
+                select t.id, t.name, t.plan_key,
+                       coalesce(p.ai_edits_per_day, 0) + coalesce(p.ai_questions_per_day, 0)
+                         as daily_quota
+                from tenants t
+                left join plans p on p.key = t.plan_key
+                where t.deleted_at is null
+                order by t.created_at desc
+                limit 100
+                """
+            )
+        )
+    ).all()
+
+    total_invoices = 0
+    pending_count = 0
+    ai_usage: list[dict[str, Any]] = []
+    maker = request.app.state.sessionmaker
+
+    for t in tenants:
+        async with maker() as session, session.begin():
+            await bind_tenant(session, t.id)
+            z_row = (
+                await session.execute(
+                    text(
+                        """
+                        select
+                          count(*) as total,
+                          count(*) filter (where status not in ('reported', 'cleared')) as pending
+                        from zatca_documents
+                        """
+                    )
+                )
+            ).one()
+            total_invoices += int(z_row.total)
+            pending_count += int(z_row.pending)
+
+            ai_row = (
+                await session.execute(
+                    text(
+                        """
+                        select
+                          count(*) filter (where created_at >= date_trunc('day', now())) as daily,
+                          count(*) filter (where created_at >= now() - interval '30 days')
+                            as monthly
+                        from ai_calls
+                        """
+                    )
+                )
+            ).one()
+            monthly = int(ai_row.monthly)
+            ai_usage.append(
+                {
+                    "tenant_id": str(t.id),
+                    "tenant_name": t.name,
+                    "plan_key": t.plan_key,
+                    "daily_calls": int(ai_row.daily),
+                    "monthly_calls": monthly,
+                    "daily_quota": int(t.daily_quota),
+                    "estimated_cost_halalas": monthly * 5,
+                }
+            )
+
+    return {
+        "health": {
+            "database": db_status,
+            "redis": redis_status,
+            "storage": storage_status,
+            "zatca": {
+                "total_invoices": total_invoices,
+                "pending_count": pending_count,
+            },
+        },
+        "ai_usage": ai_usage,
+    }
+
+
+@router.post("/tenants/{tenant_id}/impersonate")
+async def impersonate_readonly(
+    tenant_id: uuid.UUID,
+    body: ImpersonateIn,
+    claims: Annotated[AccessClaims, Depends(platform_admin())],
+    request: Request,
+    db: UserDb,
+) -> dict[str, Any]:
+    if not body.owner_consent:
+        raise AppError("CONSENT_REQUIRED", status_code=400)
+
+    t_row = (
+        await db.execute(
+            text(
+                "select id, name, business_type, plan_key, status from tenants "
+                "where id = :tid and deleted_at is null"
+            ),
+            {"tid": tenant_id},
+        )
+    ).first()
+    if t_row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+
+    maker = request.app.state.sessionmaker
+    async with maker() as session, session.begin():
+        await bind_tenant(session, tenant_id)
+        await record_audit(
+            session,
+            tenant_id=tenant_id,
+            actor=claims.user_id,
+            action="admin.impersonate.start",
+            entity="tenant",
+            entity_id=tenant_id,
+            after={"read_only": True, "reason": body.reason.strip()},
+        )
+        branches_count = (
+            await session.execute(text("select count(*) from branches where deleted_at is null"))
+        ).scalar_one()
+        products_count = (
+            await session.execute(text("select count(*) from products where deleted_at is null"))
+        ).scalar_one()
+        orders_today = (
+            await session.execute(
+                text("select count(*) from orders where created_at >= date_trunc('day', now())")
+            )
+        ).scalar_one()
+
+    return {
+        "read_only": True,
+        "expires_in_minutes": 15,
+        "tenant": {
+            "id": str(t_row.id),
+            "name": t_row.name,
+            "business_type": t_row.business_type,
+            "plan_key": t_row.plan_key,
+            "status": t_row.status,
+        },
+        "summary": {
+            "branches_count": int(branches_count),
+            "products_count": int(products_count),
+            "orders_today_count": int(orders_today),
+        },
+    }

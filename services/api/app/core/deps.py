@@ -181,8 +181,7 @@ def platform_admin(*, require_2fa: bool = True) -> Callable[[Request], Awaitable
             row = (
                 await session.execute(
                     text(
-                        "select is_platform_admin from users "
-                        "where id = :uid and deleted_at is null"
+                        "select is_platform_admin from users where id = :uid and deleted_at is null"
                     ),
                     {"uid": claims.user_id},
                 )

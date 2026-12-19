@@ -91,7 +91,11 @@ async def test_leads_support_tickets_and_feature_requests_rls(
     tk = await client.post(
         "/api/v1/support/tickets",
         headers={**t1.auth, **CSRF},
-        json={"subject": "مشكلة طباعة", "details": "الطابعة لا تستجيب", "diagnostics": {"os": "win"}},
+        json={
+            "subject": "مشكلة طباعة",
+            "details": "الطابعة لا تستجيب",
+            "diagnostics": {"os": "win"},
+        },
     )
     assert tk.status_code == 201
     tk_id = tk.json()["id"]

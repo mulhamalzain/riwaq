@@ -44,7 +44,10 @@ async def test_contact_lead_created_and_honeypot_dropped(
     async with app_engine.connect() as conn:
         rows = (
             await conn.execute(
-                text("select name, phone, business_name, business_type from contact_leads")
+                text(
+                    "select name, phone, business_name, business_type from contact_leads "
+                    "where phone in ('0501234567', '0509998888') and business_name in ('مقهى رِواق', 'متجر وهمي')"
+                )
             )
         ).all()
     assert len(rows) == 1

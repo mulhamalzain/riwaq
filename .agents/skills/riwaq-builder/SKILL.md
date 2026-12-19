@@ -193,3 +193,14 @@ Work strictly inside this loop for every item in the batch:
 
 - **Allowed:** `superpowers:*` (writing-plans, test-driven-development, systematic-debugging, verification-before-completion, executing-plans), `agent-protocols:*` (planning-and-task-breakdown, code-simplify), `uxkin:no-ui-slop`, `ui-ux-behaves:*`, `vectorlab-ux-skills:*`, `audit-suite:make-interfaces-feel-better`, `frontend-design` (marketing site only), `dataviz` (ECharts + tokens), `anthropic-skills:threeui-community` (wow zones only, lazy-loaded, restyled to tokens), `anthropic-skills:animmaster-reference` (inspiration only — never copy), `design-drift:check` (never `lock`), `checkly:playwright-best-practices-for-agents`, `e2e-test-generator:e2e-write`, `qa-bug-hunter:hunt` (read-only), `review-council:review-council`, `claude-security:claude-security` / `ateam-security-audit:security-audit` (local code only), `Explore` (read-only).
 - **Strictly Forbidden:** `skipper:*` (if it auto-modifies `.gitignore`/`CLAUDE.md`/`docs/`, revert with `git checkout -- <file>`, never commit, and notify the owner), `pith:*`, `wix:*`, `planetscale:*`, `posthog:*`, `product-tracking-skills:*`, `project-scaffolder:*`, `caveman:*`, `unity:*`, `fastly-*`, `brightdata-plugin:*`, `loop-and-gate-foundation:*`, `platform-skills:self-improve`, `structured-memory`, `import-memory`, `design-drift:lock`, and any deploy/DNS/VPS/production-DB tool.
+
+---
+
+## 16. Lessons Learned & Permanent Updates
+
+- **Living Skill Rule:** At the end of every batch, append concise, non-duplicative lessons, patterns, and pitfalls discovered during implementation to this section and commit it with the batch close.
+- **React 19 `set-state-in-effect`:** Do not call `setState` synchronously in `useEffect`; use `fetch(...).then().catch().finally()` with an `active` cleanup flag and a `tick` state counter for re-fetching.
+- **i18n & JSX Lint:** Extract string-literal arrays out of JSX to module-level `const`s (`i18next/no-literal-string`), and verify `ar.json` does not already define a top-level namespace (e.g. `tools` is used by `CatalogToolsPage`) before adding a new page's keys.
+- **Nginx Prerender Routing:** Use `try_files $uri $uri/index.html /index.html;` (avoid `$uri/`) so prerendered `dist/<route>/index.html` files return `200` directly without 301 directory redirects.
+- **Cross-Tenant Admin Reads & Audit Log:** Under `FORCE RLS`, `platform_admin` cross-tenant reads iterate `tenants` with `bind_tenant(session, tenant_id)`, and admin audit writes must reuse `app.core.audit.record(...)` (`actor_user_id`, `entity`, `source`).
+- **Windows E2E Shell Quoting:** In Playwright helpers calling `docker exec ... psql`, use `execFileSync('docker', ['exec', '-i', ...], { input: sql })` instead of inline shell-quoted strings.

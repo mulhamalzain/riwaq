@@ -207,6 +207,9 @@ const DesignerPage = withShell(() =>
 
 
 const DesignPage = lazy(() => import('./pages/DesignPage').then((m) => ({ default: m.DesignPage })));
+const AdminOverviewPage = lazy(() =>
+  import('./admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage })),
+);
 const AdminTenantsPage = lazy(() =>
   import('./admin/AdminTenantsPage').then((m) => ({ default: m.AdminTenantsPage })),
 );
@@ -297,7 +300,7 @@ if (root) {
             <Route path="/statement/:customerId" element={<RequireSession need="tenant"><StatementPage /></RequireSession>} />
             <Route path="/call/:viewKey" element={<RequireSession need="tenant"><CallPage /></RequireSession>} />
             <Route path="/app/:viewKey/:recordId" element={<RequireSession need="tenant"><ViewPage /></RequireSession>} />
-            <Route path="/admin" element={<RequireSession need="platform_admin"><AdminTenantsPage /></RequireSession>} />
+            <Route path="/admin" element={<RequireSession need="platform_admin"><AdminOverviewPage /></RequireSession>} />
             <Route path="/admin/tenants" element={<RequireSession need="platform_admin"><AdminTenantsPage /></RequireSession>} />
             <Route path="/admin/plans" element={<RequireSession need="platform_admin"><AdminPlansPage /></RequireSession>} />
             <Route path="/admin/support" element={<RequireSession need="platform_admin"><AdminSupportPage /></RequireSession>} />
