@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,8 @@ from app.config_engine.templates import is_service
 from app.config_engine.validate import live
 from app.core.audit import record as record_audit
 from app.core.deps import TenantContext, can, member, require
+from app.core.errors import AppError
+from app.core.ids import uuid7
 from app.core.messages import AI_REPORT
 from app.pos.router import resolve_branch
 from app.reports.export import export_csv, export_pdf
@@ -26,6 +29,7 @@ from app.reports.insights import (
 )
 from app.reports.service import (
     compare_periods,
+    discounts_refunds_report,
     expenses_for_report,
     low_stock,
     period_bounds,
@@ -34,6 +38,8 @@ from app.reports.service import (
     riyadh_today,
     sales_breakdown,
     sales_summary,
+    shifts_report,
+    staff_report,
     top_products,
     vat_report,
 )
@@ -284,6 +290,242 @@ async def send_daily_closing(
         },
     )
     return {"sent": True, "channel": "log", "summary": summary}
+
+
+@router.get("/staff")
+async def get_staff_report(
+    ctx: Financial,
+    period: Annotated[PeriodParam, Query()] = "today",
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+    branch_id: uuid.UUID | None = None,
+    commission_bp: Annotated[int, Query(ge=0, le=5000)] = 0,
+) -> dict[str, Any]:
+    branches = (
+        [await resolve_branch(ctx, branch_id)] if branch_id else list(ctx.principal.branch_ids)
+    )
+    start, end, _, _, label, _ = resolve_bounds(period, from_date, to_date)
+    data = await staff_report(ctx.db, start, end, branches, commission_bp=commission_bp)
+    return {**data, "period": period, "label": label}
+
+
+@router.get("/shifts")
+async def get_shifts_report(
+    ctx: Financial,
+    period: Annotated[PeriodParam, Query()] = "today",
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+    branch_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    branches = (
+        [await resolve_branch(ctx, branch_id)] if branch_id else list(ctx.principal.branch_ids)
+    )
+    start, end, _, _, label, _ = resolve_bounds(period, from_date, to_date)
+    data = await shifts_report(ctx.db, start, end, branches)
+    return {**data, "period": period, "label": label}
+
+
+@router.get("/discounts-refunds")
+async def get_discounts_refunds_report(
+    ctx: Financial,
+    period: Annotated[PeriodParam, Query()] = "today",
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+    branch_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    branches = (
+        [await resolve_branch(ctx, branch_id)] if branch_id else list(ctx.principal.branch_ids)
+    )
+    start, end, _, _, label, _ = resolve_bounds(period, from_date, to_date)
+    data = await discounts_refunds_report(ctx.db, start, end, branches)
+    return {**data, "period": period, "label": label}
+
+
+class ScheduleCreate(BaseModel):
+    dataset: Literal["sales", "vat", "expenses", "pnl"]
+    format: Literal["csv", "pdf"] = "pdf"
+    cadence: Literal["daily", "weekly", "monthly"] = "daily"
+    recipient_email: str = Field(default="", max_length=160)
+    active: bool = True
+
+
+class SchedulePatch(BaseModel):
+    active: bool | None = None
+    cadence: Literal["daily", "weekly", "monthly"] | None = None
+    recipient_email: str | None = Field(default=None, max_length=160)
+
+
+@router.get("/schedules")
+async def list_schedules(ctx: Financial) -> dict[str, Any]:
+    rows = (
+        (
+            await ctx.db.execute(
+                text(
+                    """
+                select id, dataset, format, cadence, recipient_email,
+                       active, last_run_at, created_at
+                from report_schedules
+                where tenant_id = :tid
+                order by created_at desc
+                """
+                ),
+                {"tid": ctx.principal.tenant_id},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "id": str(r["id"]),
+                "dataset": r["dataset"],
+                "format": r["format"],
+                "cadence": r["cadence"],
+                "recipient_email": r["recipient_email"],
+                "active": bool(r["active"]),
+                "last_run_at": r["last_run_at"].isoformat() if r["last_run_at"] else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.post("/schedules", status_code=201)
+async def create_schedule(body: ScheduleCreate, ctx: Financial) -> dict[str, Any]:
+    sid = uuid7()
+    await ctx.db.execute(
+        text(
+            """
+            insert into report_schedules (
+              id, tenant_id, dataset, format, cadence, recipient_email, active, created_by
+            )
+            values (:id, :tid, :ds, :fmt, :cad, :email, :active, :uid)
+            """
+        ),
+        {
+            "id": sid,
+            "tid": ctx.principal.tenant_id,
+            "ds": body.dataset,
+            "fmt": body.format,
+            "cad": body.cadence,
+            "email": body.recipient_email.strip(),
+            "active": body.active,
+            "uid": ctx.principal.user_id,
+        },
+    )
+    return {
+        "id": str(sid),
+        "dataset": body.dataset,
+        "format": body.format,
+        "cadence": body.cadence,
+        "recipient_email": body.recipient_email.strip(),
+        "active": body.active,
+        "last_run_at": None,
+    }
+
+
+@router.patch("/schedules/{schedule_id}")
+async def patch_schedule(
+    schedule_id: uuid.UUID, body: SchedulePatch, ctx: Financial
+) -> dict[str, Any]:
+    row = (
+        (
+            await ctx.db.execute(
+                text(
+                    """
+                update report_schedules
+                set active = coalesce(:active, active),
+                    cadence = coalesce(:cad, cadence),
+                    recipient_email = coalesce(:email, recipient_email)
+                where id = :id and tenant_id = :tid
+                returning id, dataset, format, cadence, recipient_email, active, last_run_at
+                """
+                ),
+                {
+                    "id": schedule_id,
+                    "tid": ctx.principal.tenant_id,
+                    "active": body.active,
+                    "cad": body.cadence,
+                    "email": body.recipient_email.strip()
+                    if body.recipient_email is not None
+                    else None,
+                },
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    return {
+        "id": str(row["id"]),
+        "dataset": row["dataset"],
+        "format": row["format"],
+        "cadence": row["cadence"],
+        "recipient_email": row["recipient_email"],
+        "active": bool(row["active"]),
+        "last_run_at": row["last_run_at"].isoformat() if row["last_run_at"] else None,
+    }
+
+
+@router.delete("/schedules/{schedule_id}", status_code=204)
+async def delete_schedule(schedule_id: uuid.UUID, ctx: Financial) -> None:
+    row = (
+        await ctx.db.execute(
+            text("delete from report_schedules where id = :id and tenant_id = :tid returning id"),
+            {"id": schedule_id, "tid": ctx.principal.tenant_id},
+        )
+    ).first()
+    if row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+
+
+@router.post("/schedules/{schedule_id}/run-now")
+async def run_schedule_now(schedule_id: uuid.UUID, ctx: Financial) -> dict[str, Any]:
+    row = (
+        (
+            await ctx.db.execute(
+                text(
+                    "select id, dataset, format from report_schedules "
+                    "where id = :id and tenant_id = :tid"
+                ),
+                {"id": schedule_id, "tid": ctx.principal.tenant_id},
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+
+    exported = await export_report(
+        ctx=ctx, dataset=row["dataset"], format=row["format"], period="today"
+    )
+    updated = (
+        await ctx.db.execute(
+            text(
+                "update report_schedules set last_run_at = now() "
+                "where id = :id and tenant_id = :tid returning last_run_at"
+            ),
+            {"id": schedule_id, "tid": ctx.principal.tenant_id},
+        )
+    ).one()
+    await record_audit(
+        ctx.db,
+        tenant_id=ctx.principal.tenant_id,
+        actor=ctx.principal.user_id,
+        action="report_schedule.ran",
+        entity="report_schedule",
+        entity_id=schedule_id,
+        after={"dataset": row["dataset"], "format": row["format"], "channel": "log"},
+    )
+    return {
+        "id": str(schedule_id),
+        "last_run_at": updated.last_run_at.isoformat(),
+        "bytes": len(exported.body),
+        "channel": "log",
+    }
 
 
 HOME_DEFAULT = ["sales_today", "compare_yesterday", "top_products", "low_stock"]

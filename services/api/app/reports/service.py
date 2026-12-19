@@ -567,3 +567,188 @@ async def expenses_for_report(
         }
         for r in rows
     ]
+
+
+async def staff_report(
+    db: AsyncSession,
+    start: datetime,
+    end: datetime,
+    branches: Sequence[uuid.UUID] = (),
+    commission_bp: int = 0,
+) -> dict[str, Any]:
+    params = _params(branches, s=start, e=end)
+    rows = (
+        await db.execute(
+            text(
+                """
+                select
+                  o.created_by as user_id,
+                  coalesce(u.display_name, u.phone, 'موظف') as name,
+                  count(*) as orders_count,
+                  coalesce(sum(o.gross), 0) as gross_halalas
+                from orders o
+                left join users u on u.id = o.created_by
+                where not o.training
+                  and o.created_at >= :s
+                  and o.created_at < :e
+                  and (:all or o.branch_id = any(cast(:branches as uuid[])))
+                group by o.created_by, u.display_name, u.phone
+                order by gross_halalas desc
+                """
+            ),
+            params,
+        )
+    ).all()
+
+    ref_rows = (
+        await db.execute(
+            text(
+                """
+                select o.created_by as user_id, coalesce(sum(r.gross), 0) as refunds
+                from refunds r
+                join orders o on o.id = r.order_id
+                where not o.training
+                  and r.created_at >= :s
+                  and r.created_at < :e
+                  and (:all or o.branch_id = any(cast(:branches as uuid[])))
+                group by o.created_by
+                """
+            ),
+            params,
+        )
+    ).all()
+    ref_map = {r.user_id: int(r.refunds) for r in ref_rows}
+
+    items = []
+    for r in rows:
+        gross = int(r.gross_halalas)
+        ref = ref_map.get(r.user_id, 0)
+        net_sales = gross - ref
+        comm = round(net_sales * commission_bp / 10_000) if commission_bp > 0 else 0
+        items.append(
+            {
+                "user_id": str(r.user_id) if r.user_id else None,
+                "name": r.name,
+                "orders_count": int(r.orders_count),
+                "gross_halalas": gross,
+                "refunds_halalas": ref,
+                "net_sales_halalas": net_sales,
+                "commission_bp": commission_bp,
+                "estimated_commission_halalas": comm,
+            }
+        )
+    return {"commission_bp": commission_bp, "items": items}
+
+
+async def shifts_report(
+    db: AsyncSession,
+    start: datetime,
+    end: datetime,
+    branches: Sequence[uuid.UUID] = (),
+) -> dict[str, Any]:
+    rows = (
+        await db.execute(
+            text(
+                """
+                select
+                  cs.id,
+                  coalesce(b.name, 'الفرع الرئيسي') as branch_name,
+                  coalesce(u.display_name, u.phone, 'موظف') as opened_by_name,
+                  cs.status,
+                  cs.opening_float,
+                  cs.expected_cash,
+                  cs.counted_cash,
+                  cs.variance,
+                  cs.opened_at,
+                  cs.closed_at
+                from cash_sessions cs
+                left join branches b on b.id = cs.branch_id
+                left join users u on u.id = cs.opened_by
+                where (cs.opened_at >= :s and cs.opened_at < :e or cs.status = 'open')
+                  and (:all or cs.branch_id = any(cast(:branches as uuid[])))
+                order by cs.opened_at desc
+                limit 100
+                """
+            ),
+            _params(branches, s=start, e=end),
+        )
+    ).all()
+    return {
+        "items": [
+            {
+                "id": str(r.id),
+                "branch_name": r.branch_name,
+                "opened_by": r.opened_by_name,
+                "status": r.status,
+                "opening_float_halalas": int(r.opening_float),
+                "expected_cash_halalas": int(r.expected_cash)
+                if r.expected_cash is not None
+                else None,
+                "counted_cash_halalas": int(r.counted_cash) if r.counted_cash is not None else None,
+                "variance_halalas": int(r.variance) if r.variance is not None else None,
+                "opened_at": r.opened_at.isoformat(),
+                "closed_at": r.closed_at.isoformat() if r.closed_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+async def discounts_refunds_report(
+    db: AsyncSession,
+    start: datetime,
+    end: datetime,
+    branches: Sequence[uuid.UUID] = (),
+) -> dict[str, Any]:
+    params = _params(branches, s=start, e=end)
+    disc_row = (
+        await db.execute(
+            text(
+                """
+                select coalesce(sum(i.discount), 0) as item_discounts
+                from order_items i
+                join orders o on o.id = i.order_id
+                where not o.training
+                  and o.created_at >= :s
+                  and o.created_at < :e
+                  and (:all or o.branch_id = any(cast(:branches as uuid[])))
+                """
+            ),
+            params,
+        )
+    ).one()
+    ref_rows = (
+        await db.execute(
+            text(
+                """
+                select r.id, r.reason, r.net, r.vat, r.gross, r.created_at
+                from refunds r
+                join orders o on o.id = r.order_id
+                where not o.training
+                  and r.created_at >= :s
+                  and r.created_at < :e
+                  and (:all or o.branch_id = any(cast(:branches as uuid[])))
+                order by r.created_at desc
+                limit 100
+                """
+            ),
+            params,
+        )
+    ).all()
+    refunds_list = [
+        {
+            "id": str(r.id),
+            "reason": r.reason,
+            "net_halalas": int(r.net),
+            "vat_halalas": int(r.vat),
+            "gross_halalas": int(r.gross),
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in ref_rows
+    ]
+    return {
+        "item_discounts_halalas": int(disc_row.item_discounts),
+        "refunds_count": len(refunds_list),
+        "refunds_gross_halalas": sum(r["gross_halalas"] for r in refunds_list),
+        "refunds": refunds_list,
+    }
