@@ -160,6 +160,11 @@ const ExpensesPage = withShell(() =>
     default: () => <s.AppShell><m.ExpensesPage /></s.AppShell>,
   })),
 );
+const ReportsPage = withShell(() =>
+  Promise.all([import('./reports/ReportsPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.ReportsPage /></s.AppShell>,
+  })),
+);
 
 const DesignerPage = withShell(() =>
   Promise.all([import('./designer/DesignerPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
@@ -235,6 +240,7 @@ if (root) {
             <Route path="/storefront" element={<RequireSession need="tenant"><StorefrontSettingsPage /></RequireSession>} />
             <Route path="/orders" element={<RequireSession need="tenant"><OnlineOrdersPage /></RequireSession>} />
             <Route path="/expenses" element={<RequireSession need="tenant"><ExpensesPage /></RequireSession>} />
+            <Route path="/reports" element={<RequireSession need="tenant"><ReportsPage /></RequireSession>} />
             <Route path="/gift-cards" element={<RequireSession need="tenant"><GiftCardsPage /></RequireSession>} />
             <Route path="/stock/reorder" element={<RequireSession need="tenant"><ReorderPage /></RequireSession>} />
             <Route path="/products/tools" element={<RequireSession need="tenant"><CatalogToolsPage /></RequireSession>} />

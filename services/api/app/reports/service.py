@@ -351,8 +351,7 @@ async def sales_breakdown(
         )
     ).all()
     by_category = [
-        {"name": r.name, "qty_milli": int(r.qty), "amount_halalas": int(r.gross)}
-        for r in cat_rows
+        {"name": r.name, "qty_milli": int(r.qty), "amount_halalas": int(r.gross)} for r in cat_rows
     ]
 
     staff_rows = (

@@ -23,6 +23,7 @@
     "@riwaq/ui": "workspace:^",
     "@tanstack/react-query": "^5.108.0",
     "dexie": "^4.4.7",
+    "echarts": "^6.1.0",
     "i18next": "^27.1.3",
     "react": "19",
     "react-dom": "19",

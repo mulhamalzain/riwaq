@@ -46,8 +46,8 @@ async def test_delivery_curbside_ramadan_and_pwa_manifest(client: AsyncClient) -
             "welcome_note": "",
             "curbside_enabled": True,
             "ramadan_mode_enabled": True,
-            "ramadan_opens": "16:00",
-            "ramadan_closes": "04:00",
+            "ramadan_opens": "00:00",
+            "ramadan_closes": "23:59",
         },
     )
     assert upd.status_code == 200, upd.text

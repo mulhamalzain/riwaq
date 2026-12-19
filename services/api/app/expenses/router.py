@@ -6,15 +6,17 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.branding.router import MAX_BYTES, reencode
 from app.core.audit import record as record_audit
 from app.core.deps import TenantContext, require
 from app.core.errors import AppError
 from app.core.ids import uuid7
+from app.core.storage import Storage, tenant_key
 
 router = APIRouter(prefix="/api/v1/expenses", tags=["expenses"])
 
@@ -75,9 +77,7 @@ class ExpensesListOut(BaseModel):
     total_vat_halalas: int
 
 
-async def _check_branch(
-    db: AsyncSession, ctx: TenantContext, branch_id: uuid.UUID | None
-) -> None:
+async def _check_branch(db: AsyncSession, ctx: TenantContext, branch_id: uuid.UUID | None) -> None:
     if branch_id is None:
         return
     if ctx.principal.branch_ids and branch_id not in ctx.principal.branch_ids:
@@ -107,9 +107,10 @@ async def list_expenses(
             raise AppError("PERMISSION_DENIED", status_code=403)
 
     rows = (
-        await ctx.db.execute(
-            text(
-                """
+        (
+            await ctx.db.execute(
+                text(
+                    """
                 select id, branch_id, category, title, amount_halalas, vat_halalas,
                        expense_date, recurring_monthly, attachment_media_id, notes
                 from expenses
@@ -138,17 +139,20 @@ async def list_expenses(
                 order by expense_date desc, created_at desc
                 limit 500
                 """
-            ),
-            {
-                "tid": ctx.principal.tenant_id,
-                "from_date": from_date,
-                "to_date": to_date,
-                "category": category,
-                "branch_id": branch_id,
-                "allowed_branches": allowed,
-            },
+                ),
+                {
+                    "tid": ctx.principal.tenant_id,
+                    "from_date": from_date,
+                    "to_date": to_date,
+                    "category": category,
+                    "branch_id": branch_id,
+                    "allowed_branches": allowed,
+                },
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
 
     items = [
         ExpenseOut(
@@ -234,19 +238,23 @@ async def update_expense(
     expense_id: uuid.UUID, body: ExpensePatch, ctx: ManageExpenses
 ) -> ExpenseOut:
     existing = (
-        await ctx.db.execute(
-            text(
-                """
+        (
+            await ctx.db.execute(
+                text(
+                    """
                 select id, branch_id, category, title, amount_halalas, vat_halalas,
                        expense_date, recurring_monthly, attachment_media_id, notes
                 from expenses
                 where id = :id and tenant_id = :tid and deleted_at is null
                 for update
                 """
-            ),
-            {"id": expense_id, "tid": ctx.principal.tenant_id},
+                ),
+                {"id": expense_id, "tid": ctx.principal.tenant_id},
+            )
         )
-    ).mappings().first()
+        .mappings()
+        .first()
+    )
     if existing is None:
         raise AppError("NOT_FOUND", status_code=404)
 
@@ -356,3 +364,24 @@ async def delete_expense(expense_id: uuid.UUID, ctx: ManageExpenses) -> None:
         entity="expense",
         entity_id=expense_id,
     )
+
+
+@router.post("/attachments", status_code=201)
+async def upload_expense_attachment(
+    file: UploadFile, ctx: ManageExpenses, request: Request
+) -> dict[str, str]:
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise AppError("IMAGE_TOO_BIG", status_code=413)
+    try:
+        png = reencode(data, max_side=1024)
+    except AppError as exc:
+        raise AppError("IMAGE_INVALID", status_code=422) from exc
+    media_id = uuid7()
+    storage: Storage = request.app.state.storage
+    await storage.put(
+        tenant_key(ctx.principal.tenant_id, f"media/{media_id}.png"),
+        png,
+        "image/png",
+    )
+    return {"id": str(media_id)}

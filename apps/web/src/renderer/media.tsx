@@ -16,7 +16,7 @@ export function MediaImage({ id, alt, className }: { id: unknown; alt: string; c
 }
 
 /** Image field: choose a picture from the device; it is uploaded at once and shown. */
-export function ImageInput({ label, value, onChange, error }: { label: string; value: unknown; onChange: (v: string | null) => void; error?: string }) {
+export function ImageInput({ label, value, onChange, error, uploadPath = '/media' }: { label: string; value: unknown; onChange: (v: string | null) => void; error?: string; uploadPath?: string }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
@@ -27,7 +27,7 @@ export function ImageInput({ label, value, onChange, error }: { label: string; v
     try {
       const form = new FormData();
       form.append('file', file);
-      onChange((await api<{ id: string }>('/media', { method: 'POST', body: form })).id);
+      onChange((await api<{ id: string }>(uploadPath, { method: 'POST', body: form })).id);
     } catch (err) {
       setFailed(err instanceof ApiError ? err.message : t('errors.unexpected'));
     } finally {

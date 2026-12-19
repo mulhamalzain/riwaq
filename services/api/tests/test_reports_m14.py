@@ -55,7 +55,7 @@ async def test_reports_m14_reconciliation_exports_and_permissions(
         "/api/v1/sales",
         headers=headers,
         json={
-            "idempotency_key": "m14-sale-train",
+            "idempotency_key": f"m14-train-{owner.user_id[:6]}",
             "training": True,
             "items": [{"product_id": prod_id, "qty_milli": 1000}],
             "payments": [{"method": "cash", "amount": 11500}],
@@ -106,7 +106,12 @@ async def test_reports_m14_reconciliation_exports_and_permissions(
     assert pnl_res.status_code == 200, pnl_res.text
     pnl = pnl_res.json()
     assert "تقديري" in pnl["net_profit_label"]
-    assert pnl["net_sales_ex_vat_halalas"] == vat["standard_sales_net_halalas"] + vat["zero_sales_net_halalas"] - vat["refunds_net_halalas"]
+    assert (
+        pnl["net_sales_ex_vat_halalas"]
+        == vat["standard_sales_net_halalas"]
+        + vat["zero_sales_net_halalas"]
+        - vat["refunds_net_halalas"]
+    )
     assert pnl["total_expenses_halalas"] == 5750
 
     # 4) CSV export (UTF-8 BOM + formula guard) and Arabic PDF export

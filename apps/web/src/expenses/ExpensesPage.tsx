@@ -157,12 +157,12 @@ export function ExpensesPage() {
     setDialogOpen(true);
   }
 
-  async function submitForm() {
+  async function submitForm(): Promise<boolean> {
     const amountHalalas = toHalalas(amountSar);
     const vatHalalas = toHalalas(vatSar || '0');
     if (!title.trim() || amountHalalas <= 0 || !expenseDate || saving) {
       setFormError(t('errors.unexpected'));
-      return;
+      return false;
     }
     setSaving(true);
     setFormError(null);
@@ -179,15 +179,17 @@ export function ExpensesPage() {
         notes: notes.trim(),
       };
       if (editing) {
-        await api(`/expenses/${editing.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/expenses/${editing.id}`, { method: 'PATCH', body: payload });
       } else {
-        await api('/expenses', { method: 'POST', body: JSON.stringify(payload) });
+        await api('/expenses', { method: 'POST', body: payload });
       }
       setDialogOpen(false);
       setStatus(t('expenses.saved'));
       await load();
+      return true;
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : t('errors.unexpected'));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -366,7 +368,7 @@ export function ExpensesPage() {
         title={editing ? t('expenses.edit') : t('expenses.add')}
         confirmLabel={t('actions.save')}
         cancelLabel={t('actions.cancel')}
-        onConfirm={() => void submitForm()}
+        onConfirm={submitForm}
       >
         <div className="flex flex-col gap-4">
           {formError ? (
@@ -445,6 +447,7 @@ export function ExpensesPage() {
             label={t('expenses.attachment')}
             value={attachmentId}
             onChange={(v) => setAttachmentId(v)}
+            uploadPath="/expenses/attachments"
           />
           <TextField
             label={t('expenses.notes')}
