@@ -128,6 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ...(managesBranches ? [{ to: '/branches', icon: 'branches', label: t('nav.branches') }] : []),
       ...(setsLoyalty ? [{ to: '/loyalty', icon: 'loyalty', label: t('nav.loyalty') }] : []),
       ...(managesOrders ? [{ to: '/orders', icon: 'receipt', label: t('nav.orders') }] : []),
+      ...(managesOrders ? [{ to: '/quotes', icon: 'receipt', label: t('nav.quotes') }] : []),
       ...(seesExpenses ? [{ to: '/expenses', icon: 'receipt', label: t('nav.expenses') }] : []),
       ...(seesReports ? [{ to: '/reports', icon: 'chart', label: t('nav.reports') }] : []),
       ...(setsLoyalty ? [{ to: '/storefront', icon: 'branches', label: t('nav.storefront') }] : []),
