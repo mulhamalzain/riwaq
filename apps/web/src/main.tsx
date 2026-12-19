@@ -210,6 +210,12 @@ const DesignPage = lazy(() => import('./pages/DesignPage').then((m) => ({ defaul
 const AdminTenantsPage = lazy(() =>
   import('./admin/AdminTenantsPage').then((m) => ({ default: m.AdminTenantsPage })),
 );
+const AdminPlansPage = lazy(() =>
+  import('./admin/AdminPlansPage').then((m) => ({ default: m.AdminPlansPage })),
+);
+const AdminSupportPage = lazy(() =>
+  import('./admin/AdminSupportPage').then((m) => ({ default: m.AdminSupportPage })),
+);
 const allowPublicDesign = import.meta.env.DEV || import.meta.env.VITE_DESIGN_GALLERY === '1';
 
 applyTheme(loadTheme());
@@ -293,6 +299,8 @@ if (root) {
             <Route path="/app/:viewKey/:recordId" element={<RequireSession need="tenant"><ViewPage /></RequireSession>} />
             <Route path="/admin" element={<RequireSession need="platform_admin"><AdminTenantsPage /></RequireSession>} />
             <Route path="/admin/tenants" element={<RequireSession need="platform_admin"><AdminTenantsPage /></RequireSession>} />
+            <Route path="/admin/plans" element={<RequireSession need="platform_admin"><AdminPlansPage /></RequireSession>} />
+            <Route path="/admin/support" element={<RequireSession need="platform_admin"><AdminSupportPage /></RequireSession>} />
             <Route
               path="/_design"
               element={

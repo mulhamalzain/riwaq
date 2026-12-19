@@ -50,6 +50,7 @@ from app.storefront.orders import router as storefront_orders_router
 from app.storefront.pay_at_table import router as pay_at_table_router
 from app.storefront.router import manifest_router
 from app.storefront.router import router as storefront_router
+from app.support.router import router as support_router
 from app.tenancy.router import router as tenancy_router
 from app.zatca.router import router as zatca_router
 
@@ -164,6 +165,7 @@ def create_app(
     app.include_router(customer_portal_router)
     app.include_router(marketing_router)
     app.include_router(admin_router)
+    app.include_router(support_router)
     return app
 
 

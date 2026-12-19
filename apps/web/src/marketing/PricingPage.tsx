@@ -1,15 +1,49 @@
 import { Button, Card, Money } from '@riwaq/ui';
 import { CheckCircle } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { MarketingLayout } from './MarketingLayout';
 import { PRICING_CONFIG, computePlanTotalHalalas } from './plansConfig';
 
+interface ApiPlanRow {
+  key: 'start' | 'growth';
+  monthly_halalas: number;
+  annual_halalas: number;
+  extra_branch_halalas: number;
+}
+
 export function PricingPage() {
   const { t } = useTranslation();
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('monthly');
   const [branches, setBranches] = useState(1);
+  const [plans, setPlans] = useState(PRICING_CONFIG.plans);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/public/plans')
+      .then(async (res) => (res.ok ? ((await res.json()) as { items?: ApiPlanRow[] }) : null))
+      .then((body) => {
+        if (!active || !body?.items?.length) return;
+        const byKey = new Map(body.items.map((p) => [p.key, p]));
+        setPlans((prev) =>
+          prev.map((p) => {
+            const remote = byKey.get(p.key);
+            if (!remote) return p;
+            return {
+              ...p,
+              monthlyHalalas: remote.monthly_halalas,
+              annualHalalas: remote.annual_halalas,
+              extraBranchMonthlyHalalas: remote.extra_branch_halalas,
+            };
+          }),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <MarketingLayout>
@@ -71,7 +105,7 @@ export function PricingPage() {
 
         {/* Plan cards */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {PRICING_CONFIG.plans.map((plan) => {
+          {plans.map((plan) => {
             const total = computePlanTotalHalalas(plan, branches, cycle);
             const items = t(`pricing.plans.${plan.key}.features`, { returnObjects: true }) as string[];
             return (

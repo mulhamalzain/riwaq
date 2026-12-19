@@ -253,3 +253,323 @@ async def reactivate_tenant(
         {"status": "active"},
     )
     return {"id": str(row.id), "status": row.status}
+
+
+# ------------------------------------------------------------------ M16.2 Plans, Leads & Support
+
+
+class PlanPatchIn(BaseModel):
+    monthly_halalas: int | None = Field(default=None, ge=0, le=10_000_000)
+    annual_halalas: int | None = Field(default=None, ge=0, le=100_000_000)
+    extra_branch_halalas: int | None = Field(default=None, ge=0, le=10_000_000)
+    ai_edits_per_day: int | None = Field(default=None, ge=0, le=100_000)
+    ai_questions_per_day: int | None = Field(default=None, ge=0, le=100_000)
+    max_products: int | None = Field(default=None, ge=1, le=1_000_000)
+    active: bool | None = None
+
+
+class LeadPatchIn(BaseModel):
+    status: str = Field(pattern="^(new|contacted|closed)$")
+    notes: str = Field(default="", max_length=300)
+
+
+class TicketPatchIn(BaseModel):
+    status: str = Field(pattern="^(open|in_progress|resolved|closed)$")
+    admin_reply: str = Field(default="", max_length=1000)
+
+
+class FeaturePatchIn(BaseModel):
+    status: str = Field(pattern="^(new|planned|shipped|declined)$")
+
+
+@router.get("/plans")
+async def admin_list_plans(
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    db: UserDb,
+) -> dict[str, Any]:
+    rows = (
+        await db.execute(
+            text(
+                """
+                select key, name, monthly_halalas, annual_halalas, extra_branch_halalas,
+                       ai_edits_per_day, ai_questions_per_day, max_products, active
+                from plans
+                order by monthly_halalas asc
+                """
+            )
+        )
+    ).all()
+    return {
+        "items": [
+            {
+                "key": r.key,
+                "name": r.name,
+                "monthly_halalas": int(r.monthly_halalas),
+                "annual_halalas": int(r.annual_halalas),
+                "extra_branch_halalas": int(r.extra_branch_halalas),
+                "ai_edits_per_day": int(r.ai_edits_per_day),
+                "ai_questions_per_day": int(r.ai_questions_per_day),
+                "max_products": int(r.max_products) if r.max_products is not None else None,
+                "active": bool(r.active),
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.patch("/plans/{plan_key}")
+async def admin_update_plan(
+    plan_key: str,
+    body: PlanPatchIn,
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    db: UserDb,
+) -> dict[str, Any]:
+    row = (
+        await db.execute(
+            text(
+                """
+                update plans
+                set monthly_halalas = coalesce(:m, monthly_halalas),
+                    annual_halalas = coalesce(:a, annual_halalas),
+                    extra_branch_halalas = coalesce(:eb, extra_branch_halalas),
+                    ai_edits_per_day = coalesce(:ed, ai_edits_per_day),
+                    ai_questions_per_day = coalesce(:qd, ai_questions_per_day),
+                    max_products = coalesce(:mp, max_products),
+                    active = coalesce(:act, active),
+                    updated_at = now()
+                where key = :k
+                returning key, name, monthly_halalas, annual_halalas, extra_branch_halalas,
+                          ai_edits_per_day, ai_questions_per_day, max_products, active
+                """
+            ),
+            {
+                "k": plan_key,
+                "m": body.monthly_halalas,
+                "a": body.annual_halalas,
+                "eb": body.extra_branch_halalas,
+                "ed": body.ai_edits_per_day,
+                "qd": body.ai_questions_per_day,
+                "mp": body.max_products,
+                "act": body.active,
+            },
+        )
+    ).first()
+    if row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    return {
+        "key": row.key,
+        "name": row.name,
+        "monthly_halalas": int(row.monthly_halalas),
+        "annual_halalas": int(row.annual_halalas),
+        "extra_branch_halalas": int(row.extra_branch_halalas),
+        "ai_edits_per_day": int(row.ai_edits_per_day),
+        "ai_questions_per_day": int(row.ai_questions_per_day),
+        "max_products": int(row.max_products) if row.max_products is not None else None,
+        "active": bool(row.active),
+    }
+
+
+@router.get("/leads")
+async def admin_list_leads(
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    db: UserDb,
+) -> dict[str, Any]:
+    rows = (
+        await db.execute(
+            text(
+                """
+                select id, name, phone, business_name, business_type, status, notes, created_at
+                from contact_leads
+                order by created_at desc
+                limit 200
+                """
+            )
+        )
+    ).all()
+    return {
+        "items": [
+            {
+                "id": str(r.id),
+                "name": r.name,
+                "phone": r.phone,
+                "business_name": r.business_name,
+                "business_type": r.business_type,
+                "status": r.status,
+                "notes": r.notes,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.patch("/leads/{lead_id}")
+async def admin_update_lead(
+    lead_id: uuid.UUID,
+    body: LeadPatchIn,
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    db: UserDb,
+) -> dict[str, Any]:
+    row = (
+        await db.execute(
+            text(
+                """
+                update contact_leads
+                set status = :st, notes = :notes
+                where id = :id
+                returning id, status, notes
+                """
+            ),
+            {"id": lead_id, "st": body.status, "notes": body.notes.strip()},
+        )
+    ).first()
+    if row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    return {"id": str(row.id), "status": row.status, "notes": row.notes}
+
+
+@router.get("/support/tickets")
+async def admin_list_tickets(
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    request: Request,
+    db: UserDb,
+) -> dict[str, Any]:
+    tenants = (
+        await db.execute(
+            text("select id, name from tenants where deleted_at is null order by created_at desc")
+        )
+    ).all()
+    items: list[dict[str, Any]] = []
+    maker = request.app.state.sessionmaker
+    for t in tenants:
+        async with maker() as session, session.begin():
+            await bind_tenant(session, t.id)
+            rows = (
+                await session.execute(
+                    text(
+                        """
+                        select id, subject, details, status, admin_reply, created_at
+                        from support_tickets
+                        order by created_at desc
+                        limit 50
+                        """
+                    )
+                )
+            ).all()
+            for r in rows:
+                items.append(
+                    {
+                        "id": str(r.id),
+                        "tenant_id": str(t.id),
+                        "tenant_name": t.name,
+                        "subject": r.subject,
+                        "details": r.details,
+                        "status": r.status,
+                        "admin_reply": r.admin_reply,
+                        "created_at": r.created_at.isoformat(),
+                    }
+                )
+    items.sort(key=lambda x: x["created_at"], reverse=True)
+    return {"items": items[:200]}
+
+
+@router.patch("/support/tickets/{tenant_id}/{ticket_id}")
+async def admin_update_ticket(
+    tenant_id: uuid.UUID,
+    ticket_id: uuid.UUID,
+    body: TicketPatchIn,
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    request: Request,
+) -> dict[str, Any]:
+    maker = request.app.state.sessionmaker
+    async with maker() as session, session.begin():
+        await bind_tenant(session, tenant_id)
+        row = (
+            await session.execute(
+                text(
+                    """
+                    update support_tickets
+                    set status = :st, admin_reply = :reply, updated_at = now()
+                    where id = :id
+                    returning id, status, admin_reply
+                    """
+                ),
+                {"id": ticket_id, "st": body.status, "reply": body.admin_reply.strip()},
+            )
+        ).first()
+    if row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    return {"id": str(row.id), "status": row.status, "admin_reply": row.admin_reply}
+
+
+@router.get("/support/feature-requests")
+async def admin_list_feature_requests(
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    request: Request,
+    db: UserDb,
+) -> dict[str, Any]:
+    tenants = (
+        await db.execute(
+            text("select id, name from tenants where deleted_at is null order by created_at desc")
+        )
+    ).all()
+    items: list[dict[str, Any]] = []
+    maker = request.app.state.sessionmaker
+    for t in tenants:
+        async with maker() as session, session.begin():
+            await bind_tenant(session, t.id)
+            rows = (
+                await session.execute(
+                    text(
+                        """
+                        select id, title, source, status, created_at
+                        from feature_requests
+                        order by created_at desc
+                        limit 50
+                        """
+                    )
+                )
+            ).all()
+            for r in rows:
+                items.append(
+                    {
+                        "id": str(r.id),
+                        "tenant_id": str(t.id),
+                        "tenant_name": t.name,
+                        "title": r.title,
+                        "source": r.source,
+                        "status": r.status,
+                        "created_at": r.created_at.isoformat(),
+                    }
+                )
+    items.sort(key=lambda x: x["created_at"], reverse=True)
+    return {"items": items[:200]}
+
+
+@router.patch("/support/feature-requests/{tenant_id}/{req_id}")
+async def admin_update_feature_request(
+    tenant_id: uuid.UUID,
+    req_id: uuid.UUID,
+    body: FeaturePatchIn,
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    request: Request,
+) -> dict[str, Any]:
+    maker = request.app.state.sessionmaker
+    async with maker() as session, session.begin():
+        await bind_tenant(session, tenant_id)
+        row = (
+            await session.execute(
+                text(
+                    """
+                    update feature_requests
+                    set status = :st
+                    where id = :id
+                    returning id, status
+                    """
+                ),
+                {"id": req_id, "st": body.status},
+            )
+        ).first()
+    if row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    return {"id": str(row.id), "status": row.status}

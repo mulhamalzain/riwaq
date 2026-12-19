@@ -101,3 +101,37 @@ async def public_platform_status(request: Request) -> dict[str, object]:
         "checked_at": checked_at,
         "components": components,
     }
+
+
+@router.get("/plans", dependencies=[Depends(public())])
+async def public_plans(request: Request) -> dict[str, object]:
+    """Return active platform plans for /pricing (no code deploy needed to adjust)."""
+    async with request.app.state.sessionmaker() as session:
+        rows = (
+            await session.execute(
+                text(
+                    """
+                    select key, name, monthly_halalas, annual_halalas, extra_branch_halalas,
+                           ai_edits_per_day, ai_questions_per_day, max_products
+                    from plans
+                    where active = true
+                    order by monthly_halalas asc
+                    """
+                )
+            )
+        ).all()
+    return {
+        "items": [
+            {
+                "key": r.key,
+                "name": r.name,
+                "monthly_halalas": int(r.monthly_halalas),
+                "annual_halalas": int(r.annual_halalas),
+                "extra_branch_halalas": int(r.extra_branch_halalas),
+                "ai_edits_per_day": int(r.ai_edits_per_day),
+                "ai_questions_per_day": int(r.ai_questions_per_day),
+                "max_products": int(r.max_products) if r.max_products is not None else None,
+            }
+            for r in rows
+        ]
+    }
