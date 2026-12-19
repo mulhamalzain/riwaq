@@ -28,6 +28,12 @@ const ContactPage = lazy(() =>
 const ToolsPage = lazy(() =>
   import('./marketing/ToolsPage').then((m) => ({ default: m.ToolsPage })),
 );
+const HelpPage = lazy(() =>
+  import('./marketing/HelpPage').then((m) => ({ default: m.HelpPage })),
+);
+const StatusPage = lazy(() =>
+  import('./marketing/StatusPage').then((m) => ({ default: m.StatusPage })),
+);
 
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -223,6 +229,8 @@ if (root) {
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/tools" element={<ToolsPage />} />
+            <Route path="/help" element={<HelpPage />} />
+            <Route path="/status" element={<StatusPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/s/:slug" element={<PublicMenuPage />} />
             <Route path="/s/:slug/orders/:orderNumber" element={<TrackOrderPage />} />

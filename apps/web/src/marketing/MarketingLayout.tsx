@@ -46,6 +46,8 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
           <div className="flex flex-wrap items-center gap-4 text-sm text-text-muted">
             <Link to="/pricing" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.nav.pricing')}</Link>
             <Link to="/tools" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.footer.tools')}</Link>
+            <Link to="/help" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.footer.help')}</Link>
+            <Link to="/status" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.footer.status')}</Link>
             <Link to="/terms" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.footer.terms')}</Link>
             <Link to="/privacy" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.footer.privacy')}</Link>
             <Link to="/contact" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.nav.contact')}</Link>

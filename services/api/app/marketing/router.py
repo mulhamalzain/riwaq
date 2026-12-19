@@ -1,6 +1,9 @@
-"""Public marketing endpoints (M15.3): contact lead capture with honeypot and rate limiting."""
+"""Public marketing endpoints (M15.3, M15.5): contact lead capture and live platform status."""
 
 from __future__ import annotations
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -61,3 +64,42 @@ async def submit_contact_lead(payload: ContactLeadIn, request: Request) -> JSONR
         status_code=201,
         content={"ok": True, "message": message("CONTACT_RECEIVED")},
     )
+
+
+@router.get("/status", dependencies=[Depends(public())])
+async def public_platform_status(request: Request) -> dict[str, object]:
+    """Return live health status for core platform components (no fake metrics)."""
+    db_status = "operational"
+    try:
+        async with request.app.state.sessionmaker() as session:
+            await session.execute(text("select 1"))
+    except Exception:
+        db_status = "degraded"
+
+    redis_status = "operational"
+    redis = getattr(request.app.state, "redis", None)
+    if redis is not None:
+        try:
+            await redis.ping()
+        except Exception:
+            redis_status = "degraded"
+
+    storage_status = (
+        "operational" if getattr(request.app.state, "storage", None) is not None else "degraded"
+    )
+
+    components = [
+        {"key": "api", "label": "واجهة النظام", "status": "operational"},
+        {"key": "database", "label": "قاعدة البيانات", "status": db_status},
+        {"key": "redis", "label": "الذاكرة المؤقتة", "status": redis_status},
+        {"key": "storage", "label": "تخزين الملفات", "status": storage_status},
+    ]
+    overall = (
+        "operational" if all(c["status"] == "operational" for c in components) else "degraded"
+    )
+    checked_at = datetime.now(ZoneInfo("Asia/Riyadh")).isoformat()
+    return {
+        "overall": overall,
+        "checked_at": checked_at,
+        "components": components,
+    }
