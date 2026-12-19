@@ -6,9 +6,10 @@ import { Splash } from './Splash';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './i18n';
 import './styles.css';
-import { App } from './App';
 import { RequireSession } from './lib/RequireSession';
 import { applyTheme, loadTheme } from './theme';
+
+const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
 
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
