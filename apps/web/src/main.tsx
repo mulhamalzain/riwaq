@@ -25,6 +25,9 @@ const TermsPage = lazy(() =>
 const ContactPage = lazy(() =>
   import('./marketing/ContactPage').then((m) => ({ default: m.ContactPage })),
 );
+const ToolsPage = lazy(() =>
+  import('./marketing/ToolsPage').then((m) => ({ default: m.ToolsPage })),
+);
 
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -219,6 +222,7 @@ if (root) {
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/tools" element={<ToolsPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/s/:slug" element={<PublicMenuPage />} />
             <Route path="/s/:slug/orders/:orderNumber" element={<TrackOrderPage />} />

@@ -45,6 +45,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-4 text-sm text-text-muted">
             <Link to="/pricing" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.nav.pricing')}</Link>
+            <Link to="/tools" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.footer.tools')}</Link>
             <Link to="/terms" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.footer.terms')}</Link>
             <Link to="/privacy" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.footer.privacy')}</Link>
             <Link to="/contact" className="min-h-11 inline-flex items-center hover:text-primary">{t('landing.nav.contact')}</Link>
