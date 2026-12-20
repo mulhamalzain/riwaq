@@ -156,8 +156,7 @@ async def _issue_invoice(
     seq = (
         await db.execute(
             text(
-                "select coalesce(max(seq), 0) + 1 from subscription_invoices "
-                "where tenant_id = :tid"
+                "select coalesce(max(seq), 0) + 1 from subscription_invoices where tenant_id = :tid"
             ),
             {"tid": tenant_id},
         )
@@ -508,9 +507,7 @@ async def _compute_proration(
     target_branches: int,
 ) -> dict[str, int]:
     period_days = 365 if sub.cycle == "annual" else 30
-    remaining_days = max(
-        0, min(period_days, (sub.current_period_end - datetime.now(UTC)).days + 1)
-    )
+    remaining_days = max(0, min(period_days, (sub.current_period_end - datetime.now(UTC)).days + 1))
     old_total = await _plan_total_halalas(db, sub.plan_key, sub.cycle, int(sub.branches_count))
     new_total = await _plan_total_halalas(db, target_plan, target_cycle, target_branches)
     unused_credit = (old_total * remaining_days) // period_days

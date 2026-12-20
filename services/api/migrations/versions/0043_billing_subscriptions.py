@@ -63,7 +63,8 @@ def upgrade() -> None:
         """
     )
     op.execute(
-        "create index ix_subscription_events_tenant on subscription_events(tenant_id, created_at desc)"
+        "create index ix_subscription_events_tenant "
+        "on subscription_events(tenant_id, created_at desc)"
     )
     op.execute("alter table subscription_events enable row level security")
     op.execute("alter table subscription_events force row level security")

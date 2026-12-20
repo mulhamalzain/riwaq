@@ -219,6 +219,12 @@ const AdminPlansPage = lazy(() =>
 const AdminSupportPage = lazy(() =>
   import('./admin/AdminSupportPage').then((m) => ({ default: m.AdminSupportPage })),
 );
+const AdminAnnouncementsPage = lazy(() =>
+  import('./admin/AdminAnnouncementsPage').then((m) => ({ default: m.AdminAnnouncementsPage })),
+);
+const AdminTemplatesPage = lazy(() =>
+  import('./admin/AdminTemplatesPage').then((m) => ({ default: m.AdminTemplatesPage })),
+);
 const SubscriptionPage = withShell(() =>
   Promise.all([import('./billing/SubscriptionPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
     default: () => <s.AppShell><m.SubscriptionPage /></s.AppShell>,
@@ -310,6 +316,8 @@ if (root) {
             <Route path="/admin/tenants" element={<RequireSession need="platform_admin"><AdminTenantsPage /></RequireSession>} />
             <Route path="/admin/plans" element={<RequireSession need="platform_admin"><AdminPlansPage /></RequireSession>} />
             <Route path="/admin/support" element={<RequireSession need="platform_admin"><AdminSupportPage /></RequireSession>} />
+            <Route path="/admin/announcements" element={<RequireSession need="platform_admin"><AdminAnnouncementsPage /></RequireSession>} />
+            <Route path="/admin/templates" element={<RequireSession need="platform_admin"><AdminTemplatesPage /></RequireSession>} />
             <Route
               path="/_design"
               element={

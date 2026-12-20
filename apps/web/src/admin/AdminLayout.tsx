@@ -77,6 +77,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     { to: '/admin/tenants', label: t('admin.nav.tenants') },
     { to: '/admin/plans', label: t('admin.nav.plans') },
     { to: '/admin/support', label: t('admin.nav.support') },
+    { to: '/admin/announcements', label: t('admin.nav.announcements') },
+    { to: '/admin/templates', label: t('admin.nav.templates') },
     { to: '/_design', label: t('admin.nav.design') },
   ];
 

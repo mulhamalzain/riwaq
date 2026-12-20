@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -12,6 +13,7 @@ from sqlalchemy import text
 from app.core.audit import record as record_audit
 from app.core.deps import UserDb, platform_admin, settings_of
 from app.core.errors import AppError
+from app.core.ids import uuid7
 from app.core.security import AccessClaims, issue_access
 from app.core.totp import generate_secret, otpauth_uri, verify_totp
 from app.db.tenancy import bind_tenant
@@ -750,3 +752,201 @@ async def impersonate_readonly(
             "orders_today_count": int(orders_today),
         },
     }
+
+
+# ------------------------------------------------------------------ M16.6 Announcements & Templates
+
+
+class AnnouncementIn(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    body: str = Field(min_length=1, max_length=500)
+    kind: str = Field(default="info", pattern="^(info|warning|update)$")
+    target_plan: str = Field(default="all", pattern="^(all|start|growth)$")
+
+
+class AnnouncementPatchIn(BaseModel):
+    active: bool
+
+
+class TemplatePatchIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=400)
+
+
+@router.get("/announcements")
+async def admin_list_announcements(
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    db: UserDb,
+) -> dict[str, Any]:
+    rows = (
+        await db.execute(
+            text(
+                """
+                select id, title, body, kind, target_plan, active, starts_at, ends_at
+                from platform_announcements
+                order by created_at desc
+                limit 100
+                """
+            )
+        )
+    ).all()
+    return {
+        "items": [
+            {
+                "id": str(r.id),
+                "title": r.title,
+                "body": r.body,
+                "kind": r.kind,
+                "target_plan": r.target_plan,
+                "active": bool(r.active),
+                "starts_at": r.starts_at.isoformat(),
+                "ends_at": r.ends_at.isoformat() if r.ends_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.post("/announcements", status_code=201)
+async def admin_create_announcement(
+    body: AnnouncementIn,
+    claims: Annotated[AccessClaims, Depends(platform_admin())],
+    db: UserDb,
+) -> dict[str, Any]:
+    aid = uuid7()
+    await db.execute(
+        text(
+            """
+            insert into platform_announcements
+              (id, title, body, kind, target_plan, created_by)
+            values (:id, :title, :body, :kind, :tp, :uid)
+            """
+        ),
+        {
+            "id": aid,
+            "title": body.title.strip(),
+            "body": body.body.strip(),
+            "kind": body.kind,
+            "tp": body.target_plan,
+            "uid": claims.user_id,
+        },
+    )
+    return {
+        "id": str(aid),
+        "title": body.title.strip(),
+        "body": body.body.strip(),
+        "kind": body.kind,
+        "target_plan": body.target_plan,
+        "active": True,
+    }
+
+
+@router.patch("/announcements/{ann_id}")
+async def admin_toggle_announcement(
+    ann_id: uuid.UUID,
+    body: AnnouncementPatchIn,
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    db: UserDb,
+) -> dict[str, Any]:
+    row = (
+        await db.execute(
+            text(
+                "update platform_announcements set active = :act where id = :id "
+                "returning id, active"
+            ),
+            {"id": ann_id, "act": body.active},
+        )
+    ).first()
+    if row is None:
+        raise AppError("NOT_FOUND", status_code=404)
+    return {"id": str(row.id), "active": bool(row.active)}
+
+
+def _load_templates_meta() -> list[dict[str, str]]:
+    import json as _json
+
+    root = next(
+        (p / "templates" for p in Path(__file__).resolve().parents if (p / "templates").exists()),
+        Path("/srv/templates"),
+    )
+    bt = _json.loads((root / "business_types.json").read_text(encoding="utf-8"))
+    prof = _json.loads((root / "profiles.json").read_text(encoding="utf-8"))
+    profiles = prof.get("profiles", {})
+    out: list[dict[str, str]] = []
+    for g in bt.get("groups", []):
+        for item in g.get("types", []):
+            k = item["key"]
+            p = profiles.get(k, {})
+            out.append(
+                {
+                    "key": k,
+                    "name": item["name"],
+                    "description": "",
+                    "kind": str(p.get("kind", "product")),
+                }
+            )
+    return out
+
+
+@router.get("/templates")
+async def admin_list_templates(
+    _claims: Annotated[AccessClaims, Depends(platform_admin())],
+    db: UserDb,
+) -> dict[str, Any]:
+    base = _load_templates_meta()
+    overrides = {
+        r.key: r
+        for r in (
+            await db.execute(text("select key, name, description from platform_template_overrides"))
+        ).all()
+    }
+    for item in base:
+        ov = overrides.get(item["key"])
+        if ov is not None:
+            item["name"] = ov.name
+            item["description"] = ov.description
+    return {"items": base}
+
+
+@router.patch("/templates/{tpl_key}")
+async def admin_update_template(
+    tpl_key: str,
+    body: TemplatePatchIn,
+    claims: Annotated[AccessClaims, Depends(platform_admin())],
+    request: Request,
+    db: UserDb,
+) -> dict[str, Any]:
+    known = {x["key"] for x in _load_templates_meta()}
+    if tpl_key not in known:
+        raise AppError("NOT_FOUND", status_code=404)
+    await db.execute(
+        text(
+            """
+            insert into platform_template_overrides (key, name, description, updated_by, updated_at)
+            values (:k, :n, :d, :uid, now())
+            on conflict (key) do update
+              set name = excluded.name,
+                  description = excluded.description,
+                  updated_by = excluded.updated_by,
+                  updated_at = now()
+            """
+        ),
+        {
+            "k": tpl_key,
+            "n": body.name.strip(),
+            "d": body.description.strip(),
+            "uid": claims.user_id,
+        },
+    )
+    first_tid = (
+        await db.execute(text("select id from tenants where deleted_at is null limit 1"))
+    ).scalar()
+    if first_tid is not None:
+        await _write_admin_audit(
+            request,
+            first_tid,
+            claims.user_id,
+            f"admin.template.update:{tpl_key}",
+            {"key": tpl_key, "name": body.name.strip()},
+        )
+    return {"key": tpl_key, "name": body.name.strip(), "description": body.description.strip()}

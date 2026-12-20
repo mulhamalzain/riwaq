@@ -79,6 +79,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const config = useConfig();
+  const token = useSession((st) => st.accessToken);
+  const [announcements, setAnnouncements] = useState<{ id: string; title: string; body: string }[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetch('/api/v1/support/announcements', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (r) =>
+        r.ok ? ((await r.json()) as { items?: { id: string; title: string; body: string }[] }) : null,
+      )
+      .then((res) => {
+        if (active && res?.items) setAnnouncements(res.items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const visibleAnnouncement = announcements.find((a) => !dismissedIds.includes(a.id)) ?? null;
   // «المزيد» belongs to one visit (location.key): any navigation, also back to the same screen or a
   // link to the screen already open, closes it, so it never stays over a form's «حفظ».
   const [more, setMore] = useState<string | null>(null);
@@ -169,6 +192,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         {canAsk ? <AssistantLauncher /> : null}
       </header>
+      {visibleAnnouncement ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-primary-tint px-4 py-2 text-sm text-primary print:hidden"
+        >
+          <p className="wrap-break-word">
+            <strong className="font-semibold">{visibleAnnouncement.title}: </strong>
+            {visibleAnnouncement.body}
+          </p>
+          <button
+            type="button"
+            onClick={() => setDismissedIds((prev) => [...prev, visibleAnnouncement.id])}
+            className="min-h-11 rounded-button px-3 text-xs font-medium text-primary hover:bg-surface"
+          >
+            {t('admin.announcements.dismiss')}
+          </button>
+        </div>
+      ) : null}
       <div className="flex flex-1 flex-col md:flex-row">
         <nav aria-label={t('renderer.navLabel')}
           className="border-border bg-surface print:hidden max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t md:w-60 md:shrink-0 md:border-e">

@@ -104,3 +104,45 @@ async def create_feature_request(
         },
     )
     return {"id": str(fid), "status": "new"}
+
+
+@router.get("/announcements")
+async def list_active_announcements(
+    ctx: Annotated[TenantContext, Depends(member())],
+) -> dict[str, Any]:
+    plan_key = (
+        await ctx.db.execute(
+            text("select plan_key from tenants where id = :tid"),
+            {"tid": ctx.principal.tenant_id},
+        )
+    ).scalar_one()
+    rows = (
+        await ctx.db.execute(
+            text(
+                """
+                select id, title, body, kind, target_plan, starts_at
+                from platform_announcements
+                where active = true
+                  and starts_at <= now()
+                  and (ends_at is null or ends_at >= now())
+                  and (target_plan = 'all' or target_plan = :pk)
+                order by starts_at desc
+                limit 10
+                """
+            ),
+            {"pk": plan_key},
+        )
+    ).all()
+    return {
+        "items": [
+            {
+                "id": str(r.id),
+                "title": r.title,
+                "body": r.body,
+                "kind": r.kind,
+                "target_plan": r.target_plan,
+                "starts_at": r.starts_at.isoformat(),
+            }
+            for r in rows
+        ]
+    }

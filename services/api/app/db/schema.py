@@ -7,7 +7,16 @@ APP_ROLE: Final = "riwaq_app"
 # Platform tables have no tenant_id and are not under RLS (PRD 8.1 allows these when
 # named explicitly). Access to them is mediated by the auth/platform services only.
 PLATFORM_TABLES: Final[frozenset[str]] = frozenset(
-    {"tenants", "users", "refresh_tokens", "otp_codes", "plans", "contact_leads"}
+    {
+        "tenants",
+        "users",
+        "refresh_tokens",
+        "otp_codes",
+        "plans",
+        "contact_leads",
+        "platform_announcements",
+        "platform_template_overrides",
+    }
 )
 
 # Tenant tables whose rows may never be updated or deleted by the app.

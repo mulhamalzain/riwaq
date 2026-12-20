@@ -74,7 +74,7 @@ export function SubscriptionPage() {
   }, [token, tick]);
 
   async function saveMethod() {
-    await api('/api/v1/billing/payment-method', {
+    await api('/billing/payment-method', {
       method: 'POST',
       body: { brand, last4, payment_token: `tok_${brand}_${last4}` },
     });
@@ -82,7 +82,7 @@ export function SubscriptionPage() {
   }
 
   async function payNow() {
-    await api('/api/v1/billing/pay', {
+    await api('/billing/pay', {
       method: 'POST',
       body: { plan_key: planKey, cycle, branches_count: branches },
     });
@@ -91,13 +91,13 @@ export function SubscriptionPage() {
 
   async function previewProration() {
     const res = await api<{ delta_halalas: number }>(
-      `/api/v1/billing/proration-preview?plan_key=${planKey}&cycle=${cycle}&branches_count=${branches}`,
+      `/billing/proration-preview?plan_key=${planKey}&cycle=${cycle}&branches_count=${branches}`,
     );
     setProrationDelta(res.delta_halalas);
   }
 
   async function applyPlanChange() {
-    await api('/api/v1/billing/change-plan', {
+    await api('/billing/change-plan', {
       method: 'POST',
       body: { plan_key: planKey, cycle, branches_count: branches },
     });
@@ -106,7 +106,7 @@ export function SubscriptionPage() {
   }
 
   async function cancelSub() {
-    await api('/api/v1/billing/cancel', {
+    await api('/billing/cancel', {
       method: 'POST',
       body: { reason: cancelReason },
     });

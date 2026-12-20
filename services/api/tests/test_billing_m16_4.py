@@ -28,7 +28,12 @@ async def test_subscription_payment_invoice_pdf_and_rls(client: AsyncClient) -> 
     assert pm.status_code == 200
     assert "4242" in pm.json()["payment_method_label"]
 
-    # Pay subscription (start, 1 branch, monthly -> 14900 halalas VAT-inclusive)
+    # Pay subscription (start, 1 branch, monthly -> matches current start plan price)
+    plans_res = await client.get("/api/v1/public/plans")
+    assert plans_res.status_code == 200
+    expected_monthly = next(
+        p["monthly_halalas"] for p in plans_res.json()["items"] if p["key"] == "start"
+    )
     pay = await client.post(
         "/api/v1/billing/pay",
         headers=h1,
@@ -36,8 +41,8 @@ async def test_subscription_payment_invoice_pdf_and_rls(client: AsyncClient) -> 
     )
     assert pay.status_code == 201
     inv = pay.json()["invoice"]
-    assert inv["gross_halalas"] == 14900
-    assert inv["net_halalas"] + inv["vat_halalas"] == 14900
+    assert inv["gross_halalas"] == expected_monthly
+    assert inv["net_halalas"] + inv["vat_halalas"] == expected_monthly
 
     # Download Arabic PDF
     pdf = await client.get(f"/api/v1/billing/invoices/{inv['id']}/pdf", headers=t1.auth)
@@ -54,7 +59,7 @@ async def test_subscription_payment_invoice_pdf_and_rls(client: AsyncClient) -> 
 async def test_billing_webhook_signature_and_idempotency(client: AsyncClient) -> None:
     t1 = await signup_tenant(client, "مقهى الويبهوك", "cafe")
     payload = {
-        "event_key": "evt_moyasar_001",
+        "event_key": "event-001",
         "tenant_id": t1.tenant_id,
         "event_type": "payment_succeeded",
         "plan_key": "growth",
