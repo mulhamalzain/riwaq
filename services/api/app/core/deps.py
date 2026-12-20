@@ -132,6 +132,10 @@ async def _tenant_context(request: Request) -> AsyncIterator[TenantContext]:
             raise AppError("PERMISSION_DENIED", status_code=403)
         if row.status == "suspended":
             raise AppError("TENANT_SUSPENDED", status_code=403)
+        if row.status == "read_only" and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            path = request.url.path
+            if not (path.startswith("/api/v1/billing") or path.startswith("/api/v1/auth")):
+                raise AppError("TENANT_READ_ONLY", status_code=403)
         # System roles take permissions from code so new permissions reach existing
         # tenants on upgrade; custom roles use exactly what the owner stored.
         if row.is_system and row.key in DEFAULT_ROLES:

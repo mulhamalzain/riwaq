@@ -43,6 +43,8 @@ export function SubscriptionPage() {
   const [planKey, setPlanKey] = useState('start');
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('monthly');
   const [branches, setBranches] = useState(1);
+  const [prorationDelta, setProrationDelta] = useState<number | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -84,6 +86,31 @@ export function SubscriptionPage() {
       method: 'POST',
       body: { plan_key: planKey, cycle, branches_count: branches },
     });
+    setTick((n) => n + 1);
+  }
+
+  async function previewProration() {
+    const res = await api<{ delta_halalas: number }>(
+      `/api/v1/billing/proration-preview?plan_key=${planKey}&cycle=${cycle}&branches_count=${branches}`,
+    );
+    setProrationDelta(res.delta_halalas);
+  }
+
+  async function applyPlanChange() {
+    await api('/api/v1/billing/change-plan', {
+      method: 'POST',
+      body: { plan_key: planKey, cycle, branches_count: branches },
+    });
+    setProrationDelta(null);
+    setTick((n) => n + 1);
+  }
+
+  async function cancelSub() {
+    await api('/api/v1/billing/cancel', {
+      method: 'POST',
+      body: { reason: cancelReason },
+    });
+    setCancelReason('');
     setTick((n) => n + 1);
   }
 
@@ -178,13 +205,31 @@ export function SubscriptionPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void payNow()}
-          className="min-h-11 rounded-button bg-primary px-5 text-sm font-semibold text-on-primary"
-        >
-          {t('billing.payNow')}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void payNow()}
+            className="min-h-11 rounded-button bg-primary px-5 text-sm font-semibold text-on-primary"
+          >
+            {t('billing.payNow')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void previewProration()}
+            className="min-h-11 rounded-button border border-border-input bg-surface px-4 text-sm font-medium text-text"
+          >
+            {t('billing.prorationPreview')}
+          </button>
+          {prorationDelta !== null ? (
+            <button
+              type="button"
+              onClick={() => void applyPlanChange()}
+              className="min-h-11 rounded-button bg-surface-2 px-4 text-sm font-semibold text-primary"
+            >
+              {t('billing.applyPlanChange')} ({(prorationDelta / 100).toFixed(2)} {t('billing.currency')})
+            </button>
+          ) : null}
+        </div>
       </section>
 
       <section className="rounded-card border border-border bg-surface p-6 space-y-4">
@@ -261,6 +306,29 @@ export function SubscriptionPage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="rounded-card border border-border bg-surface p-6 space-y-4">
+        <h2 className="text-lg font-semibold text-text">{t('billing.cancelTitle')}</h2>
+        <div>
+          <label htmlFor="cancel-reason" className="block text-xs text-text-muted">
+            {t('billing.cancelReasonLabel')}
+          </label>
+          <input
+            id="cancel-reason"
+            type="text"
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            className="mt-1 min-h-11 w-full rounded-input border border-border-input bg-surface px-3 text-sm text-text"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => void cancelSub()}
+          className="min-h-11 rounded-button border border-border-input bg-surface px-4 text-sm font-medium text-danger"
+        >
+          {t('billing.cancelBtn')}
+        </button>
       </section>
     </div>
   );

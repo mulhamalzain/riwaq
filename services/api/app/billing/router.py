@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -71,6 +71,28 @@ async def _ensure_subscription(db: AsyncSession, tenant_id: uuid.UUID) -> Any:
         )
     ).first()
     if row is not None:
+        if (
+            row.status == "past_due"
+            and row.grace_until is not None
+            and row.grace_until < datetime.now(UTC)
+        ):
+            await db.execute(
+                text(
+                    "update tenant_subscriptions set status = 'read_only', updated_at = now() "
+                    "where tenant_id = :tid"
+                ),
+                {"tid": tenant_id},
+            )
+            await db.execute(
+                text("update tenants set status = 'read_only', updated_at = now() where id = :tid"),
+                {"tid": tenant_id},
+            )
+            return (
+                await db.execute(
+                    text("select * from tenant_subscriptions where tenant_id = :tid"),
+                    {"tid": tenant_id},
+                )
+            ).one()
         return row
     t_row = (
         await db.execute(
@@ -472,3 +494,125 @@ async def download_invoice_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{inv.invoice_number}.pdf"'},
     )
+
+
+class CancelSubscriptionIn(BaseModel):
+    reason: str = Field(default="", max_length=300)
+
+
+async def _compute_proration(
+    db: AsyncSession,
+    sub: Any,
+    target_plan: str,
+    target_cycle: str,
+    target_branches: int,
+) -> dict[str, int]:
+    period_days = 365 if sub.cycle == "annual" else 30
+    remaining_days = max(
+        0, min(period_days, (sub.current_period_end - datetime.now(UTC)).days + 1)
+    )
+    old_total = await _plan_total_halalas(db, sub.plan_key, sub.cycle, int(sub.branches_count))
+    new_total = await _plan_total_halalas(db, target_plan, target_cycle, target_branches)
+    unused_credit = (old_total * remaining_days) // period_days
+    new_charge = (new_total * remaining_days) // period_days
+    delta = max(0, new_charge - unused_credit)
+    return {
+        "old_total_halalas": old_total,
+        "new_total_halalas": new_total,
+        "remaining_days": remaining_days,
+        "delta_halalas": delta,
+    }
+
+
+@router.get("/proration-preview")
+async def proration_preview(
+    ctx: Annotated[TenantContext, Depends(require("settings.edit"))],
+    plan_key: str = Query(pattern="^(start|growth)$"),
+    cycle: str = Query(default="monthly", pattern="^(monthly|annual)$"),
+    branches_count: int = Query(default=1, ge=1, le=100),
+) -> dict[str, int]:
+    sub = await _ensure_subscription(ctx.db, ctx.principal.tenant_id)
+    return await _compute_proration(ctx.db, sub, plan_key, cycle, branches_count)
+
+
+@router.post("/change-plan")
+async def change_plan(
+    body: PaySubscriptionIn,
+    ctx: Annotated[TenantContext, Depends(require("settings.edit"))],
+) -> dict[str, Any]:
+    sub = await _ensure_subscription(ctx.db, ctx.principal.tenant_id)
+    proration = await _compute_proration(
+        ctx.db, sub, body.plan_key, body.cycle, body.branches_count
+    )
+    delta = proration["delta_halalas"]
+    invoice: dict[str, Any] | None = None
+    if delta > 0:
+        adapter = get_subscription_adapter()
+        result = await adapter.charge(
+            amount_halalas=delta,
+            currency="SAR",
+            payment_token=sub.payment_token or "tok_default",
+            idempotency_key=str(uuid7()),
+        )
+        if not result.ok:
+            raise AppError("BILLING_PAYMENT_FAILED", status_code=402)
+        invoice = await _issue_invoice(
+            ctx.db,
+            tenant_id=ctx.principal.tenant_id,
+            plan_key=body.plan_key,
+            cycle=body.cycle,
+            branches_count=body.branches_count,
+            gross_halalas=delta,
+            payment_ref=result.ref,
+        )
+
+    await ctx.db.execute(
+        text(
+            """
+            update tenant_subscriptions
+            set plan_key = :pk, cycle = :cyc, branches_count = :br,
+                status = 'active', updated_at = now()
+            where tenant_id = :tid
+            """
+        ),
+        {
+            "pk": body.plan_key,
+            "cyc": body.cycle,
+            "br": body.branches_count,
+            "tid": ctx.principal.tenant_id,
+        },
+    )
+    await ctx.db.execute(
+        text(
+            "update tenants set plan_key = :pk, status = 'active', updated_at = now() "
+            "where id = :tid"
+        ),
+        {"pk": body.plan_key, "tid": ctx.principal.tenant_id},
+    )
+    return {
+        "plan_key": body.plan_key,
+        "cycle": body.cycle,
+        "branches_count": body.branches_count,
+        "delta_halalas": delta,
+        "invoice": invoice,
+    }
+
+
+@router.post("/cancel")
+async def cancel_subscription(
+    body: CancelSubscriptionIn,
+    ctx: Annotated[TenantContext, Depends(require("settings.edit"))],
+) -> dict[str, str]:
+    await _ensure_subscription(ctx.db, ctx.principal.tenant_id)
+    await ctx.db.execute(
+        text(
+            """
+            update tenant_subscriptions
+            set status = 'canceled', cancel_reason = :reason, canceled_at = now(),
+                updated_at = now()
+            where tenant_id = :tid
+            """
+        ),
+        {"reason": body.reason.strip(), "tid": ctx.principal.tenant_id},
+    )
+    return {"status": "canceled"}
