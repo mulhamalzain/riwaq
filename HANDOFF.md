@@ -28,7 +28,18 @@
 | M15 الموقع التسويقي وSEO | **منجز بدليل: M15.1–M15.6** (`e4a86ff`, `4022f9f`, `806bbf7`, `ac7d65d`, `8dd1f50`) | المنجز: `/` التسويقية، `/for/:slug` لـ 49 نشاطًا، `/pricing` بحاسبة الفروع والسنوي، `/privacy` (PDPL) و`/terms` و`/contact` (`0040_contact_leads`)، `/tools` (9 أدوات مجانية في المتصفح)، `/help` بالبحث، `/status` الحي (`/api/v1/public/status`)، و`prerender.mjs` (57 صفحة + `sitemap.xml` + `robots.txt` + JSON-LD `SoftwareApplication` + `og-riwaq.svg`). |
 | M16 لوحة إدارة المنصة | **منجز بدليل: M16.1–M16.6** (`a44cc91`, `54cef88`, `b3d4a92`, `2af035d`, `7d2c61b`, والتزام M16.6) | المنجز: صلاحية `platform_admin` + TOTP 2FA، حماية `/_design`، `/admin/tenants` + المسار 23، `platform_plans`، العملاء المحتملون، الدعم وطلبات الميزات، صحة النظام واستهلاك الذكاء الاصطناعي، «عرض كأنه المستخدم» للقراءة فقط، محوّل دفع الاشتراك (`FakeSubscriptionPaymentAdapter` + عقود Moyasar/Tap + webhook موقّع idempotent)، فواتير رِواق الضريبية PDF، الترقية/التخفيض بالتناسب بالهللة، الإلغاء بضغطة، فترة السماح 7 أيام ← وضع «للقراءة فقط»، والإعلانات داخل المنتج وتحرير القوالب بـ `audit_log`. |
 | M17 الأجهزة والجسر المحلي | **منجز بدليل: M17.1–M17.3** (`6bfc0a1`, `f79dee0`, والتزام M17.3) | المنجز: الترحيل `0045_devices` (`devices` و`device_jobs` بـ `FORCE RLS`)، بروتوكول جسر الأجهزة والطابعة الوهمية (`FakeDeviceBridge`)، مولّد الإيصال النقطي العربي أحادي اللون (`58mm` / `80mm` ESC/POS `GS v 0`) مع اللقطة المرجعية `receipt_80mm_ar_ref.png`، فتح الدرج (`pos.open_drawer` + `audit_log`)، قراءة الميزان بالهللة وربطها بالكاشير، وشاشة `/settings/devices` (مع المعاينة الفورية للطباعة النقطية). غير مختبر على عتاد فعلي لعدم توفر أجهزة متصلة. |
-| M18 التلميع والإغلاق | لم يبدأ | انظر «خارطة الطريق المتبقية». |
+| M18 التلميع والإغلاق | **منجز بدليل: M18.1–M18.3** (التزامات M18.1–M18.3) | المنجز: إصلاح الثغرات الأمنية (`CSP`/`X-Frame-Options`/`Permissions-Policy`/`X-Forwarded-For`، تعطيل `/api/docs` في الإنتاج، إغلاق تجاوز عروض الأسعار العامة للمعلّق/للقراءة فقط، فرض انتهاء مهلة السماح `grace_until` في `_tenant_context`، وقفل تسلسل فواتير الاشتراك)، Lighthouse (`/` Desktop `82/100/100` و`/s/:slug` Desktop `91/100/100`)، خطط `EXPLAIN` لأثقل 10 استعلامات في `docs/perf.md`، إجراء الاختراق 72 ساعة PDPL في `docs/incident.md`، مراجعة المجلس، والتقرير النهائي `docs/REPORT_v1.md`. |
+
+### دفعة 2026-12-20 (ح): إتمام M18 وإغلاق المشروع (M18.1–M18.3 — الأمان، الأداء وLighthouse، المراجعة، والتسليم النهائي)
+**بداية الجلسة:** `git status` فارغ، HEAD = origin/dev = `6f82fe8`.
+
+| البند | الالتزام | الدليل |
+|---|---|---|
+| 1. M18.1 صيد الأخطاء والأمان | `a9eb656` | `nginx.conf` (CSP + ترويسات الأمان + `X-Forwarded-For`)، `main.py` (تعطيل `/api/docs` في الإنتاج + ترويسات الأمان)، `deps.py` (فرض `grace_expired`)، `quotes/router.py` (فحص حالة المستأجر)، `billing/router.py` (`pg_advisory_xact_lock`)؛ `test_security_m18.py` + `test_quotes.py` + `test_billing_m16_4+5` (`8/8`) |
+| 2. M18.2 الأداء وLighthouse والخصوصية | `c3fd0c5` | `docs/perf.md` (أحجام الحزم، Lighthouse `/` Desktop `82/100/100` و`/s/:slug` `91/100/100`، وخطط `EXPLAIN` لـ 10 استعلامات)، `docs/incident.md` (إجراء 72 ساعة PDPL)، وتعديل `font-src 'self' data:` |
+| 3. M18.3 مراجعة المجلس + الفحص النهائي + التسليم | التزام الإغلاق | إصلاح ملاحظتَي `review-council` (`ENV=prod` و`proxy_hide_header`)، `docs/REPORT_v1.md`، تحديث `HANDOFF.md` و`SKILL.md`؛ `verify` الكامل في `.agent/push_m18.txt` |
+
+**الحالة النهائية:** المشروع جاهز للتسليم والتشغيل التجريبي؛ تبقى فقط المهام المحظورة خارجيًا (مفاتيح ZATCA وMoyasar/Tap وWhatsApp وعتاد الطباعة/الميزان الحقيقي).
 
 ### دفعة 2026-12-20 (ز): إتمام M17 (M17.1–M17.3 — الأجهزة، الجسر المحلي، الطباعة النقطية العربية، الدرج، الميزان، وشاشة `/settings/devices`)
 **بداية الجلسة:** `git status` فارغ، HEAD = origin/dev = `7e63354`.

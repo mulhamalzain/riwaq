@@ -22,6 +22,15 @@ async def test_security_headers_present_on_api_responses(client: AsyncClient) ->
     assert res.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
 
 
+def test_prod_env_disables_openapi_docs(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.main import create_app
+
+    monkeypatch.setenv("ENV", "prod")
+    prod_app = create_app()
+    assert prod_app.docs_url is None
+    assert prod_app.openapi_url is None
+
+
 @pytest.mark.asyncio
 async def test_public_quote_rejects_suspended_or_read_only_tenant(
     client: AsyncClient, owner_engine: AsyncEngine

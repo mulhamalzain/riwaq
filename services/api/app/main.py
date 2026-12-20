@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -123,7 +124,7 @@ def create_app(
             if own_engine:
                 await db.dispose()
 
-    is_prod = settings is not None and settings.env == "prod"
+    is_prod = (settings.env if settings is not None else os.environ.get("ENV")) == "prod"
     app = FastAPI(
         title="riwaq-api",
         docs_url=None if is_prod else "/api/docs",
