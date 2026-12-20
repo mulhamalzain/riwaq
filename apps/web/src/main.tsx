@@ -230,6 +230,11 @@ const SubscriptionPage = withShell(() =>
     default: () => <s.AppShell><m.SubscriptionPage /></s.AppShell>,
   })),
 );
+const DevicesPage = withShell(() =>
+  Promise.all([import('./devices/DevicesPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.DevicesPage /></s.AppShell>,
+  })),
+);
 const allowPublicDesign = import.meta.env.DEV || import.meta.env.VITE_DESIGN_GALLERY === '1';
 
 applyTheme(loadTheme());
@@ -301,6 +306,7 @@ if (root) {
             <Route path="/loyalty" element={<RequireSession need="tenant"><LoyaltyPage /></RequireSession>} />
             <Route path="/storefront" element={<RequireSession need="tenant"><StorefrontSettingsPage /></RequireSession>} />
             <Route path="/subscription" element={<RequireSession need="tenant"><SubscriptionPage /></RequireSession>} />
+            <Route path="/settings/devices" element={<RequireSession need="tenant"><DevicesPage /></RequireSession>} />
             <Route path="/orders" element={<RequireSession need="tenant"><OnlineOrdersPage /></RequireSession>} />
             <Route path="/expenses" element={<RequireSession need="tenant"><ExpensesPage /></RequireSession>} />
             <Route path="/reports" element={<RequireSession need="tenant"><ReportsPage /></RequireSession>} />

@@ -160,6 +160,28 @@ export function Receipt({ sale, onNewSale }: { sale: Sale; onNewSale: () => void
       ) : null}
       <div className="no-print mx-auto flex w-full max-w-sm flex-wrap gap-2">
         <Button variant="secondary" icon={<Printer aria-hidden className="size-5" />} onClick={() => window.print()}>{t('pos.print')}</Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            void api('/devices/print-receipt', {
+              method: 'POST',
+              body: {
+                invoice_number: sale.invoice.number,
+                issued_at: sale.invoice.issued_at,
+                lines: sale.items.map((it) => ({
+                  name: it.name,
+                  qty_label: String(it.qty_milli / 1000),
+                  total_label: `${(it.gross / 100).toFixed(2)} ${t('billing.currency')}`,
+                })),
+                subtotal_label: `${(sale.invoice.net / 100).toFixed(2)} ${t('billing.currency')}`,
+                vat_label: `${(sale.invoice.vat / 100).toFixed(2)} ${t('billing.currency')}`,
+                total_label: `${(sale.invoice.gross / 100).toFixed(2)} ${t('billing.currency')}`,
+              },
+            }).catch(() => {});
+          }}
+        >
+          {t('pos.thermalPrint')}
+        </Button>
         {canRefund && !creditNote && !refunding ? <Button variant="ghost" onClick={() => setRefunding(true)}>{t('pos.refund')}</Button> : null}
         <Button size="lg" className="flex-1" onClick={onNewSale}>{t('pos.newSale')}</Button>
       </div>

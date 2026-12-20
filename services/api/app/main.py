@@ -14,7 +14,6 @@ from app.ai.store import MemoryAiStore, RedisAiStore
 from app.auth.router import router as auth_router
 from app.auth.sms import DevInboxSms, DisabledSms, LogSms, SmsSender
 from app.billing.router import router as billing_router
-from app.devices.router import router as devices_router
 from app.branding.router import router as branding_router
 from app.config_engine.router import router as config_router
 from app.core.config import Settings
@@ -24,6 +23,7 @@ from app.core.messages import message
 from app.core.ratelimit import RateLimiter, RedisRateLimiter
 from app.core.storage import MemoryStorage, S3Storage
 from app.coredata.router import router as coredata_router
+from app.devices.router import router as devices_router
 from app.expenses.router import router as expenses_router
 from app.marketing.router import router as marketing_router
 from app.media.router import router as media_router

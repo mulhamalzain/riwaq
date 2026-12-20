@@ -117,6 +117,24 @@ function WeightForm({ weighing, current }: { weighing: Product; current?: number
       <div className="flex flex-col gap-3 p-1">
         <TextField label={t('pos.weightLabel')} hint={t('pos.weightHint')} inputMode="decimal" dir="ltr" autoFocus
           value={text} error={error} onChange={(e) => { setText(e.target.value); setError(undefined); }} />
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={async () => {
+            try {
+              const res = await api<{ weight_grams: number }>('/devices/scale/read', {
+                method: 'POST',
+                body: { unit_price_halalas: weighing.price },
+              });
+              setText((res.weight_grams / 1000).toFixed(3));
+              setError(undefined);
+            } catch (e) {
+              setError(e instanceof ApiError ? e.message : t('pos.weightError'));
+            }
+          }}
+        >
+          {t('pos.readScale')}
+        </Button>
         <p className="flex items-baseline justify-between gap-3 text-text">
           <span className="text-text-muted">{t('pos.weighPrice', { price: (weighing.price / 100).toFixed(2) })}</span>
           <Money halalas={grams === null ? 0 : Math.round((weighing.price * grams) / 1000)} className="text-lg font-semibold" />

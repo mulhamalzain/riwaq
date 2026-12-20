@@ -45,7 +45,7 @@ for (const type of ['cafe', 'tailor_men']) {
     await page.getByRole('button', { name: 'حفظ' }).click();
     await expect(page.getByRole('link', { name: LONG })).toBeVisible();
     await expectNothingClipped(page, 'products');
-    for (const path of ['/app/customers', '/app/customers/new', '/app/invoices', '/stock', '/recipes', '/purchases', '/transfers', '/branches', '/stock/reorder', '/products/tools', '/loyalty', '/orders', '/storefront', '/subscription', '/gift-cards', '/expenses', '/reports', '/quotes']) {
+    for (const path of ['/app/customers', '/app/customers/new', '/app/invoices', '/stock', '/recipes', '/purchases', '/transfers', '/branches', '/stock/reorder', '/products/tools', '/loyalty', '/orders', '/storefront', '/subscription', '/settings/devices', '/gift-cards', '/expenses', '/reports', '/quotes']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
