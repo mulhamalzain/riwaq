@@ -14,6 +14,7 @@ from app.ai.store import MemoryAiStore, RedisAiStore
 from app.auth.router import router as auth_router
 from app.auth.sms import DevInboxSms, DisabledSms, LogSms, SmsSender
 from app.billing.router import router as billing_router
+from app.devices.router import router as devices_router
 from app.branding.router import router as branding_router
 from app.config_engine.router import router as config_router
 from app.core.config import Settings
@@ -168,6 +169,7 @@ def create_app(
     app.include_router(admin_router)
     app.include_router(support_router)
     app.include_router(billing_router)
+    app.include_router(devices_router)
     return app
 
 

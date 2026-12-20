@@ -28,5 +28,6 @@ APPEND_ONLY_TABLES: Final[frozenset[str]] = frozenset(
         "credit_ledger",
         "subscription_events",
         "subscription_invoices",
+        "device_jobs",
     }
 )
