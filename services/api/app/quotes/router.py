@@ -612,6 +612,14 @@ async def public_get_quote(
             ).first()
             if found is None:
                 raise AppError("NOT_FOUND", status_code=404)
+            t_row = (
+                await db.execute(
+                    text("select status, deleted_at from tenants where id = :tid"),
+                    {"tid": found.tenant_id},
+                )
+            ).first()
+            if t_row is None or t_row.status != "active" or t_row.deleted_at is not None:
+                raise AppError("NOT_FOUND", status_code=404)
 
             await db.execute(
                 text("select set_config('app.tenant_id', :tid, true)"),
@@ -660,6 +668,14 @@ async def public_respond_quote(
                 )
             ).first()
             if found is None:
+                raise AppError("NOT_FOUND", status_code=404)
+            t_row = (
+                await db.execute(
+                    text("select status, deleted_at from tenants where id = :tid"),
+                    {"tid": found.tenant_id},
+                )
+            ).first()
+            if t_row is None or t_row.status != "active" or t_row.deleted_at is not None:
                 raise AppError("NOT_FOUND", status_code=404)
 
             await db.execute(

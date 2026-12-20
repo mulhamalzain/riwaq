@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from redis.asyncio import Redis
@@ -122,12 +123,22 @@ def create_app(
             if own_engine:
                 await db.dispose()
 
+    is_prod = settings is not None and settings.env == "prod"
     app = FastAPI(
         title="riwaq-api",
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        docs_url=None if is_prod else "/api/docs",
+        openapi_url=None if is_prod else "/api/openapi.json",
         lifespan=lifespan,
     )
+
+    @app.middleware("http")
+    async def _security_headers(request: Request, call_next: Any) -> Any:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
+
     install_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)

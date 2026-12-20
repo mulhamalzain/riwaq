@@ -153,6 +153,10 @@ async def _issue_invoice(
     gross_halalas: int,
     payment_ref: str,
 ) -> dict[str, Any]:
+    await db.execute(
+        text("select pg_advisory_xact_lock(hashtext('sub_inv_' || :tid))"),
+        {"tid": str(tenant_id)},
+    )
     seq = (
         await db.execute(
             text(

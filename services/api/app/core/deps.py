@@ -117,10 +117,12 @@ async def _tenant_context(request: Request) -> AsyncIterator[TenantContext]:
             await session.execute(
                 text(
                     """
-                    select t.status, r.key, r.permissions, r.is_system, m.branch_ids
+                    select t.status, r.key, r.permissions, r.is_system, m.branch_ids,
+                           (ts.status = 'past_due' and ts.grace_until < now()) as grace_expired
                     from memberships m
                     join roles r on r.id = m.role_id
                     join tenants t on t.id = m.tenant_id
+                    left join tenant_subscriptions ts on ts.tenant_id = t.id
                     where m.user_id = :u and m.tenant_id = :t
                       and m.deleted_at is null and m.status = 'active'
                     """
@@ -132,7 +134,12 @@ async def _tenant_context(request: Request) -> AsyncIterator[TenantContext]:
             raise AppError("PERMISSION_DENIED", status_code=403)
         if row.status == "suspended":
             raise AppError("TENANT_SUSPENDED", status_code=403)
-        if row.status == "read_only" and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        if (row.status == "read_only" or bool(row.grace_expired)) and request.method in {
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+        }:
             path = request.url.path
             if not (path.startswith("/api/v1/billing") or path.startswith("/api/v1/auth")):
                 raise AppError("TENANT_READ_ONLY", status_code=403)
