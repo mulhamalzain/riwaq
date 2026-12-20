@@ -132,6 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ...(seesExpenses ? [{ to: '/expenses', icon: 'receipt', label: t('nav.expenses') }] : []),
       ...(seesReports ? [{ to: '/reports', icon: 'chart', label: t('nav.reports') }] : []),
       ...(setsLoyalty ? [{ to: '/storefront', icon: 'branches', label: t('nav.storefront') }] : []),
+      ...(setsLoyalty ? [{ to: '/subscription', icon: 'receipt', label: t('nav.subscription') }] : []),
       // M12.3: gift cards are sold at the till.
       ...(showPos ? [{ to: '/gift-cards', icon: 'gift', label: t('nav.giftCards') }] : []),
       ...(canDesign ? [{ to: '/designer', icon: 'designer', label: t('nav.designer') }] : []),

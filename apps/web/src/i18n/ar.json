@@ -467,6 +467,44 @@
       "ordersToday": "طلبات اليوم"
     }
   },
+  "billing": {
+    "title": "الاشتراك والفواتير",
+    "statusLabel": "الحالة",
+    "statuses": {
+      "trial": "تجربة مجانية",
+      "active": "نشط",
+      "past_due": "متأخر السداد (فترة سماح 7 أيام)",
+      "canceled": "ملغى",
+      "read_only": "للقراءة فقط"
+    },
+    "graceAlert": "تعذّر تحصيل الدفع. لديك فترة سماح 7 أيام لتحديث وسيلة الدفع قبل التحول لوضع القراءة فقط.",
+    "readOnlyAlert": "انتهت فترة السماح والحساب الآن في وضع القراءة فقط. بياناتك محفوظة ويمكنك التصدير أو تجديد الاشتراك في أي وقت.",
+    "paymentMethodTitle": "وسيلة الدفع",
+    "noMethod": "لم تُضف وسيلة دفع بعد",
+    "saveMethod": "حفظ وسيلة الدفع",
+    "brands": {
+      "mada": "مدى",
+      "visa": "فيزا",
+      "mastercard": "ماستركارد",
+      "apple_pay": "أبل باي"
+    },
+    "last4Label": "آخر 4 أرقام",
+    "planTitle": "الباقة والدورة",
+    "branchesLabel": "عدد الفروع",
+    "monthly": "شهري",
+    "annual": "سنوي",
+    "payNow": "دفع وتجديد الاشتراك",
+    "prorationPreview": "معاينة الفرق بالتناسب",
+    "prorationDelta": "الفرق المطلوب الآن",
+    "applyPlanChange": "تأكيد تغيير الباقة",
+    "cancelTitle": "إلغاء الاشتراك",
+    "cancelReasonLabel": "لماذا تغادر؟ (اختياري)",
+    "cancelBtn": "إلغاء الاشتراك",
+    "invoicesTitle": "فواتير رِواق الضريبية",
+    "downloadPdf": "تنزيل مستند الفاتورة",
+    "noInvoices": "لا توجد فواتير اشتراك بعد.",
+    "currency": "ر.س"
+  },
   "status": {
     "checking": "جارٍ التحقق من الاتصال…",
     "online": "متصل",
@@ -1298,6 +1336,7 @@
     "loyalty": "الولاء",
     "giftCards": "بطاقات الهدايا",
     "storefront": "المنيو العام",
+    "subscription": "الاشتراك",
     "orders": "الطلبات",
     "expenses": "المصروفات",
     "reports": "التقارير",

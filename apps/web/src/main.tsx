@@ -219,6 +219,11 @@ const AdminPlansPage = lazy(() =>
 const AdminSupportPage = lazy(() =>
   import('./admin/AdminSupportPage').then((m) => ({ default: m.AdminSupportPage })),
 );
+const SubscriptionPage = withShell(() =>
+  Promise.all([import('./billing/SubscriptionPage'), import('./renderer/AppShell')]).then(([m, s]) => ({
+    default: () => <s.AppShell><m.SubscriptionPage /></s.AppShell>,
+  })),
+);
 const allowPublicDesign = import.meta.env.DEV || import.meta.env.VITE_DESIGN_GALLERY === '1';
 
 applyTheme(loadTheme());
@@ -289,6 +294,7 @@ if (root) {
             <Route path="/branches" element={<RequireSession need="tenant"><BranchesPage /></RequireSession>} />
             <Route path="/loyalty" element={<RequireSession need="tenant"><LoyaltyPage /></RequireSession>} />
             <Route path="/storefront" element={<RequireSession need="tenant"><StorefrontSettingsPage /></RequireSession>} />
+            <Route path="/subscription" element={<RequireSession need="tenant"><SubscriptionPage /></RequireSession>} />
             <Route path="/orders" element={<RequireSession need="tenant"><OnlineOrdersPage /></RequireSession>} />
             <Route path="/expenses" element={<RequireSession need="tenant"><ExpensesPage /></RequireSession>} />
             <Route path="/reports" element={<RequireSession need="tenant"><ReportsPage /></RequireSession>} />
